@@ -7,7 +7,7 @@
 <meta name="description" content="Tabasco LIVE revival — drum-floor groove + click + lyrics for solo vocal practice and band jam." />
 
 <script src="audio/premix-entry.js?v=1"></script>
-<link rel="stylesheet" href="band-room.css?v=br-106" />
+<link rel="stylesheet" href="band-room.css?v=br-107" />
 <link rel="manifest" href="manifest-band-room.webmanifest?v=br-icon-1" />
 <link rel="apple-touch-icon" href="icons/band-room-apple-touch-icon.png" />
 <meta name="theme-color" content="#05090b" />
@@ -31,15 +31,12 @@
 <script src="audio/dub-arrangement.js?v=4" defer></script>
 <script src="audio/dub-mix.js?v=8" defer></script>
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script src="band-room.js?v=br-282" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=15"></script>
+<script src="band-room.js?v=br-283" defer></script>
+<script type="module" src="audio/premix-preview.mjs?v=16"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
 <style>
-  .share-link-button{position:fixed;top:calc(56px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:1200;min-height:30px;border:1px solid rgba(143,247,241,.28);border-radius:999px;background:rgba(5,9,11,.56);color:rgba(223,254,250,.78);font:11px/1 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.08em;padding:0 9px;cursor:pointer;opacity:.66;backdrop-filter:blur(8px)}
-  .share-link-button:hover,.share-link-button:focus-visible{opacity:1}
-  .share-link-status{position:fixed;top:calc(94px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:1200;max-width:min(320px,calc(100vw - 20px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid rgba(143,247,241,.20);border-radius:999px;background:rgba(5,9,11,.72);color:rgba(223,254,250,.72);font:10px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;padding:7px 9px;backdrop-filter:blur(8px)}
   #br-update-check{min-height:36px;padding:5px 12px;border:1px solid rgba(143,247,241,.4);border-radius:999px;background:rgba(10,186,181,.1);color:inherit;font:inherit;cursor:pointer}
   #br-update-check[hidden]{display:none}
   #br-update-status{display:block;min-height:1.2em;margin-top:4px;font-size:12px}
@@ -47,8 +44,6 @@
 </head>
 
 <body data-page="band-room">
-  <button class="share-link-button" type="button" data-share-link aria-label="Share or copy this page URL">URL</button>
-  <span class="share-link-status" data-share-link-status hidden></span>
 
     <!-- v207: PWA install hint — same banner as fm.html / index.html. Helps
          BG playback stability (PWA standalone gets less BG throttling on
@@ -187,6 +182,8 @@
       <a data-mode="original" data-label="ライブ原音" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=original">ライブ原音</a>
       <a data-mode="stems" data-label="パート別・再ミックス" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems">パート別・再ミックス</a>
       <a data-mode="synth" data-label="AI再現" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=synth">AI再現</a>
+      <button type="button" data-share-link>この位置のリンク</button>
+      <span role="status" data-share-link-status hidden></span>
     </nav>
     <section id="br-premix" aria-labelledby="br-premix-heading">
       <p class="br-premix-eyebrow">TABASCO. LIVE · 7 TRACKS</p>
@@ -212,7 +209,7 @@
       <input id="br-premix-volume" type="range" min="0" max="100" value="100" step="1" />
       <p id="br-premix-status" role="status" aria-live="polite">曲一覧を準備しています…</p>
       <p class="br-help">原ファイルはそのまま、再生時だけ補正します。強い圧縮や残響の追加はせず、2つの仕上げは曲ごとに音量をそろえて比較できます。元からのにじみ・歪みは残ります。</p>
-      <p class="br-help">パートを消して練習するなら「パート別」、採譜した音符を合成音で鳴らすなら「AI再現」。切り替えると停止します。原音はオンラインで1曲ずつ読み込みます。</p>
+      <p class="br-help">パートを消して練習するなら「パート別」、採譜した音符を合成音で鳴らすなら「AI再現」。同じ曲なら切り替え先で同じ位置から再生できます。原音はオンラインで1曲ずつ読み込みます。</p>
     </section>
 
     <!-- ===== CORE (always visible) ===== -->
@@ -838,45 +835,6 @@
     </footer>
 
   </main>
-
-  <script>
-    (() => {
-      const button = document.querySelector("[data-share-link]");
-      const status = document.querySelector("[data-share-link-status]");
-      if (!button) return;
-      const label = button.textContent;
-      const showUrl = (url) => {
-        button.title = url;
-        if (status) {
-          status.hidden = false;
-          status.textContent = url;
-        }
-      };
-      const copyUrl = async (url) => {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(url);
-          return true;
-        }
-        return false;
-      };
-      button.addEventListener("click", async () => {
-        const url = window.location.href;
-        showUrl(url);
-        try {
-          if (navigator.share) await navigator.share({ title: document.title || "Band Room", url });
-          else if (!(await copyUrl(url))) window.prompt("Copy URL", url);
-          button.textContent = "copied";
-        } catch (error) {
-          if (error?.name !== "AbortError") window.prompt("Copy URL", url);
-        }
-        window.clearTimeout(button._shareLinkTimer);
-        button._shareLinkTimer = window.setTimeout(() => {
-          button.textContent = label;
-          if (status) status.hidden = true;
-        }, 4200);
-      });
-    })();
-  </script>
 
   <script>
     // v84: Service Worker registration with non-disruptive update banner.

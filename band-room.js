@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-282-offline-navigation";
-  const BANDROOM_RELEASE_VERSION = "v452";
+  const BANDROOM_APP_VERSION = "br-283-song-position";
+  const BANDROOM_RELEASE_VERSION = "v453";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -12095,7 +12095,7 @@
     applyBandPlaybackModeContract();
 
     // Pre-load the default song meta (doesn't start audio)
-    await loadSong(state.currentSongId);
+    const bootSong = await loadSong(state.currentSongId);
     renderPhraseTrigger();
     maybeShowFmLinkedGenre("fm-link");
     window.addEventListener("storage", (event) => {
@@ -12133,6 +12133,16 @@
     }
     if (new URLSearchParams(window.location.search).get("mix") === "dub" &&
         humanFlyDubSupported() && currentMode === "stems") setOriginalMastering("dub", true);
+    window.dispatchEvent(new CustomEvent("band-room:transport-ready", { detail: {
+      read: () => ({
+        position: state.started ? playbackContentElapsedSec() : state.pendingSeekOffsetSec,
+        mix: currentMode === "stems" && humanFlyDubSupported() && originalMastering === "dub"
+          ? "dub" : stemKaraokeActive() ? "karaoke" : null
+      }),
+      seek: seconds => {
+        if (bootSong && !state.started && !state.starting && !state.pendingSeekOffsetSec) seekToPlaybackSecond(seconds);
+      }
+    } }));
     followPanel?.();
 
     // Global save hook — any input/change anywhere in main triggers a

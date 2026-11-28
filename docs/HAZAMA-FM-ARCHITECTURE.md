@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+2026-11-29　Band Room v453（band-room.js?v=br-283、band-room.css?v=br-107、共通PWA hazama-fm-v453）。Band Roomは曲と聴き方を照合して位置付きリンクを復元。
+
 2026-11-28　Band Room v452（band-room.js?v=br-282、band-room.css?v=br-106、共通PWA hazama-fm-v452）。 5画面のHTMLは画面ごとの共通キーに保存。曲・モードは開いたURLから復元する。
 
 2026-11-28　Band Room v451（band-room.js?v=br-281、band-room.css?v=br-105、共通PWA hazama-fm-v451）。未保存テイクがある間は、新旧どちらの試聴も返答区間の1秒前に同じステムをシークし、音声時計に返しを予約する。

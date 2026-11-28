@@ -2,7 +2,11 @@ import { createPremixPlayer } from "./premix-player.mjs?v=3";
 
 const original = document.documentElement.dataset.brSurface === "original";
 const $ = (id) => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+let selection;
+let readTransport;
 function navigation(band, song, mode) {
+  selection = { band, song, mode };
   for (const a of document.querySelectorAll("#br-listening-mode a[data-mode]")) {
     const isOriginal = a.dataset.mode === "original";
     const useTabasco = isOriginal && band !== "tabasco";
@@ -12,9 +16,76 @@ function navigation(band, song, mode) {
     else a.removeAttribute("aria-current");
   }
 }
-const query = new URLSearchParams(location.search);
 navigation(query.get("band") || query.get("bandId") || "tabasco", query.get("song") || query.get("songId") || "human-fly", original ? "original" : query.get("mode") || "stems");
 window.addEventListener("band-room:selection", ({ detail }) => navigation(detail.band, detail.song, detail.mode));
+
+// A time belongs to an explicit recording. A missing track or unsupported
+// mode may fall back to another selection during boot.
+function restorePosition(seek) {
+  const raw = query.get("t") || "";
+  if ((query.get("band") || query.get("bandId")) !== selection.band ||
+      (query.get("song") || query.get("songId")) !== selection.song ||
+      query.get("mode") !== selection.mode || !/^\d+(?:\.\d+)?$/.test(raw)) return;
+  const seconds = Number(raw);
+  if (seconds > 0 && Number.isFinite(seconds)) seek(seconds);
+}
+
+window.addEventListener("band-room:transport-ready", ({ detail }) => {
+  readTransport = detail.read;
+  restorePosition(detail.seek);
+}, { once:true });
+
+function stampPosition(url, position) {
+  url.searchParams.delete("t");
+  if (url.searchParams.get("band") !== selection.band || url.searchParams.get("song") !== selection.song) return;
+  const seconds = Math.floor(position * 10) / 10;
+  if (Number.isFinite(seconds) && seconds > 0) url.searchParams.set("t", String(seconds));
+}
+// Read the clock on activation, including auxiliary clicks and the native
+// link menu. No per-frame DOM or history writes during playback.
+const modeNav = $("br-listening-mode");
+for (const type of ["click", "auxclick", "contextmenu"]) {
+  modeNav.addEventListener(type, event => {
+    const link = event.target.closest("a[data-mode]");
+    if (!link) return;
+    const url = new URL(link.href);
+    stampPosition(url, readTransport?.().position);
+    link.href = url.href;
+  });
+}
+
+const shareButton = document.querySelector("[data-share-link]");
+const shareStatus = document.querySelector("[data-share-link-status]");
+let shareTimer;
+shareButton.addEventListener("click", async () => {
+  const url = new URL(location.href);
+  if (readTransport) {
+    const { position, mix } = readTransport();
+    for (const key of ["bandId", "songId", "mix"]) url.searchParams.delete(key);
+    for (const [key, value] of Object.entries(selection)) url.searchParams.set(key, value);
+    if (mix) url.searchParams.set("mix", mix);
+    if (url.hash && !document.getElementById(url.hash.slice(1))?.getClientRects().length) url.hash = "";
+    stampPosition(url, position);
+  }
+  let message;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: document.title, url: url.href });
+      message = "共有しました";
+    } else {
+      await navigator.clipboard.writeText(url.href);
+      message = "リンクをコピーしました";
+    }
+  } catch (error) {
+    if (error?.name === "AbortError") return;
+    window.prompt("この位置のリンク", url.href);
+    return;
+  }
+  clearTimeout(shareTimer);
+  shareStatus.hidden = false;
+  shareStatus.textContent = message;
+  shareTimer = setTimeout(() => { shareStatus.hidden = true; }, 4200);
+});
 
 if (original) boot().catch(() => {
   $("br-premix-status").textContent = "曲一覧を読み込めませんでした。接続を確認してページを開き直してください。";
@@ -57,8 +128,9 @@ async function boot() {
     select.value = song.id; player.select(song);
     navigation("tabasco", song.id, "original");
     const url = new URL(location.href);
+    if ((url.searchParams.get("song") || url.searchParams.get("songId")) !== song.id) url.searchParams.delete("t");
     url.searchParams.set("band", "tabasco"); url.searchParams.set("song", song.id); url.searchParams.set("mode", "original");
-    history.replaceState(null, "", url);
+    history.replaceState(history.state, "", url);
     if ("mediaSession" in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: song.title, artist: "Air Rock Connect Box", album: "Tabasco. LIVE · 仮ミックス" });
   }
   function toggle() {
@@ -71,6 +143,8 @@ async function boot() {
     choose(songs[(index + direction + songs.length) % songs.length].id);
   }
   choose(query.get("song") || query.get("songId") || songs[0].id);
+  readTransport = player.snapshot;
+  restorePosition(player.seek);
   try { player.setProfile(localStorage.getItem(preferenceKey)); } catch {}
   mastering.disabled = false;
   mastering.addEventListener("change", () => {
@@ -100,5 +174,5 @@ async function boot() {
     }
   }
   $("br-subtitle").textContent = "Tabasco. LIVE · 分離前の仮ミックス";
-  $("br-boot-status").textContent = "v437 · ライブ原音";
+  $("br-boot-status").textContent = "release v453 · ライブ原音";
 }
