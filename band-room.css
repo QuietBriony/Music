@@ -2917,7 +2917,8 @@ body.br-bg-audio #br-audio-route-status {
 #br-listening-mode a, #br-listening-mode button { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 18px; border: 1px solid var(--panel-border); border-radius: 999px; color: var(--text); text-decoration: none; }
 #br-listening-mode button { background: transparent; font: inherit; cursor: pointer; }
 #br-listening-mode [data-share-link-status] { align-self: center; color: var(--air-soft); }
-#br-listening-mode a[aria-current="page"] { border-color: var(--air); background: rgba(10,186,181,.16); }
+#br-listening-mode button[hidden] { display: none; }
+#br-listening-mode a[aria-current="page"], #br-cue-pin[aria-pressed="true"] { border-color: var(--air); background: rgba(10,186,181,.16); }
 #br-premix { display: none; max-width: 660px; margin: 0 auto 28px; padding: clamp(16px,4vw,32px); border: 1px solid var(--panel-border); border-radius: 20px; background: var(--panel); line-height: 1.75; }
 html[data-br-surface="original"] #br-premix { display: block; }
 html[data-br-surface="original"] #br-main > :not(#br-listening-mode):not(#br-premix):not(#br-footer):not(#br-sw-update) { display: none !important; }

@@ -35,48 +35,75 @@ const release = readFileSync("sw.js", "utf8").match(/const VERSION = "hazama-fm-
 assert.ok(preview.includes(`release ${release} · ライブ原音`), "Original and practice should show the same release");
 
 // Exercise the same activation handlers used by the native links and share sheet.
-async function checkPassageLink(input, expectedSeek) {
+async function checkPassageLink(input, expectedSeek, expectedCue = null) {
   const location = new URL(input, "https://test/Music/band-room");
   const handlers = {}, links = ["original", "stems", "synth"].map(mode => ({
     dataset: { mode }, setAttribute() {}, removeAttribute() {}
   }));
   const nav = { addEventListener(type, fn) { handlers[type] = fn; } };
-  let restored, shared;
+  const pin = { setAttribute(k,v) { this[k]=v; }, addEventListener(_,fn) { this.click=fn; } };
+  const back = { hidden:true, addEventListener(_,fn) { this.click=fn; } };
+  let restored, shared, jumped, position = 59.32;
   const button = { addEventListener(type, fn) { handlers.share = fn; } };
   const document = { documentElement:{ dataset:{ brSurface:"practice" } },
-    getElementById: () => nav, querySelectorAll: () => links,
+    getElementById: id => ({"br-listening-mode":nav, "br-cue-pin":pin, "br-cue-return":back})[id], querySelectorAll: () => links,
     querySelector: selector => selector === "[data-share-link]" ? button : {} };
   vm.runInNewContext(preview.replace(/^import [^\n]+\n/, ""), {
     document, location, URL, URLSearchParams, clearTimeout() {}, setTimeout() {},
+    history:{replaceState(_state,_title,url) { location.href=url.href; }},
     navigator:{ share: async ({url}) => { shared = new URL(url); } },
     window:{ addEventListener(type, fn) { handlers[type] = fn; } }
   });
   const select = (band, song, mode) => handlers["band-room:selection"]({detail:{band, song, mode}});
   select("tabasco", "hey", "stems");
-  handlers["band-room:transport-ready"]({detail:{ read:() => ({ position:59.32 }), seek:t => { restored=t; } }});
+  handlers["band-room:transport-ready"]({detail:{ read:() => ({ position, duration:240 }),
+    seek:t => { restored=t; }, jump:t => { jumped=t; } }});
   assert.equal(restored, expectedSeek);
+  assert.equal(back.hidden, expectedCue === null);
+  if (expectedCue !== null) {
+    back.click();
+    assert.equal(jumped, expectedCue);
+  }
   select("tabasco", "electric-sheep", "stems");
+  assert.equal(back.hidden, true);
   const stamp = (link, type) => {
     link.href = new URL(link.href, location).href;
     handlers[type]({target:{closest: () => link}});
     return new URL(link.href).searchParams;
   };
   assert.equal(stamp(links[0], "click").get("t"), "59.3");
+  position=0; pin.click(); position=19.7;
+  assert.equal(new URL(links[0].href).searchParams.get("cue"), "1", "Native link menus can read a pinned URL before any click");
+  assert.equal(stamp(links[0], "click").get("t"), "0");
+  assert.equal(stamp(links[2], "contextmenu").get("cue"), "1");
+  pin.click();
+  assert.equal(new URL(links[0].href).searchParams.has("cue"), false);
+  assert.equal(location.searchParams.has("cue"), false);
+  position=59.32; pin.click(); position=62.5;
+  assert.equal(stamp(links[0], "auxclick").get("t"), "59.3");
+  back.click(); assert.equal(jumped,59.3);
   await handlers.share();
   assert.equal(shared.searchParams.get("song"), "electric-sheep");
   assert.equal(shared.searchParams.get("mode"), "stems");
-  assert.equal(shared.searchParams.get("t"), "59.3");
+  assert.equal(shared.searchParams.get("t"), "62.5");
+  assert.equal(shared.searchParams.has("cue"), false);
   select("hazama", "still-moving", "stems");
+  assert.equal(back.hidden, true);
+  assert.equal(location.searchParams.has("t"), false);
   assert.equal(stamp(links[0], "contextmenu").has("t"), false, "Another recording starts at its own beginning");
 }
-for (const [params, expected] of [
+for (const [params, expected, cue] of [
+  ["band=tabasco&song=hey&mode=stems&t=50.4&cue=1", 50.4, 50.4],
+  ["band=tabasco&song=hey&mode=stems&t=0&cue=1", undefined, 0],
+  ["band=tabasco&song=missing&mode=stems&t=50.4&cue=1", undefined],
+  ["band=tabasco&song=hey&mode=stems&t=900&cue=1", 900],
   ["band=tabasco&song=hey&mode=stems&t=50.4", 50.4],
   ["band=tabasco&song=missing&mode=stems&t=50", undefined],
   ["band=tabasco&song=hey&mode=synth&t=50", undefined],
   ["band=tabasco&song=hey&mode=stems&t=-1", undefined],
   ["band=tabasco&song=hey&mode=stems&t=Infinity", undefined],
   ["band=tabasco&song=hey&mode=stems", undefined]
-]) await checkPassageLink("?" + params, expected);
+]) await checkPassageLink("?" + params, expected, cue);
 for (const [url, expected] of [
   ["https://test/band-room.html", "original"],
   ["https://test/band-room.html?band=tabasco&song=hey", "original"],

@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v453 compact)
+# Band Room - Changelog (v65 -> v454 compact)
+
+## v454 — 2026-11-29
+
+「比較位置を固定」を押すと、同じ曲の原音・パート別・AI再現をその秒から聴き比べられます。時刻のボタンで何度でも戻れます。固定を外すにはもう一度「比較位置を固定」を押します。 共通PWAは hazama-fm-v454。
 
 ## v453 — 2026-11-29
 
@@ -159,7 +163,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v453. Latest Band Room runtime change: v453 (song and position links). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v454. Latest Band Room runtime change: v454 (repeat a comparison passage). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

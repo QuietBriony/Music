@@ -78,7 +78,7 @@
         "id": "live",
         "title": "バンド練習",
         "feel": "打感と、部屋の余韻。",
-        "first": "Human Flyのライブ原音から。同じ位置でパート別やAI再現と聴き比べ、「この位置のリンク」でその箇所を開けます。",
+        "first": "Human Flyのドラムが戻る3:10を、原音・パート別・AI再現で聴き比べられます。ほかの箇所は「比較位置を固定」で選べます。",
         "steps": [
           {
             "tool_id": "band-room",
@@ -87,8 +87,8 @@
           },
           {
             "tool_id": "band-room",
-            "label": "一人抜いて演奏する",
-            "href": "band-room.html?band=tabasco&song=human-fly&mode=stems"
+            "label": "Human Flyの3:10で聴き比べる",
+            "href": "band-room.html?band=tabasco&song=human-fly&mode=stems&t=190&cue=1"
           },
           {
             "tool_id": "band-room",

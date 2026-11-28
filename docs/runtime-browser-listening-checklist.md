@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+Band Room v454 uses band-room.js?v=br-284, band-room.css?v=br-108 and hazama-fm-v454. Pin a passage, play past it, return and compare all three modes. Check ordinary sharing still follows the playhead and changing track releases the pin.
+
 Band Room v453 uses band-room.js?v=br-283, band-room.css?v=br-107 and hazama-fm-v453. Compare the same passage across original, stems and synth. Share after changing songs, verify the selected song and position, and confirm the destination stays stopped. Check direct links without a time still open at the beginning.
 
 Band Room v452 uses band-room.js?v=br-282, band-room.css?v=br-106 and hazama-fm-v452. From an installed PWA, open previously unseen song URLs offline, verify the requested shell and stopped transport, then reconnect. Check the four primary Listen actions at phone width.

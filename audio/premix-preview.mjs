@@ -5,12 +5,43 @@ const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
 let selection;
 let readTransport;
+let jumpToPosition;
+let cue = null;
+const pin = $("br-cue-pin"), backToCue = $("br-cue-return");
+
+function showCue(seconds) {
+  cue = seconds;
+  pin.setAttribute("aria-pressed", String(cue !== null));
+  backToCue.hidden = cue === null;
+  if (cue !== null) {
+    const tenths = Math.round(cue * 10);
+    const fraction = tenths % 10 ? "." + (tenths % 10) : "";
+    backToCue.textContent = `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, "0")}${fraction}に戻る`;
+  }
+  refreshModeLinks();
+}
+
 function navigation(band, song, mode) {
+  if (selection?.band === band && selection.song === song && selection.mode === mode) return;
+  const dropCue = cue !== null && (selection.band !== band || selection.song !== song);
   selection = { band, song, mode };
+  if (dropCue) showCue(null);
+  else refreshModeLinks();
+  if (dropCue || cue !== null) updateCueAddress(dropCue);
+}
+
+function refreshModeLinks() {
+  const { band, song, mode } = selection;
   for (const a of document.querySelectorAll("#br-listening-mode a[data-mode]")) {
     const isOriginal = a.dataset.mode === "original";
     const useTabasco = isOriginal && band !== "tabasco";
-    a.href = `band-room.html?band=${encodeURIComponent(useTabasco ? "tabasco" : band)}&song=${encodeURIComponent(useTabasco ? "human-fly" : song)}&mode=${a.dataset.mode}`;
+    const url = new URL("band-room.html", location.href);
+    url.searchParams.set("band", useTabasco ? "tabasco" : band);
+    url.searchParams.set("song", useTabasco ? "human-fly" : song);
+    url.searchParams.set("mode", a.dataset.mode);
+    // A long press can read the link before dispatching a click or contextmenu.
+    if (cue !== null) stampPosition(url, cue, true);
+    a.href = url.href;
     a.textContent = isOriginal && useTabasco ? "Tabascoのライブ原音" : a.dataset.label;
     if (a.dataset.mode === mode) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -22,24 +53,32 @@ window.addEventListener("band-room:selection", ({ detail }) => navigation(detail
 // A time belongs to an explicit recording. A missing track or unsupported
 // mode may fall back to another selection during boot.
 function restorePosition(seek) {
-  const raw = query.get("t") || "";
+  const raw = query.get("t");
   if ((query.get("band") || query.get("bandId")) !== selection.band ||
       (query.get("song") || query.get("songId")) !== selection.song ||
-      query.get("mode") !== selection.mode || !/^\d+(?:\.\d+)?$/.test(raw)) return;
+      query.get("mode") !== selection.mode || raw === null || !/^\d+(?:\.\d+)?$/.test(raw)) return;
   const seconds = Number(raw);
-  if (seconds > 0 && Number.isFinite(seconds)) seek(seconds);
+  if (!Number.isFinite(seconds)) return;
+  if (seconds > 0) seek(seconds);
+  if (query.get("cue") === "1" && seconds <= readTransport().duration) showCue(seconds);
 }
 
 window.addEventListener("band-room:transport-ready", ({ detail }) => {
   readTransport = detail.read;
+  jumpToPosition = detail.jump;
+  pin.disabled = false;
   restorePosition(detail.seek);
 }, { once:true });
 
-function stampPosition(url, position) {
+function stampPosition(url, position, pinned = false) {
   url.searchParams.delete("t");
+  url.searchParams.delete("cue");
   if (url.searchParams.get("band") !== selection.band || url.searchParams.get("song") !== selection.song) return;
   const seconds = Math.floor(position * 10) / 10;
-  if (Number.isFinite(seconds) && seconds > 0) url.searchParams.set("t", String(seconds));
+  if (Number.isFinite(seconds) && (seconds > 0 || (pinned && seconds === 0))) {
+    url.searchParams.set("t", String(seconds));
+    if (pinned) url.searchParams.set("cue", "1");
+  }
 }
 // Read the clock on activation, including auxiliary clicks and the native
 // link menu. No per-frame DOM or history writes during playback.
@@ -49,7 +88,7 @@ for (const type of ["click", "auxclick", "contextmenu"]) {
     const link = event.target.closest("a[data-mode]");
     if (!link) return;
     const url = new URL(link.href);
-    stampPosition(url, readTransport?.().position);
+    stampPosition(url, cue ?? readTransport?.().position, cue !== null);
     link.href = url.href;
   });
 }
@@ -57,7 +96,7 @@ for (const type of ["click", "auxclick", "contextmenu"]) {
 const shareButton = document.querySelector("[data-share-link]");
 const shareStatus = document.querySelector("[data-share-link-status]");
 let shareTimer;
-shareButton.addEventListener("click", async () => {
+function passageUrl(useCue = false) {
   const url = new URL(location.href);
   if (readTransport) {
     const { position, mix } = readTransport();
@@ -65,8 +104,32 @@ shareButton.addEventListener("click", async () => {
     for (const [key, value] of Object.entries(selection)) url.searchParams.set(key, value);
     if (mix) url.searchParams.set("mix", mix);
     if (url.hash && !document.getElementById(url.hash.slice(1))?.getClientRects().length) url.hash = "";
-    stampPosition(url, position);
+    stampPosition(url, useCue ? cue : position, useCue);
   }
+  return url;
+}
+function updateCueAddress(changedTrack = false) {
+  const url = passageUrl(cue !== null);
+  if (changedTrack) {
+    url.searchParams.delete("t");
+    url.searchParams.delete("mix");
+  }
+  history.replaceState(history.state, "", url);
+}
+pin.addEventListener("click", () => {
+  if (cue !== null) showCue(null);
+  else {
+    const { position, duration } = readTransport();
+    if (!(duration > 0) || !Number.isFinite(position)) return;
+    showCue(Math.floor(Math.max(0, Math.min(position, duration)) * 10) / 10);
+  }
+  updateCueAddress();
+});
+backToCue.addEventListener("click", () => {
+  if (cue !== null) jumpToPosition(cue);
+});
+shareButton.addEventListener("click", async () => {
+  const url = passageUrl();
   let message;
   try {
     if (navigator.share) {
@@ -144,6 +207,8 @@ async function boot() {
   }
   choose(query.get("song") || query.get("songId") || songs[0].id);
   readTransport = player.snapshot;
+  jumpToPosition = player.seek;
+  pin.disabled = false;
   restorePosition(player.seek);
   try { player.setProfile(localStorage.getItem(preferenceKey)); } catch {}
   mastering.disabled = false;
@@ -174,5 +239,5 @@ async function boot() {
     }
   }
   $("br-subtitle").textContent = "Tabasco. LIVE · 分離前の仮ミックス";
-  $("br-boot-status").textContent = "release v453 · ライブ原音";
+  $("br-boot-status").textContent = "release v454 · ライブ原音";
 }

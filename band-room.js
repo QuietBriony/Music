@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-283-song-position";
-  const BANDROOM_RELEASE_VERSION = "v453";
+  const BANDROOM_APP_VERSION = "br-284-compare-cue";
+  const BANDROOM_RELEASE_VERSION = "v454";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -12136,11 +12136,15 @@
     window.dispatchEvent(new CustomEvent("band-room:transport-ready", { detail: {
       read: () => ({
         position: state.started ? playbackContentElapsedSec() : state.pendingSeekOffsetSec,
+        duration: playbackDurationSec(),
         mix: currentMode === "stems" && humanFlyDubSupported() && originalMastering === "dub"
           ? "dub" : stemKaraokeActive() ? "karaoke" : null
       }),
       seek: seconds => {
         if (bootSong && !state.started && !state.starting && !state.pendingSeekOffsetSec) seekToPlaybackSecond(seconds);
+      },
+      jump: seconds => {
+        if (!state.starting && !playbackModeSwitchInFlight && !trackSelectorBusyReasons.size) seekToPlaybackSecond(seconds);
       }
     } }));
     followPanel?.();
