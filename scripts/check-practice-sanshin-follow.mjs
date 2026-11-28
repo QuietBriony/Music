@@ -112,6 +112,15 @@ for(let now=545;now<950;now+=45)assert.equal(newDifferent.feed(signal(52),now).m
 for(const now of [1000,1045,1090])newDifferent.feed(signal(57),now);
 assert.equal(newDifferent.done,true,'A different correct pitch progresses without a forced mute');
 const display=new ListeningDisplay();assert.equal(display.observe(signal(52),0).held,false);
+const hintFollower=new SanshinFollower([{midi:52},{midi:57},{midi:57}]);
+hintFollower.reset(1);
+for(const now of [0,45,90,135])hintFollower.feed(signal(52),now);
+hintFollower.ignoreReference(signal(57));
+for(let now=180;now<=900;now+=45)assert.equal(hintFollower.feed(signal(57,{rms:.018,attack:.0004}),now).matched,false,'The ringing reference cannot count as the target');
+assert.equal(hintFollower.index,1,'Listening keeps the selected note');
+for(const now of [945,990,1035])hintFollower.feed(signal(57,{frequency:null,rms:0,attack:0}),now);
+for(const now of [1080,1125,1170])hintFollower.feed(signal(57),now);
+assert.equal(hintFollower.index,2,'The next played target advances once');
 const held=display.observe({rms:0,frequency:null},500);assert.equal(held.held,true);assert.match(held.heard,/直前/,'A held label never claims a live observation');
 assert.equal(display.observe({rms:0,frequency:null},1200).held,false);
 assert.equal(display.observe(signal(64,{clarity:.2}),1300).state,'unclear','Uncertain pitch never becomes a confident display');

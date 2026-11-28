@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=49';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=49';
-import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=49';
+import { noteName } from './music.mjs?v=50';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=50';
+import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=50';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.
@@ -134,6 +134,9 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onStop,onTuning,onM
       renderedIndex=state.index;
     }
     const note=state.notes[state.index];
+    const noteTone = $('note-tone');
+    noteTone.hidden = guitar;
+    noteTone.disabled = state.done || state.mode === 'demo' || state.mode === 'pending';
     const playable=entries.filter(e=>!e.rest),active=playable.findIndex(e=>e.index<=state.index&&state.index<(e.end??e.index+1));
     $('position').textContent=state.done?'○ 最後まで弾けました':guitar&&state.chords?`${active+1} / ${playable.length}コード · ${note.chord} · ${state.mode==='demo'&&state.easy?'4拍で下へ1回':state.strum?'まとめて鳴らす':`${note.string}弦 ${note.fret===0?'開放':note.fret+'F'}`}`:`${state.index+1} / ${state.notes.length}音 · ${guitar?`${note.string}弦 ${note.fret}F`:note.symbol} · ${noteName(note.midi)}`;
     $('instruction').textContent=guitar&&state.chords?state.guitarInstruction||'':'';
@@ -170,11 +173,12 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onStop,onTuning,onM
   $('tuning').onchange=()=>onTuning(Number($('tuning').value));
   $('close').onclick=()=>dialog.close();
   dialog.addEventListener('close',onStop);
-  function showReading(detection,now=performance.now()){
+  function showReading(detection,now=performance.now(),referenceStatus=''){
     if(!dialog.open)return;
+    if (referenceStatus) listening.reset();
     const result=listening.observe(detection,now,{gate:state?.gate});
     $('level').querySelector('span').style.width=result.level+'%';$('level').setAttribute('aria-valuenow',String(result.level));
-    text($('heard'),state?.instrument==='sanshin'?result.heard:detection.name?`聴こえたコード ${detection.name}`:detection.frequency?`聴こえた音 ${noteName(Math.round(69+12*Math.log2(detection.frequency/440)))}`:'音を聴いています');
+    text($('heard'),referenceStatus || (state?.instrument==='sanshin'?result.heard:detection.name?`聴こえたコード ${detection.name}`:detection.frequency?`聴こえた音 ${noteName(Math.round(69+12*Math.log2(detection.frequency/440)))}`:'音を聴いています'));
     text($('accepted'),result.accepted);dialog.dataset.listening=result.state;
   }
   return{update,reading:showReading,accepted(midi,now){if(state?.instrument!=='sanshin')return;listening.accepted(midi,now);if(dialog.open){text($('accepted'),`○ ${noteName(midi)} OK`);dialog.dataset.listening='matched';}},resetListening(){listening.reset();if(dialog.open){$('accepted').textContent='';dialog.dataset.listening='waiting';}},lyrics(display){sheet=display.sheet;annotate();phraseControls();$('lyrics').hidden=!display.hasLyrics;for(const field of ['status','current','next','reading']){const el=$(`lyric-${field}`);text(el,display[field]||'');el.hidden=!el.textContent;}$('reference').hidden=!sheet.notes?.some(n=>n.reading||n.meaning);if(referenceLines!==sheet.lines||referenceNotes!==sheet.notes){renderLyricReference($('reference-lines'),sheet.lines||[],sheet.notes);referenceLines=sheet.lines;referenceNotes=sheet.notes;}},open(){dialog.showModal();focus(state?.instrument==='sanshin');renderedNotes=null;$('sheet').scrollTop=0;update(state);reveal(true,false);},close(){if(dialog.open)dialog.close();}};

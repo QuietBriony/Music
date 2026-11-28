@@ -1,4 +1,4 @@
-import { NoteFollower,detectPitch } from './music.mjs?v=49';
+import { NoteFollower,detectPitch } from './music.mjs?v=50';
 
 // Find a short bachi attack anywhere in the latest observation interval, so an
 // attack between microphone callbacks is not lost in the previous string's tail.
@@ -16,6 +16,16 @@ export function detectSanshinPitch(samples,sampleRate,gate){
 }
 export class SanshinFollower extends NoteFollower{
  constructor(notes,options={}){super(notes,{tolerance:60,hold:80,dropout:200,minClarity:.74,rearmRatio:Infinity,...options});}
+ // Keep the playhead still while the speaker sounds. Carry its last measured
+ // envelope into the detector so a fading echo cannot become a fresh pluck.
+ ignoreReference({rms,attack}){
+  if(this.done)return;
+  this.reset(this.index);
+  this.lastMidi=this.notes[this.index].midi;
+  this.armed=rms<this.gate;
+  this.lastRms=rms;
+  this.previousAttack=this.attackBaseline=attack||0;
+ }
  reset(index){super.reset(index);this.attackBaseline=null;this.previousAttack=0;this.repluck=null;this.onset=null;}
  rebaseEnvelope(){this.attackBaseline=null;this.previousAttack=0;this.repluck=null;this.onset=null;this.candidateAt=null;this.previousGood=false;}
  feed(reading,now){
