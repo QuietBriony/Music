@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=47';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=47';
-import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=47';
+import { noteName } from './music.mjs?v=48';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=48';
+import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=48';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.
@@ -124,7 +124,14 @@ export function mountFullScore({onSeek,onGuide,onStop,onTuning,onMic,onLoop=()=>
     else if(state.guitarDiagram)$('finger').replaceChildren(state.guitarDiagram.cloneNode(true));
     else{const label=document.createElement('strong');label.textContent=`${note.string}弦 ${note.fret===0?'開放':note.fret+'F'}`;$('finger').replaceChildren(label);}
     $('previous').disabled=active<=0;$('next').disabled=active===playable.length-1;
-    $('guide').textContent=state.mode==='demo'?'■ ガイドを止める':'♪ ガイドで進む';
+    const guide = $('guide');
+    if (guitar) guide.textContent = state.mode === 'demo' ? '■ ガイドを止める' : '♪ ガイドで進む';
+    else {
+      guide.textContent = state.mode === 'demo' ? 'お手本を止める' : '♪ お手本';
+      guide.setAttribute('aria-label', state.mode === 'demo' ? 'お手本を止める' :
+        state.loop ? '反復範囲の最初からお手本を聴く' : state.done ? '曲の最初からお手本を聴く' : '今の音からお手本を聴く');
+    }
+    if (guitar) guide.removeAttribute('aria-label');
     $('stop').disabled=state.mode==='idle';
     $('mic').disabled=state.mode==='pending'||state.mode==='mic';$('mic').textContent=state.mode==='mic'?'マイクで聴いています':'マイクで進む';
     if(state.mode!=='mic'){$('level').querySelector('span').style.width='0%';$('level').setAttribute('aria-valuenow','0');$('heard').textContent=state.mode==='pending'?'マイクを準備中':state.done?'演奏を確認しました · マイク停止':'マイクは押したときだけ始まります';$('accepted').textContent='';dialog.dataset.listening=state.done?'matched':'idle';}
