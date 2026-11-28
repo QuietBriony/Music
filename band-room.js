@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-285-drum-practice";
-  const BANDROOM_RELEASE_VERSION = "v455";
+  const BANDROOM_APP_VERSION = "br-286-drum-pickup";
+  const BANDROOM_RELEASE_VERSION = "v456";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -2276,6 +2276,7 @@
     const enabled = $("br-toggle-external-vocal")?.checked;
     if (!enabled) return;
     try {
+      externalVocalPlayer.playbackRate = playbackRateMultiplier();
       externalVocalPlayer.start("+0.15", Math.max(0, Number(offsetSec) || 0));
     } catch (e) {
       console.warn("[Band Room] external vocal start failed:", e);
@@ -2359,7 +2360,10 @@
     if (!p) return;
     const enabled = $(`br-toggle-external-${stem}`)?.checked;
     if (!enabled) return;
-    try { p.start("+0.15", Math.max(0, Number(offsetSec) || 0)); } catch (e) {}
+    try {
+      p.playbackRate = playbackRateMultiplier();
+      p.start("+0.15", Math.max(0, Number(offsetSec) || 0));
+    } catch (e) {}
   }
 
   function stopExternalStem(stem) {
@@ -3426,6 +3430,22 @@
   function applyStemPracticePart(part) {
     const values = practiceStemToggleState(part);
     if (values) Object.entries(values).forEach(([stem, on]) => setStemToggleChecked(stem, on));
+  }
+
+  function drumLeadInSecond(cue) {
+    // Two 4/4 bars in the recording. The speed fader changes wall time only.
+    return Math.max(0, cue - 480 / transcribedPerformanceBpm(state.songData, true));
+  }
+
+  function rehearseDrums(cue, backing) {
+    if (!stemPracticeReady || !state.songData || currentMode !== "stems" ||
+        state.starting || playbackSelectionTransitionInFlight() ||
+        !Number.isFinite(cue) || cue < 0 || cue >= playbackDurationSec()) return;
+    clearLoopRange();
+    refreshLoopVisuals();
+    applyStemPracticePart(backing ? "drums" : "drums-only");
+    seekToPlaybackSecond(backing ? drumLeadInSecond(cue) : cue);
+    if (!state.started) return startPlayback({ preservePosition: true });
   }
 
   function shareableStemMix() {
@@ -8843,6 +8863,10 @@
     const practicePlay = $("br-stem-play");
     if (practicePlay) {
       practicePlay.disabled = !stemPracticeReady || !state.songData || s === "starting" || s === "preparing-ai";
+      for (const id of ["br-drum-reference", "br-drum-backing"]) {
+        const action = $(id);
+        if (action) action.disabled = practicePlay.disabled;
+      }
       practicePlay.textContent = s === "playing" ? "■ STOP" : practicePlay.disabled ? "準備中…" : "▶ START";
     }
     updateStartContext(s);
@@ -9352,6 +9376,11 @@
     const tempoEl = $("br-tempo-mult");
     const tempoRead = $("br-tempo-mult-readout");
     if (tempoEl) {
+      $("br-tempo-normal")?.addEventListener("click", () => {
+        if (tempoEl.value === "100") return;
+        tempoEl.value = "100";
+        tempoEl.dispatchEvent(new Event("input", { bubbles: true }));
+      });
       tempoEl.addEventListener("input", () => {
         const mult = Number(tempoEl.value) / 100;
         if (stemPlaybackAnchor) {
@@ -9372,7 +9401,8 @@
         const targetBpm = baseBpm * mult;
         try { Tone.Transport.bpm.rampTo(targetBpm, 0.4); } catch (e) {}
         // Also adjust stem playback rate (acknowledged: pitch shifts)
-        Object.values(stemPlayers).forEach((p) => {
+        const players = [...Object.values(stemPlayers), ...Object.values(externalStemPlayers), externalVocalPlayer];
+        players.forEach((p) => {
           if (!p) return;
           try { p.playbackRate = mult; } catch (e) {}
         });
@@ -12166,6 +12196,8 @@
     if (linkedMix === "dub" &&
         humanFlyDubSupported() && currentMode === "stems") setOriginalMastering("dub", true);
     window.dispatchEvent(new CustomEvent("band-room:transport-ready", { detail: {
+      drumLeadInSecond,
+      rehearseDrums,
       read: () => ({
         position: state.started ? playbackContentElapsedSec() : state.pendingSeekOffsetSec,
         duration: playbackDurationSec(),

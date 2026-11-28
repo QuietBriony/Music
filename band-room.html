@@ -7,7 +7,7 @@
 <meta name="description" content="Tabasco LIVE revival — drum-floor groove + click + lyrics for solo vocal practice and band jam." />
 
 <script src="audio/premix-entry.js?v=1"></script>
-<link rel="stylesheet" href="band-room.css?v=br-109" />
+<link rel="stylesheet" href="band-room.css?v=br-110" />
 <link rel="manifest" href="manifest-band-room.webmanifest?v=br-icon-1" />
 <link rel="apple-touch-icon" href="icons/band-room-apple-touch-icon.png" />
 <meta name="theme-color" content="#05090b" />
@@ -31,8 +31,8 @@
 <script src="audio/dub-arrangement.js?v=4" defer></script>
 <script src="audio/dub-mix.js?v=8" defer></script>
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script src="band-room.js?v=br-285" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=18"></script>
+<script src="band-room.js?v=br-286" defer></script>
+<script type="module" src="audio/premix-preview.mjs?v=19"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -301,6 +301,11 @@
         <button type="button" id="br-stem-play" disabled>▶ START</button>
         <button type="button" id="br-stem-cue" hidden>固定位置に戻る</button>
       </div>
+      <div id="br-drum-rehearsal" role="group" aria-labelledby="br-rehearsal-times" hidden>
+        <p id="br-rehearsal-times"></p>
+        <button type="button" id="br-drum-reference">お手本を聴く</button>
+        <button type="button" id="br-drum-backing">助走つきで叩く</button>
+      </div>
       <div class="br-toggle-bulk">
         <button type="button" class="br-toggle-all" data-toggle-all="stems-solo-drums">ドラムだけ聴く</button>
         <button type="button" class="br-toggle-all" data-toggle-all="stems-minus-drums">ドラムを抜いて叩く</button>
@@ -319,6 +324,25 @@
       <label class="br-stem-variant"><span>stem source</span><select id="br-stems-variant-select"></select></label>
       <span id="br-stems-status" role="status" aria-live="polite" aria-atomic="true" aria-busy="false"></span>
     </section>
+
+    <details id="br-practice-speed" class="br-details">
+      <summary>練習の速さ</summary>
+      <section id="br-tempo" aria-label="Practice tempo">
+        <label>
+          <span>再生速度</span>
+          <input type="range" id="br-tempo-mult" min="50" max="120" value="100" step="1" />
+          <span id="br-tempo-mult-readout">100%</span>
+        </label>
+        <button type="button" id="br-tempo-normal">100%に戻す</button>
+        <label data-scope="synth">
+          <span>swing</span>
+          <input type="range" id="br-swing" min="0" max="50" value="0" step="1" />
+          <span id="br-swing-readout">0%</span>
+        </label>
+        <p class="br-help">50%は半分の速さ、100%は原速です。<span data-scope="stems">録音を遅くすると音程も下がります。</span></p>
+        <p class="br-help" data-scope="synth">スウィングは8 分音符の偶数を遅らせる shuffle 量。25% でジャズ三連符寄り、50% で完全 swing。lofi-nujabes profile なら 20-30% が気持ちいい。</p>
+      </section>
+    </details>
 
     <section id="br-stem-echo" tabindex="-1" hidden aria-label="ライブエコー" data-scope="stems">
       <div class="br-echo-heading">
@@ -735,23 +759,6 @@
         <button id="br-midi-import-go" type="button" disabled>↪ inject to current frame</button>
         <button id="br-midi-import-reset" type="button" disabled>↺ reset to original</button>
         <p class="br-help">無料 MIDI 入手先: <a href="https://groovemonkee.com/pages/free-loops" target="_blank">Groove Monkee free loops</a> / <a href="https://www.midiworld.com/files/drums.htm" target="_blank">midiworld.com drums</a> / <a href="https://www.partnersinrhyme.com/midi/midi_drum_loops_html" target="_blank">partnersinrhyme</a></p>
-      </section>
-    </details>
-
-    <details class="br-details" data-scope="synth">
-      <summary>🐢 practice tempo + swing</summary>
-      <section id="br-tempo" aria-label="Practice tempo">
-        <label>
-          <span>tempo</span>
-          <input type="range" id="br-tempo-mult" min="50" max="120" value="100" step="1" />
-          <span id="br-tempo-mult-readout">100%</span>
-        </label>
-        <label>
-          <span>swing</span>
-          <input type="range" id="br-swing" min="0" max="50" value="0" step="1" />
-          <span id="br-swing-readout">0%</span>
-        </label>
-        <p class="br-help">tempo: 原曲 BPM × mult。50% = ハーフテンポ、120% = 早回し。原音モードでは pitch も変わるので AI 再現モード推奨。<br>swing: 8 分音符の偶数を遅らせる shuffle 量。25% でジャズ三連符寄り、50% で完全 swing。lofi-nujabes profile なら 20-30% が気持ちいい。</p>
       </section>
     </details>
 

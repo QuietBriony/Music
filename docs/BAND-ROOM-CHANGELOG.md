@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v455 compact)
+# Band Room - Changelog (v65 -> v456 compact)
+
+## v456 — 2026-11-29
+
+比較位置を固定すると、パート練習で「お手本を聴く」と「助走つきで叩く」を選べます。お手本は固定位置からドラムだけ、伴奏はその約2小節前からドラム抜きで鳴ります。もう一度押すと同じ箇所をやり直せます。曲の頭に近い場合は0:00から始まります。パート練習の下で速さを調整でき、差し替えた録音パートも同じ速度で進みます。共通PWAは hazama-fm-v456。
 
 ## v455 — 2026-11-29
 
@@ -167,7 +171,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v455. Latest Band Room runtime change: v455 (recorded drum practice). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v456. Latest Band Room runtime change: v456 (lead-in for drum practice). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

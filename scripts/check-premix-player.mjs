@@ -44,10 +44,13 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null) {
   const pin = { setAttribute(k,v) { this[k]=v; }, addEventListener(_,fn) { this.click=fn; } };
   const back = { hidden:true, addEventListener(_,fn) { this.click=fn; } };
   const practiceBack = { ...back };
+  const rehearsal = { hidden:true }, reference = { ...back }, backing = { ...back }, times = {};
+  let rehearsed;
   let restored, shared, jumped, position = 59.32;
   const button = { addEventListener(type, fn) { handlers.share = fn; } };
   const document = { documentElement:{ dataset:{ brSurface:"practice" } },
-    getElementById: id => ({"br-listening-mode":nav, "br-cue-pin":pin, "br-cue-return":back, "br-stem-cue":practiceBack})[id], querySelectorAll: () => links,
+    getElementById: id => ({"br-listening-mode":nav, "br-cue-pin":pin, "br-cue-return":back, "br-stem-cue":practiceBack,
+      "br-drum-rehearsal":rehearsal, "br-drum-reference":reference, "br-drum-backing":backing, "br-rehearsal-times":times})[id], querySelectorAll: () => links,
     querySelector: selector => selector === "[data-share-link]" ? button : {} };
   vm.runInNewContext(preview.replace(/^import [^\n]+\n/, ""), {
     document, location, URL, URLSearchParams, clearTimeout() {}, setTimeout() {},
@@ -58,10 +61,17 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null) {
   const select = (band, song, mode) => handlers["band-room:selection"]({detail:{band, song, mode}});
   select("tabasco", "hey", "stems");
   handlers["band-room:transport-ready"]({detail:{ read:() => ({ position, duration:240 }),
+    drumLeadInSecond:t => Math.max(0,t-4), rehearseDrums:(t,b) => { rehearsed=[t,b]; },
     seek:t => { restored=t; }, jump:t => { jumped=t; } }});
   assert.equal(restored, expectedSeek);
   assert.equal(back.hidden, expectedCue === null);
   assert.equal(practiceBack.hidden, back.hidden);
+  assert.equal(rehearsal.hidden, expectedCue === null || expectedCue >= 240);
+  if (!rehearsal.hidden) {
+    reference.click(); assert.deepEqual(rehearsed,[expectedCue,false]);
+    backing.click(); assert.deepEqual(rehearsed,[expectedCue,true]);
+    assert.equal(backing.textContent,expectedCue === 0 ? "曲頭から叩く" : "助走つきで叩く");
+  }
   if (expectedCue !== null) {
     assert.equal(practiceBack.textContent, back.textContent);
     practiceBack.click(); assert.equal(jumped, expectedCue);
@@ -69,6 +79,7 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null) {
     assert.equal(jumped, expectedCue);
   }
   select("tabasco", "electric-sheep", "stems");
+  assert.equal(rehearsal.hidden,true);
   assert.equal(back.hidden, true);
   const stamp = (link, type) => {
     link.href = new URL(link.href, location).href;

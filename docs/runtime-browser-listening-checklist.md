@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+Band Room v456 uses band-room.js?v=br-286, band-room.css?v=br-110 and hazama-fm-v456. From a pinned passage, start the recorded drum reference, switch to backing from two bars earlier and repeat. Check both buttons from stopped playback, near 0:00 and after changing track. In stems mode, slow the recording, play through the cue, and return to 100% while playing.
+
 Band Room v455 uses band-room.js?v=br-285, band-room.css?v=br-109 and hazama-fm-v455. Open the drum practice link, start manually, alternate solo, minus drums and all four parts, then return to the pinned beat.
 
 Band Room v454 uses band-room.js?v=br-284, band-room.css?v=br-108 and hazama-fm-v454. Pin a passage, play past it, return and compare all three modes. Check ordinary sharing still follows the playhead and changing track releases the pin.

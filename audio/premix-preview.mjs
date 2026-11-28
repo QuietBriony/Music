@@ -6,18 +6,31 @@ const query = new URLSearchParams(location.search);
 let selection;
 let readTransport;
 let jumpToPosition;
+let drumLeadInSecond;
+let rehearseDrums;
 let cue = null;
 const pin = $("br-cue-pin");
 const cueButtons = [$("br-cue-return"), $("br-stem-cue")];
 
+function cueTime(seconds) {
+  const tenths = Math.round(seconds * 10);
+  const fraction = tenths % 10 ? "." + (tenths % 10) : "";
+  return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, "0")}${fraction}`;
+}
+
 function showCue(seconds) {
   cue = seconds;
   pin.setAttribute("aria-pressed", String(cue !== null));
-  const tenths = Math.round(cue * 10);
-  const fraction = tenths % 10 ? "." + (tenths % 10) : "";
   for (const button of cueButtons) {
     button.hidden = cue === null;
-    if (cue !== null) button.textContent = `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, "0")}${fraction}に戻る`;
+    if (cue !== null) button.textContent = cueTime(cue) + "に戻る";
+  }
+  const rehearsal = $("br-drum-rehearsal");
+  rehearsal.hidden = cue === null || !drumLeadInSecond || cue >= readTransport().duration;
+  if (!rehearsal.hidden) {
+    const start = drumLeadInSecond(cue);
+    $("br-rehearsal-times").textContent = cueTime(cue) + " からお手本 · " + cueTime(start) + " から伴奏";
+    $("br-drum-backing").textContent = start === cue ? "曲頭から叩く" : "助走つきで叩く";
   }
   refreshModeLinks();
 }
@@ -67,6 +80,8 @@ function restorePosition(seek) {
 window.addEventListener("band-room:transport-ready", ({ detail }) => {
   readTransport = detail.read;
   jumpToPosition = detail.jump;
+  drumLeadInSecond = detail.drumLeadInSecond;
+  rehearseDrums = detail.rehearseDrums;
   pin.disabled = false;
   restorePosition(detail.seek);
 }, { once:true });
@@ -129,6 +144,11 @@ pin.addEventListener("click", () => {
 for (const button of cueButtons) button.addEventListener("click", () => {
   if (cue !== null) jumpToPosition(cue);
 });
+for (const [id, backing] of [["br-drum-reference", false], ["br-drum-backing", true]]) {
+  $(id).addEventListener("click", () => {
+    if (cue !== null) rehearseDrums?.(cue, backing);
+  });
+}
 shareButton.addEventListener("click", async () => {
   const url = passageUrl();
   let message;
@@ -240,5 +260,5 @@ async function boot() {
     }
   }
   $("br-subtitle").textContent = "Tabasco. LIVE · 分離前の仮ミックス";
-  $("br-boot-status").textContent = "release v455 · ライブ原音";
+  $("br-boot-status").textContent = "release v456 · ライブ原音";
 }

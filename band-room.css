@@ -1335,13 +1335,15 @@ body[data-mode="stems"] #br-mode label.br-reconstruct { opacity: 0.45; }
   color: var(--accent-glass);
 }
 
+#br-practice-speed > summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; }
+#br-tempo-normal { align-self: flex-start; min-height: 44px; padding: 4px 12px; color: var(--text); border: 1px solid var(--panel-border); border-radius: 8px; background: var(--panel); font: inherit; cursor: pointer; }
+#br-tempo :is(button, input):focus-visible { outline: 2px solid var(--air-soft); outline-offset: 2px; }
 #br-tempo input[type="range"] {
+  min-width: 0;
   flex: 1;
   appearance: none;
-  height: 4px;
-  background: rgba(255,255,255,0.12);
-  border-radius: 2px;
-  outline: none;
+  height: 44px;
+  background: linear-gradient(var(--panel-border), var(--panel-border)) center / 100% 4px no-repeat;
 }
 
 #br-tempo input[type="range"]::-webkit-slider-thumb {
@@ -2941,8 +2943,12 @@ html[data-br-surface="original"] :is(#br-master-vol-bar, #br-help-toggle, #br-kb
 #br-stems { scroll-margin-top: calc(44px + env(safe-area-inset-top, 0px)); }
 .br-stem-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; }
 .br-stem-heading h2 { font-size: 1rem; margin: 0 auto 0 0; }
-.br-stem-heading button { min-height: 44px; padding: 4px 12px; border: 1px solid var(--panel-border); border-radius: 8px; color: var(--text); background: var(--panel); font: inherit; cursor: pointer; }
-.br-stem-heading button:disabled { opacity: .55; }
+.br-stem-heading button, #br-drum-rehearsal button { min-height: 44px; padding: 4px 12px; border: 1px solid var(--panel-border); border-radius: 8px; color: var(--text); background: var(--panel); font: inherit; cursor: pointer; }
+.br-stem-heading button:disabled, #br-drum-rehearsal button:disabled { opacity: .55; }
+#br-drum-rehearsal { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; border-block-end: 1px solid var(--panel-border); padding-bottom: 12px; }
+#br-drum-rehearsal[hidden] { display: none; }
+#br-rehearsal-times { flex-basis: 100%; margin: 0; font-size: .875rem; color: var(--air-soft); }
+#br-drum-rehearsal button { flex: 1 1 auto; }
 #br-stems button:focus-visible { outline: 2px solid var(--air-soft); outline-offset: 2px; }
 #br-stems .br-toggle-all { min-height: 44px; font-size: 12px; }
 #br-stems .br-toggle-all[aria-pressed="true"] { border-color: var(--air); color: var(--air-soft); background: rgba(108, 209, 204, .12); }
