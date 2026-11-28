@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-284-compare-cue";
-  const BANDROOM_RELEASE_VERSION = "v454";
+  const BANDROOM_APP_VERSION = "br-285-drum-practice";
+  const BANDROOM_RELEASE_VERSION = "v455";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -3401,21 +3401,47 @@
     return { ...current, vocals: true };
   }
 
+  const stemPracticeActions = {
+    "stems-solo-drums": "drums-only", "stems-minus-drums": "drums", "stems-on": "all",
+    "stems-minus-bass": "bass", "stems-minus-other": "other", "stems-karaoke": "vocals", "stems-off": "off"
+  };
+  let stemPracticeReady = false;
+
   function practiceStemToggleState(part) {
-    if (!["vocals", "drums", "bass", "other", "all", "off"].includes(part)) return null;
-    return Object.fromEntries(["vocals", "drums", "bass", "other"].map((stem) => [stem, part !== "off" && stem !== part]));
+    if (!Object.values(stemPracticeActions).includes(part)) return null;
+    return Object.fromEntries(STEM_NAMES.map(stem => [stem,
+      part === "drums-only" ? stem === "drums" : part !== "off" && stem !== part
+    ]));
+  }
+
+  function selectedStemPracticePart() {
+    const muted = STEM_NAMES.filter(stem => $("br-toggle-stem-" + stem)?.checked === false);
+    if (muted.length === 0) return "all";
+    if (muted.length === STEM_NAMES.length) return "off";
+    if (muted.length === 1) return muted[0];
+    if (muted.length === 3 && !muted.includes("drums")) return "drums-only";
+    return "custom";
+  }
+
+  function applyStemPracticePart(part) {
+    const values = practiceStemToggleState(part);
+    if (values) Object.entries(values).forEach(([stem, on]) => setStemToggleChecked(stem, on));
+  }
+
+  function shareableStemMix() {
+    if (currentMode !== "stems") return null;
+    if (humanFlyDubSupported() && originalMastering === "dub") return "dub";
+    const part = selectedStemPracticePart();
+    return ({ vocals: "karaoke", drums: "minus-drums", "drums-only": "drums-only" })[part] || null;
   }
 
   function syncStemPracticeControls() {
-    const current = Object.fromEntries(["vocals", "drums", "bass", "other"].map((stem) => [stem, $("br-toggle-stem-" + stem)?.checked !== false]));
-    const muted = Object.keys(current).filter((stem) => !current[stem]);
-    const part = muted.length === 0 ? "all" : muted.length === 4 ? "off" : muted.length === 1 ? muted[0] : "custom";
-    const actions = { "stems-on": "all", "stems-off": "off", "stems-karaoke": "vocals", "stems-minus-other": "other", "stems-minus-bass": "bass", "stems-minus-drums": "drums" };
-    for (const [action, value] of Object.entries(actions)) {
+    const part = selectedStemPracticePart();
+    for (const [action, value] of Object.entries(stemPracticeActions)) {
       document.querySelector(`[data-toggle-all="${action}"]`)?.setAttribute("aria-pressed", String(part === value));
     }
     const status = $("br-practice-status");
-    if (status) status.textContent = ({ all: "全パートを再生", off: "全パートを消音", vocals: "歌の練習：声を消しています", other: "ギターの練習：ギターほか（other）を消しています", bass: "ベースの練習：ベースを消しています", drums: "ドラムの練習：ドラムを消しています", custom: "パートの組み合わせを個別に選択中" })[part];
+    if (status) status.textContent = ({ all: "全パートを再生", "drums-only": "録音のドラムだけを聴けます", off: "全パートを消音", vocals: "歌の練習：声を消しています", other: "ギターの練習：ギターほか（other）を消しています", bass: "ベースの練習：ベースを消しています", drums: "ドラムの練習：ドラムを消しています", custom: "パートの組み合わせを個別に選択中" })[part];
   }
 
   function stemKaraokeActiveFromState(mode, stems = {}) {
@@ -8814,6 +8840,11 @@
       btn.textContent = "START";
       btn.setAttribute("aria-label", `${context}を再生`);
     }
+    const practicePlay = $("br-stem-play");
+    if (practicePlay) {
+      practicePlay.disabled = !stemPracticeReady || !state.songData || s === "starting" || s === "preparing-ai";
+      practicePlay.textContent = s === "playing" ? "■ STOP" : practicePlay.disabled ? "準備中…" : "▶ START";
+    }
     updateStartContext(s);
   }
 
@@ -9034,6 +9065,7 @@
 
   function bindUI() {
     initAcidLiveControls();
+    $("br-stem-play")?.addEventListener("click", togglePlay);
     $("br-echo-play")?.addEventListener("click", togglePlay);
     $("br-echo-duet")?.addEventListener("click", () => performStemEcho(null, "duet"));
     $("br-echo-save")?.addEventListener("click", saveEchoReply);
@@ -9566,15 +9598,10 @@
             await prepareSynthPlaybackAssets("toggle");
           }
           schedulePrefsSave();
-        } else if (action === "stems-on") {
-          ["vocals", "drums", "bass", "other"].forEach((s) => setToggle("br-toggle-stem-" + s, true));
-        } else if (action === "stems-off") {
-          ["vocals", "drums", "bass", "other"].forEach((s) => setToggle("br-toggle-stem-" + s, false));
         } else if (action === "stems-karaoke") {
           setStemKaraokeActive(true);
-        } else if (action?.startsWith("stems-minus-")) {
-          const values = practiceStemToggleState(action.slice("stems-minus-".length));
-          if (values) Object.entries(values).forEach(([stem, on]) => setToggle("br-toggle-stem-" + stem, on));
+        } else if (Object.hasOwn(stemPracticeActions, action)) {
+          applyStemPracticePart(stemPracticeActions[action]);
         }
         syncStemPracticeControls();
       });
@@ -11994,7 +12021,7 @@
   // Follow it once after boot, unless the listener has already moved on.
   function prepareLinkedPanel() {
     const hash = window.location.hash;
-    if (!["#br-stem-echo", "#br-acid-live"].includes(hash) ||
+    if (!["#br-stems", "#br-stem-echo", "#br-acid-live"].includes(hash) ||
         performance.getEntriesByType?.("navigation")[0]?.type === "back_forward") return null;
     const interaction = new AbortController();
     for (const type of ["pointerdown", "wheel", "keydown"]) {
@@ -12131,14 +12158,18 @@
     if (currentMode === "stems" && directKaraokeRequested()) {
       setStemKaraokeActive(true);
     }
-    if (new URLSearchParams(window.location.search).get("mix") === "dub" &&
+    const linkedMix = new URLSearchParams(window.location.search).get("mix");
+    if (currentMode === "stems" && (linkedMix === "drums-only" || linkedMix === "minus-drums")) {
+      setOriginalMastering("blend");
+      applyStemPracticePart(linkedMix === "drums-only" ? "drums-only" : "drums");
+    }
+    if (linkedMix === "dub" &&
         humanFlyDubSupported() && currentMode === "stems") setOriginalMastering("dub", true);
     window.dispatchEvent(new CustomEvent("band-room:transport-ready", { detail: {
       read: () => ({
         position: state.started ? playbackContentElapsedSec() : state.pendingSeekOffsetSec,
         duration: playbackDurationSec(),
-        mix: currentMode === "stems" && humanFlyDubSupported() && originalMastering === "dub"
-          ? "dub" : stemKaraokeActive() ? "karaoke" : null
+        mix: shareableStemMix()
       }),
       seek: seconds => {
         if (bootSong && !state.started && !state.starting && !state.pendingSeekOffsetSec) seekToPlaybackSecond(seconds);
@@ -12147,6 +12178,8 @@
         if (!state.starting && !playbackModeSwitchInFlight && !trackSelectorBusyReasons.size) seekToPlaybackSecond(seconds);
       }
     } }));
+    stemPracticeReady = true;
+    setButtonState($("br-play")?.dataset.state || "idle");
     followPanel?.();
 
     // Global save hook — any input/change anywhere in main triggers a

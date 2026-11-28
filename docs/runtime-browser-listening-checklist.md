@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+Band Room v455 uses band-room.js?v=br-285, band-room.css?v=br-109 and hazama-fm-v455. Open the drum practice link, start manually, alternate solo, minus drums and all four parts, then return to the pinned beat.
+
 Band Room v454 uses band-room.js?v=br-284, band-room.css?v=br-108 and hazama-fm-v454. Pin a passage, play past it, return and compare all three modes. Check ordinary sharing still follows the playhead and changing track releases the pin.
 
 Band Room v453 uses band-room.js?v=br-283, band-room.css?v=br-107 and hazama-fm-v453. Compare the same passage across original, stems and synth. Share after changing songs, verify the selected song and position, and confirm the destination stays stopped. Check direct links without a time still open at the beginning.

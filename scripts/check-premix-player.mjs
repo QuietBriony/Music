@@ -43,10 +43,11 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null) {
   const nav = { addEventListener(type, fn) { handlers[type] = fn; } };
   const pin = { setAttribute(k,v) { this[k]=v; }, addEventListener(_,fn) { this.click=fn; } };
   const back = { hidden:true, addEventListener(_,fn) { this.click=fn; } };
+  const practiceBack = { ...back };
   let restored, shared, jumped, position = 59.32;
   const button = { addEventListener(type, fn) { handlers.share = fn; } };
   const document = { documentElement:{ dataset:{ brSurface:"practice" } },
-    getElementById: id => ({"br-listening-mode":nav, "br-cue-pin":pin, "br-cue-return":back})[id], querySelectorAll: () => links,
+    getElementById: id => ({"br-listening-mode":nav, "br-cue-pin":pin, "br-cue-return":back, "br-stem-cue":practiceBack})[id], querySelectorAll: () => links,
     querySelector: selector => selector === "[data-share-link]" ? button : {} };
   vm.runInNewContext(preview.replace(/^import [^\n]+\n/, ""), {
     document, location, URL, URLSearchParams, clearTimeout() {}, setTimeout() {},
@@ -60,7 +61,10 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null) {
     seek:t => { restored=t; }, jump:t => { jumped=t; } }});
   assert.equal(restored, expectedSeek);
   assert.equal(back.hidden, expectedCue === null);
+  assert.equal(practiceBack.hidden, back.hidden);
   if (expectedCue !== null) {
+    assert.equal(practiceBack.textContent, back.textContent);
+    practiceBack.click(); assert.equal(jumped, expectedCue);
     back.click();
     assert.equal(jumped, expectedCue);
   }

@@ -7,7 +7,7 @@
 <meta name="description" content="Tabasco LIVE revival — drum-floor groove + click + lyrics for solo vocal practice and band jam." />
 
 <script src="audio/premix-entry.js?v=1"></script>
-<link rel="stylesheet" href="band-room.css?v=br-108" />
+<link rel="stylesheet" href="band-room.css?v=br-109" />
 <link rel="manifest" href="manifest-band-room.webmanifest?v=br-icon-1" />
 <link rel="apple-touch-icon" href="icons/band-room-apple-touch-icon.png" />
 <meta name="theme-color" content="#05090b" />
@@ -31,8 +31,8 @@
 <script src="audio/dub-arrangement.js?v=4" defer></script>
 <script src="audio/dub-mix.js?v=8" defer></script>
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script src="band-room.js?v=br-284" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=17"></script>
+<script src="band-room.js?v=br-285" defer></script>
+<script type="module" src="audio/premix-preview.mjs?v=18"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -295,6 +295,31 @@
       <nav id="br-section-nav" aria-label="Section quick nav"></nav>
     </section>
 
+    <section id="br-stems" aria-labelledby="br-stem-title" tabindex="-1" data-scope="stems">
+      <div class="br-stem-heading">
+        <h2 id="br-stem-title">パート練習</h2>
+        <button type="button" id="br-stem-play" disabled>▶ START</button>
+        <button type="button" id="br-stem-cue" hidden>固定位置に戻る</button>
+      </div>
+      <div class="br-toggle-bulk">
+        <button type="button" class="br-toggle-all" data-toggle-all="stems-solo-drums">ドラムだけ聴く</button>
+        <button type="button" class="br-toggle-all" data-toggle-all="stems-minus-drums">ドラムを抜いて叩く</button>
+        <button type="button" class="br-toggle-all" data-toggle-all="stems-on">全パート</button>
+        <button type="button" class="br-toggle-all" data-toggle-all="stems-karaoke">歌う（声を消す）</button>
+        <button type="button" class="br-toggle-all" data-toggle-all="stems-minus-other">ギターを弾く</button>
+        <button type="button" class="br-toggle-all" data-toggle-all="stems-minus-bass">ベースを弾く</button>
+        <button type="button" class="br-toggle-all" data-toggle-all="stems-off">全て消す</button>
+      </div>
+      <p id="br-practice-status" class="br-help" role="status" aria-live="polite"></p>
+      <p class="br-help">録音から分けたパートを再生中も切り替えられます。Dub／Acidの追加楽器は別に操作できます。「ギター」はotherを消すため、ほかの楽器も一緒に消えます。分離漏れで対象の音が少し残ることがあります。全体を聴く仕上げ比較は「ライブ原音」へ。</p>
+      <label class="br-toggle"><input type="checkbox" id="br-toggle-stem-vocals" checked /><span>vocals</span></label>
+      <label class="br-toggle"><input type="checkbox" id="br-toggle-stem-drums" checked /><span>drums</span></label>
+      <label class="br-toggle"><input type="checkbox" id="br-toggle-stem-bass" checked /><span>bass</span></label>
+      <label class="br-toggle"><input type="checkbox" id="br-toggle-stem-other" checked /><span>other</span></label>
+      <label class="br-stem-variant"><span>stem source</span><select id="br-stems-variant-select"></select></label>
+      <span id="br-stems-status" role="status" aria-live="polite" aria-atomic="true" aria-busy="false"></span>
+    </section>
+
     <section id="br-stem-echo" tabindex="-1" hidden aria-label="ライブエコー" data-scope="stems">
       <div class="br-echo-heading">
         <strong id="br-echo-title">ライブエコー</strong>
@@ -341,25 +366,6 @@
     </details>
 
     <!-- ===== LAYER TOGGLES (mode-scoped) ===== -->
-
-    <section id="br-stems" aria-label="Original stems" data-scope="stems">
-      <div class="br-toggle-bulk">
-        <button type="button" class="br-toggle-all" data-toggle-all="stems-on">全パート</button>
-        <button type="button" class="br-toggle-all" data-toggle-all="stems-karaoke">歌う（声を消す）</button>
-        <button type="button" class="br-toggle-all" data-toggle-all="stems-minus-other">ギターを弾く</button>
-        <button type="button" class="br-toggle-all" data-toggle-all="stems-minus-bass">ベースを弾く</button>
-        <button type="button" class="br-toggle-all" data-toggle-all="stems-minus-drums">ドラムを叩く</button>
-        <button type="button" class="br-toggle-all" data-toggle-all="stems-off">全て消す</button>
-      </div>
-      <p id="br-practice-status" class="br-help" role="status" aria-live="polite"></p>
-      <p class="br-help">担当するパートを消して、一緒に演奏できます。「ギター」はotherを消すため、ほかの楽器も一緒に消えます。分離漏れで対象の音が少し残ることがあります。全体を聴く仕上げ比較は「ライブ原音」へ。</p>
-      <label class="br-toggle"><input type="checkbox" id="br-toggle-stem-vocals" checked /><span>vocals</span></label>
-      <label class="br-toggle"><input type="checkbox" id="br-toggle-stem-drums" checked /><span>drums</span></label>
-      <label class="br-toggle"><input type="checkbox" id="br-toggle-stem-bass" checked /><span>bass</span></label>
-      <label class="br-toggle"><input type="checkbox" id="br-toggle-stem-other" checked /><span>other</span></label>
-      <label class="br-stem-variant"><span>stem source</span><select id="br-stems-variant-select"></select></label>
-      <span id="br-stems-status" role="status" aria-live="polite" aria-atomic="true" aria-busy="false"></span>
-    </section>
 
     <section id="br-controls" aria-label="Synth layers" data-scope="synth">
       <div class="br-toggle-bulk">
