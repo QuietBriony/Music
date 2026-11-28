@@ -1,34 +1,34 @@
-import {mountPrivacy} from './privacy.mjs?v=48';
-import { ensurePracticeShell, mountPracticeUpdates } from './app-update.mjs?v=48';
-import { mountMicPermissionInfo } from './mic-permission.mjs?v=48';
-import { mountFirstSong } from './first-song.mjs?v=48';
-import { mountPracticeShell } from './app-shell.mjs?v=48';
-import { mountScoreStrip } from './score-strip.mjs?v=48';
-import { MicInputBoost,mountMicGainControls } from './mic-input.mjs?v=48';
-import { mountGuitarPlaylist } from './guitar-playlist.mjs?v=48';
-import { mountSanshinPlaylist, SANSHIN_PLAYLIST } from './sanshin-playlist.mjs?v=48';
-import { mountHandGuide } from './hand-guide.mjs?v=48';
-import { LESSONS, lessonNotes, noteName, frequencyFor, detectPitch, NoteFollower } from './music.mjs?v=48';
-import { parseMidi, fetchMidi, MIDI_LIMITS, melodyNotes } from './midi.mjs?v=48';
-import { CHORDS, CHORD_GROUPS, PROGRESSIONS, GUITAR_OPEN, shapeMatches, bestShift } from './chords.mjs?v=48';
-import { SONGS, scoreNotes, chordExercise } from './scores.mjs?v=48';
-import { SANSHIN_TUNINGS,sanshinTuning,tuningLabel,tuningStrings, tuningGate, detectTuningPitch, TunerTracker, TuningProgress } from './tuner.mjs?v=48';
-import { mountFullScore } from './full-score.mjs?v=48';
-import { SanshinFollower,detectSanshinPitch } from './sanshin-follow.mjs?v=48';
-import {retainSanshinCapture} from './full-score-support.mjs?v=48';
-import { mountLearning,STUDIES } from './learning.mjs?v=48';
-import { guitarShape,drawChord,fillFingerList,strumInstruction,fingerLines,mountGuitarGuides } from './chord-guide.mjs?v=48';
-import { detectChord, ChordGate,chordAttackLevel } from './polyphonic.mjs?v=48';
-import { mountLyrics } from './lyrics.mjs?v=48';
-import { LYRIC_PRESETS } from './lyric-presets.mjs?v=48';
-import {mountMinyoVerses} from './minyo-verses.mjs?v=48';
-import { sanshinLyricRoute } from './song-support.mjs?v=48';
-import { PracticeProgress,progressKey } from './progress.mjs?v=48';
-import { mountSingalong } from './singalong.mjs?v=48';
-import { pluckDuration, schedulePluck } from './instrument-voice.mjs?v=48';
+import {mountPrivacy} from './privacy.mjs?v=49';
+import { ensurePracticeShell, mountPracticeUpdates } from './app-update.mjs?v=49';
+import { mountMicPermissionInfo } from './mic-permission.mjs?v=49';
+import { mountFirstSong } from './first-song.mjs?v=49';
+import { mountPracticeShell } from './app-shell.mjs?v=49';
+import { mountScoreStrip } from './score-strip.mjs?v=49';
+import { MicInputBoost,mountMicGainControls } from './mic-input.mjs?v=49';
+import { mountGuitarPlaylist } from './guitar-playlist.mjs?v=49';
+import { mountSanshinPlaylist, SANSHIN_PLAYLIST } from './sanshin-playlist.mjs?v=49';
+import { mountHandGuide } from './hand-guide.mjs?v=49';
+import { LESSONS, lessonNotes, noteName, frequencyFor, detectPitch, NoteFollower } from './music.mjs?v=49';
+import { parseMidi, fetchMidi, MIDI_LIMITS, melodyNotes } from './midi.mjs?v=49';
+import { CHORDS, CHORD_GROUPS, PROGRESSIONS, GUITAR_OPEN, shapeMatches, bestShift } from './chords.mjs?v=49';
+import { SONGS, scoreNotes, chordExercise } from './scores.mjs?v=49';
+import { SANSHIN_TUNINGS,sanshinTuning,tuningLabel,tuningStrings, tuningGate, detectTuningPitch, TunerTracker, TuningProgress } from './tuner.mjs?v=49';
+import { mountFullScore } from './full-score.mjs?v=49';
+import { SanshinFollower,detectSanshinPitch } from './sanshin-follow.mjs?v=49';
+import {retainSanshinCapture} from './full-score-support.mjs?v=49';
+import { mountLearning,STUDIES } from './learning.mjs?v=49';
+import { guitarShape,drawChord,fillFingerList,strumInstruction,fingerLines,mountGuitarGuides } from './chord-guide.mjs?v=49';
+import { detectChord, ChordGate,chordAttackLevel } from './polyphonic.mjs?v=49';
+import { mountLyrics } from './lyrics.mjs?v=49';
+import { LYRIC_PRESETS } from './lyric-presets.mjs?v=49';
+import {mountMinyoVerses} from './minyo-verses.mjs?v=49';
+import { sanshinLyricRoute } from './song-support.mjs?v=49';
+import { PracticeProgress,progressKey } from './progress.mjs?v=49';
+import { mountSingalong } from './singalong.mjs?v=49';
+import { pluckDuration, schedulePluck } from './instrument-voice.mjs?v=49';
 
-import { renderSanshinTarget } from './sanshin-view.mjs?v=48';
-import { mountSanshinGuide } from './sanshin-guide.mjs?v=48';
+import { renderSanshinTarget } from './sanshin-view.mjs?v=49';
+import { mountSanshinGuide } from './sanshin-guide.mjs?v=49';
 
 if (await ensurePracticeShell()) {
 const $ = id => document.getElementById(id);
@@ -62,6 +62,7 @@ let context = null, micStream = null, analyser = null, source = null, silent = n
 const micPermission = mountMicPermissionInfo({ active: () => !!micStream?.getTracks().some(track => track.readyState === 'live') });
 let epoch = 0, meterTimer = null, demoTimer = null, suppressUntil = 0, flashUntil = 0, demoIndex = -1;
 let guideRound = 1;
+let previewLine = null;
 let lastMicReading=null;
 const voices = new Set();
 let referenceVoice = null, referenceActive = false, referenceTicket = 0;
@@ -128,6 +129,7 @@ function stopReference() {
   }
 }
 function stopAll() {
+  previewLine = null;
   lastMicReading=null;
   epoch++;
   clearInterval(meterTimer); clearTimeout(demoTimer); meterTimer = demoTimer = null;
@@ -305,7 +307,7 @@ const scoreStrip=mountScoreStrip($('score'));
 function renderScore() {
   if(view==='tuner')return;
   const current=mode==='demo'?demoIndex:follower.done?-1:follower.index,[start,end]=bounds();
-  fullScore.update({notes,instrument,loop:$('loop-enabled').checked,rounds:mode==='demo'?guideRound-1:rounds,gate:instrument==='sanshin'?tuningGate(gate):gate,done:follower.done&&mode!=='demo',strum:chordCheck==='strum',easy:midiModel?.easy===true,chords:practiceStyle==='chords'&&!!midiModel&&instrument==='guitar',guitarDiagram:instrument==='guitar'&&practiceStyle==='chords'&&midiModel?$('chord-diagram').firstElementChild:null,guitarInstruction:instrument==='guitar'&&practiceStyle==='chords'&&midiModel?fingerLines(practiceShape(currentChord(notes[Math.max(0,Math.min(notes.length-1,current<0?follower.end-1:current))]))).map(s=>s.text).join(' / '):'',title:$('session-title').textContent,index:Math.max(0,Math.min(notes.length-1,current<0?follower.end-1:current)),start,end,mode,tuning:transpose});
+  fullScore.update({notes,instrument,previewLine,loop:$('loop-enabled').checked,rounds:mode==='demo'?guideRound-1:rounds,gate:instrument==='sanshin'?tuningGate(gate):gate,done:follower.done&&mode!=='demo',strum:chordCheck==='strum',easy:midiModel?.easy===true,chords:practiceStyle==='chords'&&!!midiModel&&instrument==='guitar',guitarDiagram:instrument==='guitar'&&practiceStyle==='chords'&&midiModel?$('chord-diagram').firstElementChild:null,guitarInstruction:instrument==='guitar'&&practiceStyle==='chords'&&midiModel?fingerLines(practiceShape(currentChord(notes[Math.max(0,Math.min(notes.length-1,current<0?follower.end-1:current))]))).map(s=>s.text).join(' / '):'',title:$('session-title').textContent,index:Math.max(0,Math.min(notes.length-1,current<0?follower.end-1:current)),start,end,mode,tuning:transpose});
   const grouped=practiceStyle==='chords'&&midiModel&&instrument==='guitar';
   const entries=notes.flatMap((n,i)=>!grouped||i===0||n.cueIndex!==notes[i-1].cueIndex?[{n,index:i}]:[]);
   entries.forEach((e,i)=>e.end=entries[i+1]?.index??notes.length);
@@ -467,7 +469,9 @@ function acceptChordCue(){
 }
 async function startMic() {
   if (loading || mode === 'mic' || mode === 'pending') return;
+  const leavingSanshinGuide = instrument === 'sanshin' && mode === 'demo';
   stopAll();
+  if (leavingSanshinGuide) suppressUntil = performance.now() + 350;
   if(view==='tuner'){tuningProgress.reset(notes.length);renderTuningProgress();}
   if(!$('full-score-dialog').open)focusPractice();if(view==='tuner')$('tuner-verdict').closest('.listening').scrollIntoView({block:'start',behavior:'smooth'});chordGate.reset();
   if (follower.done) { matchedCount = rounds = 0; newFollower(); }
@@ -562,9 +566,9 @@ function startTouch() {
   $('input-label').textContent = '画面で練習中'; feedback('大きく表示する音を、下のボタンで弾いてみましょう。'); render();
   if (practiceStyle === 'chords' && midiModel) { $('fret-details').open = !focused; feedback('図を見て押さえ、ストローク。'); }
 }
-async function demo({fromScore = false, wholeSong = false} = {}) {
+async function demo({fromScore = false, wholeSong = false, phrase = null} = {}) {
   if (loading || view==='tuner') return;
-  if (mode === 'demo' && !wholeSong) { stopAll(); render(); feedback('お手本を止めました。'); return; }
+  if (mode === 'demo' && !wholeSong && !phrase) { stopAll(); render(); feedback('お手本を止めました。'); return; }
   stopAll();focusPractice(); mode = 'demo'; $('stop').disabled = false;
   if (wholeSong) {
     $('loop-enabled').checked = false;
@@ -572,18 +576,33 @@ async function demo({fromScore = false, wholeSong = false} = {}) {
     matchedCount = rounds = 0;
     storeProgress();
   }
-  const ticket = epoch, [rangeStart, end] = bounds(), speed = Number($('tempo').value) / 85;
+  const ticket = epoch, [rangeStart, rangeEnd] = bounds(), speed = Number($('tempo').value) / 85;
   const fromSelection = fromScore && instrument === 'sanshin' && !$('loop-enabled').checked && !follower.done;
-  const start = fromSelection ? follower.index : rangeStart;
+  const start = phrase?.start ?? (fromSelection ? follower.index : rangeStart);
+  const end = phrase?.end ?? rangeEnd;
+  if (phrase) {
+    previewLine = phrase.line;
+    // Keep the learner at the line head while the guide has its own playhead.
+    // A manually displayed lyric can be outside a previously selected loop.
+    if (start < rangeStart || start >= rangeEnd) {
+      $('loop-start').value = start;
+      $('loop-end').value = end - 1;
+      matchedCount = rounds = 0;
+    }
+    newFollower(start);
+    storeProgress();
+  }
   guideRound = 1;
   demoIndex=start;scorePage=null;render();
   $('input-label').textContent = 'ガイドを再生中'; $('demo').textContent = '■ ガイドを止める';
   feedback('ガイドに合わせて弾きましょう。この練習ではマイクの採点を止めています。');
   try {
     const ctx = await audio(); if (ticket !== epoch) return;
-    const fallback = 60/85, base = midiModel ? (start===0?0:notes[start].time) : start*fallback;
+    const fallback = 60/85, base = midiModel ? (start===0 && !phrase ? 0 : notes[start].time) : start*fallback;
     const events = notes.slice(start,end).map((n,i)=>({index:start+i,midi:n.midi,time:((n.time??((start+i)*fallback))-base)/speed,duration:(n.duration??.5)/speed}));
-    const last=notes[end-1], span=((last.time??((end-1)*fallback))+(last.stepSeconds??fallback)-base)/speed;
+    const last = notes[end - 1];
+    const lastLength = phrase ? last.duration : last.stepSeconds;
+    const span = ((last.time ?? ((end-1)*fallback)) + (lastLength ?? fallback) - base) / speed;
     const audioEvents=midiModel?.easy&&practiceStyle==='chords'?events.filter((e,i)=>i===0||notes[e.index].cueIndex!==notes[events[i-1].index].cueIndex).flatMap(first=>events.filter(e=>notes[e.index].cueIndex===notes[first.index].cueIndex).map((e,i)=>({...e,time:first.time+i*.03,duration:1.3/speed}))):events;
     const backing = instrument==='guitar' && practiceStyle==='melody' && $('backing').checked ? cues.filter(c=>c.time>=base && c.time<base+span*speed).map(c=>({time:(c.time-base)/speed,chord:c.chord})) : [];
     const beat=(midiModel?.tempos?.[0]?.mpqn/1e6||60/85)/speed,count=$('count-in').checked?4:0;
@@ -593,9 +612,11 @@ async function demo({fromScore = false, wholeSong = false} = {}) {
       if(ticket!==epoch)return;
       const elapsed=ctx.currentTime-began;
       if(elapsed>=span){
-        if(!$('loop-enabled').checked){
+        if(phrase || !$('loop-enabled').checked){
           if(voices.size){feedback('最後の音の余韻を聴いています。');demoTimer=setTimeout(pump,25);return;}
-          stopAll();render();feedback('ガイドが終わりました。マイクか画面で練習できます。');return;
+          stopAll();render();
+          feedback(phrase ? `${phrase.line+1}行目の頭に戻りました。「マイクで進む」で弾いてみましょう。` : 'ガイドが終わりました。マイクか画面で練習できます。');
+          return;
         }
         began+=span; scheduled=chordScheduled=0;visual=-1;guideRound++; feedback(`ガイド ${guideRound}周目。一緒に弾いてみましょう。`);
       }
@@ -737,7 +758,12 @@ function changeSungRange(range,index,{follow=false}={}){
   flashUntil=performance.now()+500;
   feedback(range?`${range.line+1}行目を反復します。${live?'マイクはそのまま、最初の音をもう一度弾いてください。':'マイクかガイドで始めましょう。'}`:live?'全体に戻りました。マイクはそのまま、次の音を弾いて進めます。':'今の位置から全体を練習できます。');
 }
-const fullScore=mountFullScore({onSeek:index=>seekScore(index,true),onStop:()=>{stopAll();render();},onGuide:wholeSong=>demo({fromScore:true,wholeSong}),onMic:()=>startMic(),onLoop:(range,index)=>changeSungRange(range,index),onLine:(range,loop)=>changeSungRange(loop?range:null,range.start,{follow:true}),onLyricFollow:()=>lyricEditor.followScore(),onSoftInput:()=>{$('full-score-mic-boost').value='16';$('full-score-mic-boost').onchange();feedback('小さな音を拾いやすくしました。もう一度、一本だけ弾いてください。周りの音も拾うときは設定から戻せます。');},onTuning:value=>{$('tuning').value=value;$('tuning').onchange();}});
+const fullScore=mountFullScore({onSeek:index=>seekScore(index,true),onStop:()=>{
+  const line = previewLine;
+  stopAll();
+  render();
+  if (line !== null) feedback(`${line+1}行目のお手本を止めました。行頭から弾けます。`);
+},onGuide:wholeSong=>demo({fromScore:true,wholeSong}),onPreviewLine:phrase=>demo({phrase}),onMic:()=>startMic(),onLoop:(range,index)=>changeSungRange(range,index),onLine:(range,loop)=>changeSungRange(loop?range:null,range.start,{follow:true}),onLyricFollow:()=>lyricEditor.followScore(),onSoftInput:()=>{$('full-score-mic-boost').value='16';$('full-score-mic-boost').onchange();feedback('小さな音を拾いやすくしました。もう一度、一本だけ弾いてください。周りの音も拾うときは設定から戻せます。');},onTuning:value=>{$('tuning').value=value;$('tuning').onchange();}});
 $('full-score-tuning').replaceChildren(...[...$('tuning').options].map(option=>option.cloneNode(true)));
 $('full-score-open').onclick=()=>{if(view!=='practice'||loading)return;const song=SONGS[instrument].find(s=>s.id===lessonId);if(instrument==='sanshin'&&lessonId==='tinsagu')$('full-score-credit').replaceChildren(...[...$('sanshin-credit').childNodes].map(node=>node.cloneNode(true)));else{$('full-score-credit').textContent=song?.credit||'自分のコード順・歌詞で練習。入力はこの端末に保存。';for(const [text,url] of [[song?.id==='aha'?' 原譜（mabui） ↗':' 原譜・出所 ↗',song?.source],[' 変更と利用条件 ↗',song?.terms]])if(url){const a=document.createElement('a');a.href=url;a.textContent=text;a.target='_blank';a.rel='noopener';$('full-score-credit').append(a);}}$('full-score-teacher').hidden=instrument!=='sanshin'||!SANSHIN_PLAYLIST.tracks.concat(SANSHIN_PLAYLIST.basicTracks).some(t=>t.id===lessonId);fullScore.open();};
 const sanshinGuide=mountSanshinGuide({onTakeOver:()=>{cancelLoad();stopAll();singalong.close();render();}});

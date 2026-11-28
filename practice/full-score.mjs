@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=48';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=48';
-import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=48';
+import { noteName } from './music.mjs?v=49';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=49';
+import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=49';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.
@@ -19,7 +19,7 @@ export function practiceSheetEntries(notes,{instrument,chords}={}){
  entries.forEach((e,i)=>e.end=entries[i+1]?.index??notes.length);return entries;
 }
 
-export function mountFullScore({onSeek,onGuide,onStop,onTuning,onMic,onLoop=()=>{},onLine=()=>{},onLyricFollow=()=>{},onSoftInput=()=>{}}){
+export function mountFullScore({onSeek,onGuide,onPreviewLine,onStop,onTuning,onMic,onLoop=()=>{},onLine=()=>{},onLyricFollow=()=>{},onSoftInput=()=>{}}){
   const $=id=>document.getElementById(`full-score-${id}`),dialog=$('dialog');
   let state=null,renderedNotes=null,renderedIndex=null,renderedKind='',entries=[],sheet={},annotationNotes=null,annotationLines=null,annotationCues=null,annotationSyllables=null,referenceLines=null,referenceNotes=null;
   const listening=new ListeningDisplay(),text=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
@@ -57,6 +57,14 @@ export function mountFullScore({onSeek,onGuide,onStop,onTuning,onMic,onLoop=()=>
   const repeating=range=>!!range&&state.loop===true&&state.start===range.start&&state.end===range.end;
   function phraseControls(){
     const range=phrase();
+    const preview = $('listen-once');
+    const playing = state?.previewLine != null;
+    preview.hidden = !range && !playing;
+    text(preview, playing ? '試聴を止める' : '1回聴く');
+    if (!preview.hidden) {
+      const line = playing ? state.previewLine : range.line;
+      preview.setAttribute('aria-label', playing ? 'この行の試聴を止める' : `${line + 1}行目のお手本を1回聴く`);
+    }
     for(const button of dialog.querySelectorAll('[data-score-phrase]')){
       button.hidden=!range;button.disabled=!range;text(button,repeating(range)?'反復を終える':'この行を反復');
       button.setAttribute('aria-pressed',String(repeating(range)));
@@ -72,9 +80,18 @@ export function mountFullScore({onSeek,onGuide,onStop,onTuning,onMic,onLoop=()=>
     $('lyric-follow').hidden=!native||!lines.length||sheet.follow!==false;
     $('lyric-actions').hidden=!lines.length;
     const current=range||lines.find(r=>state.index>=r.start&&state.index<r.end),ahead=lines.find(r=>r.start>state?.index);
-    text($('phrase-state'),repeating(range)?`${range.line+1}行目を反復 · ${(state.rounds||0)+1}周目`:lines.length&&!current?ahead?(state.index<lines[0].start?'前奏 · 歌い出しを準備':'間奏 · 次の行へ'):'後奏':current?`${current.line+1} / ${sheet.lines.length}行 · ${sheet.follow===false?'手動表示':'譜面に連動'}`:'');
+    if (playing) {
+      text($('phrase-state'), `${state.previewLine + 1}行目のお手本 · 1回`);
+    } else {
+      text($('phrase-state'),repeating(range)?`${range.line+1}行目を反復 · ${(state.rounds||0)+1}周目`:lines.length&&!current?ahead?(state.index<lines[0].start?'前奏 · 歌い出しを準備':'間奏 · 次の行へ'):'後奏':current?`${current.line+1} / ${sheet.lines.length}行 · ${sheet.follow===false?'手動表示':'譜面に連動'}`:'');
+    }
     $('phrase-state').hidden=!$('phrase-state').textContent;
   }
+  $('listen-once').onclick = () => {
+    if (state?.previewLine != null) { onStop(); return; }
+    const range = phrase();
+    if (range) onPreviewLine(range);
+  };
   for(const button of dialog.querySelectorAll('[data-score-phrase]'))button.onclick=()=>{const range=phrase();if(range)onLoop(repeating(range)?null:range,state.index);};
   for(const [id,delta]of[['line-previous',-1],['line-next',1]])$(id).onclick=()=>{if(!state)return;const range=adjacentSungLine(state.notes,sheet,state.index,delta);if(range)onLine(range,state.loop);};
   $('lyric-follow').onclick=onLyricFollow;

@@ -1,6 +1,6 @@
-import {CONSENT_EVENT,POLICY_OPEN_EVENT,hasYouTubeConsent} from './privacy.mjs?v=48';
-import { gripChoices,fingerSteps,soundingStrings,gripTips,FINGER_NAMES,handLesson,fingerMoves,stringCheck } from './hand-guide-core.mjs?v=48';
-import { lessonPlayer } from './youtube.mjs?v=48';
+import {CONSENT_EVENT,POLICY_OPEN_EVENT,hasYouTubeConsent} from './privacy.mjs?v=49';
+import { gripChoices,fingerSteps,soundingStrings,gripTips,FINGER_NAMES,handLesson,fingerMoves,stringCheck } from './hand-guide-core.mjs?v=49';
+import { lessonPlayer } from './youtube.mjs?v=49';
 const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';
 const colors=['','#245f9a','#915100','#804ba1','#14776f'];
 function element(tag,attrs={},value){const e=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))e.setAttribute(k,v);if(value!==undefined)e.textContent=value;return e;}

@@ -90,7 +90,7 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
 #full-score-lyric-status{display:none}#full-score-phrase-state{display:block;font-size:.65rem;color:var(--muted);line-height:1.35}
 #full-score-dialog[data-focus=true] #full-score-lyric-current,#full-score-lyric-current{font-size:1rem;line-height:1.4;margin:2px 0}
 #full-score-lyric-reading{font-size:.8rem;color:#435a45;line-height:1.4;margin:1px 0}
-.sheet-lyric-actions{display:flex;align-items:center;gap:4px;flex:0 0 auto;min-width:0}.sheet-lyric-actions[hidden]{display:none}
+.sheet-lyric-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px;flex:0 0 auto;min-width:0}.sheet-lyric-actions[hidden]{display:none}
 .sheet-lyric-actions button{min-height:44px;min-width:44px;padding:6px 8px;font-size:.75rem;white-space:nowrap}
 .sheet-lyric-actions [data-score-phrase-inline]:not([hidden]){display:block;background:#fffdf8;border-color:#76966d}
 .sheet-lyric-actions [data-score-phrase][aria-pressed=true]{background:#285d47;color:white}

@@ -98,7 +98,7 @@ await assert.rejects(()=>readLyricFile({size:80001,text:async()=>{throw new Erro
 await assert.rejects(()=>readLyricFile({size:20001,text:async()=> 'x'.repeat(20001)}),/2万字/);
 await assert.rejects(()=>readLyricFile({size:5,text:async()=> '\0binary'}),/UTF-8/);
 await assert.rejects(()=>readLyricFile({size:5,text:async()=> '\uFFFD'}),/UTF-8/);
-const sw=readFileSync('practice/sw.js','utf8');for(const path of ['lyric-notes.mjs?v=48','songs/learning-provenance.json','progress.mjs?v=48','songs/tokiyo-study.json','session.css?v=48','lyrics.mjs?v=48','lyric-presets.mjs?v=48','songs/lyrics-provenance.json','polyphonic.mjs?v=48'])assert.ok(sw.includes(path),path);
+const sw=readFileSync('practice/sw.js','utf8');for(const path of ['lyric-notes.mjs?v=49','songs/learning-provenance.json','progress.mjs?v=49','songs/tokiyo-study.json','session.css?v=49','lyrics.mjs?v=49','lyric-presets.mjs?v=49','songs/lyrics-provenance.json','polyphonic.mjs?v=49'])assert.ok(sw.includes(path),path);
 
 const ahaData=ahaMidi(),ahaModel=parseMidi(ahaData),ahaScore=scoreNotes(ahaModel,ahaModel.groups[0].id,'sanshin').notes,aha=LYRIC_PRESETS['song:aha'];
 assert.deepEqual(Buffer.from(ahaData),readFileSync('practice/songs/aha.mid'),'The generated elementary Aha score is reproducible');
