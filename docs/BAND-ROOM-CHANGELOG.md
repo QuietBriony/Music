@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v454 compact)
+# Band Room - Changelog (v65 -> v455 compact)
+
+## v455 — 2026-11-29
+
+パート練習で「ドラムだけ聴く」と「ドラムを抜いて叩く」を再生中に切り替えられます。固定した時刻のボタンで同じ打ち出しに戻り、「全パート」で合奏を聴けます。共通PWAは hazama-fm-v455。
 
 ## v454 — 2026-11-29
 
@@ -163,7 +167,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v454. Latest Band Room runtime change: v454 (repeat a comparison passage). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v455. Latest Band Room runtime change: v455 (recorded drum practice). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

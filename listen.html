@@ -491,8 +491,8 @@
     <article class="play-path" data-play-path="live">
       <h3><a class="path-primary" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=original"><span>バンド練習</span><small>Human Fly 原音 <span aria-hidden="true">→</span></small></a></h3>
       <details><summary>曲・使い方</summary>
-        <p>Human Flyのドラムが戻る3:10を、原音・パート別・AI再現で聴き比べられます。ほかの箇所は「比較位置を固定」で選べます。</p>
-        <div class="path-actions"><a href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=190&amp;cue=1">Human Flyの3:10で聴き比べる <span aria-hidden="true">→</span></a><a href="band-room.html?band=tabasco&amp;song=hey&amp;mode=stems#br-stem-echo">Heyで歌とギターを掛け合う <span aria-hidden="true">→</span></a></div>
+        <p>Human Flyの3:10でドラムだけ聴き、同じ箇所をドラム抜きの伴奏で叩けます。</p>
+        <div class="path-actions"><a href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=190&amp;cue=1&amp;mix=drums-only#br-stems">Human Flyの3:10でドラムを練習 <span aria-hidden="true">→</span></a><a href="band-room.html?band=tabasco&amp;song=hey&amp;mode=stems#br-stem-echo">Heyで歌とギターを掛け合う <span aria-hidden="true">→</span></a></div>
       </details>
     </article>
     <article class="play-path" data-play-path="dub">
@@ -589,7 +589,7 @@
       <details class="tool-group" open>
         <summary>音・目的から選ぶ <span>曲や演奏面へ直接入る</span></summary>
         <div class="collection-links">
-          <article><h3>バンド / ロック — Music → ARCB / Tabasco Band Room</h3><p>7曲の原音stemsとAI演奏を切替。まずHuman Flyでドラムの原音と再現を比べる。原音のドラムだけ聴くなら「all off → drums ON」、自分で叩くなら「all on → drums OFF」。</p><a class="mini-link" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems">Human Fly 原音 →</a><a class="mini-link" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=synth">Human Fly AI再現 →</a><a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/BAND-ROOM-MANUAL.md">バンド練習の操作 →</a></article>
+          <article><h3>バンド / ロック — Music → ARCB / Tabasco Band Room</h3><p>7曲の原音stemsとAI演奏を切替。まずHuman Flyでドラムの原音と再現を比べる。「ドラムだけ聴く」で打点を拾い、「ドラムを抜いて叩く」で伴奏に合わせられる。</p><a class="mini-link" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=190&amp;cue=1&amp;mix=drums-only#br-stems">Human Flyのドラムを聴く →</a><a class="mini-link" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=synth">Human Fly AI再現 →</a><a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/BAND-ROOM-MANUAL.md">バンド練習の操作 →</a></article>
           <article><h3>テクノ / アシッド — Music → Strudel試奏台</h3><p>ドラム・2役303・素材A/Bを同じテンポで演奏。LIVEは軸を守り、章ごとの小変奏・抜き差し・音色で流れを続ける。盛り上がり・間隔・展開キープを操作でき、聴く画面で長めに流せる。保存版とコード編集も同じ入口。</p><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?stage=techno">テクノ・自動LIVE →</a><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?work=acid-303-909">Acid 303 / 909 コード →</a></article>
           <article><h3>IDM / 実験 — namima・Music</h3><p>namimaの録音比較と、aphex1の編集できるパターンを行き来する。</p><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/idm-preview/">namimaの録音 →</a><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?work=aphex1">aphex1試奏 →</a></article>
           <article><h3>アンビエント / 静けさ — chill・Music</h3><p>Ambient Driftは同じ試奏台の76 BPM・長い和音がゆっくり移る自動LIVE。ピアノと余白はChill、ラジオはHazama FM。</p><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?stage=ambient">Ambient Drift →</a><a class="mini-link" href="https://quietbriony.github.io/chill/session.html">Chill Session →</a><a class="mini-link" href="fm.html?g=ambient">Hazama FM ambient →</a></article>
@@ -792,7 +792,7 @@
       <h3>Band Room / ARCB・Tabasco</h3>
       <p>現存する仮ミックスの強弱と余韻を保ち、こもりと輪郭を軽く整える。分離パートは担当する楽器を消して練習。AI再現は採譜を合成音で演奏する。</p>
       <dl>
-        <dt>最初の一手</dt><dd>ライブ原音 → 再生 → 仕上げを切り替えて聴き比べ。再ミックスを聴くならパート別・再ミックス → START。「ライブエコー」の歌・ギター・ドラムは押した瞬間の音を返します。Heyの0:50、Electric Sheepの0:59では、お手本と28秒の掛け合いを選べます。「あなたの番」で弾いたら「今の返し」を試聴。「保存した返し」と同じ位置から聴き比べて、好きな方を残せます。演奏するなら ギターを弾く／ベースを弾く／ドラムを叩く／歌う → START。全パートで戻せます。 DubはHuman Fly → パート別・再ミックス → Dubで聴く → START。Dubは冒頭から反響が加わり、約49秒からリズム主体、約1:54から2小節グルーヴの展開。調和と比べるで戻せます。 更新は画面上部の「更新を確認」→「リロード」。再生・録音は停止します。 曲アレンジはHuman Fly → パート別・再ミックス → Dub／Acidを聴く → 3版のボタンを選ぶだけで冒頭から再生。音色の調整はその下の折りたたみから。</dd>
+        <dt>最初の一手</dt><dd>ライブ原音 → 再生 → 仕上げを切り替えて聴き比べ。再ミックスを聴くならパート別・再ミックス → START。「ライブエコー」の歌・ギター・ドラムは押した瞬間の音を返します。Heyの0:50、Electric Sheepの0:59では、お手本と28秒の掛け合いを選べます。「あなたの番」で弾いたら「今の返し」を試聴。「保存した返し」と同じ位置から聴き比べて、好きな方を残せます。ドラム練習は「ドラムだけ聴く」で打点を聴き、「ドラムを抜いて叩く」で伴奏に切り替えます。全パートで戻せます。 DubはHuman Fly → パート別・再ミックス → Dubで聴く → START。Dubは冒頭から反響が加わり、約49秒からリズム主体、約1:54から2小節グルーヴの展開。調和と比べるで戻せます。 更新は画面上部の「更新を確認」→「リロード」。再生・録音は停止します。 曲アレンジはHuman Fly → パート別・再ミックス → Dub／Acidを聴く → 3版のボタンを選ぶだけで冒頭から再生。音色の調整はその下の折りたたみから。</dd>
         <dt>残るもの</dt><dd>ライブ原音は7 M4Aを1曲ずつストリーム再生。パート別／AI再現では従来のmix REC・4 stems pack・listening note。</dd>
         <dt>できることの境界</dt><dd>元の録音トラックは残っていません。原ファイルは再圧縮せず、ライブ補正は再生時のEQと曲別音量のみ。元の仮ミックスとの比較音量を合わせています。元からのにじみ・歪みと分離漏れは残ります。ギター用はotherを消すため、ほかの楽器も消えます。パート別の標準は独立した調和ミックス。sound mixで基準へ復帰・旧仕上げと比較できます。旧音量設定は保存。全体RECは新ミックス、4 stems packは従来tapです。AI再現はベースの前出と短い誤発音を整理し、原音でも確認できる休符8箇所の余分な伸びを調整。音の立ち上がりと譜面の長音は維持。ギターは原音から単音と推定した4曲26打点で、一律の和音をリフの音程へ補正。途中移動で小節が先へ進む再生競合も修正。原音は既存GitHub Pagesから1曲ずつオンライン再生。曲変更・聴き方の切替は停止。自動連続再生・原音のRECは未対応。AI再現は歌声・曖昧な音符・奏法の完全再現ではありません。HAZAMAは試作として公開済み。Band Room下部の専用リンクから入り、通常のTabasco選択肢には混ぜません。02のAIは01 frames共有の暫定版。実iPhoneと本人聴感は未確認。 Human Flyのライブ欄は任意ONの303×2と合成ドラム5パート。64小節の展開AUTOと場面キープ、個別固定・サイコロ・16ステップ編集、声／ギターのエコー、残響フェーダーを用意。元の4パートを同じ欄で操作し、曲のSTART／STOP・途中移動・速さと全体RECへ連動。音色・打点・固定・展開・FX・4パート・速さ・位置を端末保存し、停止して復元。旧303保存も可。初期OFF。Acid Dubの3:10〜3:20は録音の打点に合わせた譜面です。ほかの区間は一定テンポで進みます。WorkbenchのFILEは別に保存します。 Human FlyのDubは既存分離パートの別ミックス。元のベースとドラムを保ち、声・ギター・スネアの反響、帯域・左右の動きを組みます。中盤は2小節のリズムを反復。曲の長さは同じです。新しい合成演奏や音源ではありません。全体RECには反響を含み、4 stems packは従来の個別tap。 iPhoneの残響クリアは、端末のレートに合う無音バッファで行います。残響のレートがなお合わない場合は、一部の残響を省く互換再生に切り替わります。 完成アレンジ3版は64小節AUTOとは別に、曲全体の山場・ブレイク・余韻まで固定の構成で進み、完走後は停止します。</dd>
       </dl>
@@ -975,7 +975,7 @@
       <div class="pass-grid">
         <div class="pass-panel learning-panel">
           <h3>今日はARCB / Human Flyのドラムから</h3>
-          <ol><li>原音でSTART → all off → drums ON。30秒、キックとスネアの位置を聴く。</li><li>STOPしてAI再現に切替 → START。同じsectionのドラムを比べ、足りない打点を一つメモ。</li><li>原音へ戻し、all on → drums OFFで自分のドラムを重ねる。</li><li>残す点と違和感をlistening noteに書き、曲名・区間つきでコピーする。</li></ol>
+          <ol><li>パート別で「ドラムだけ聴く」→ START。30秒、キックとスネアの位置を聴く。</li><li>STOPしてAI再現に切替 → START。同じsectionのドラムを比べ、足りない打点を一つメモ。</li><li>パート別へ戻し、「ドラムを抜いて叩く」で自分のドラムを重ねる。</li><li>残す点と違和感をlistening noteに書き、曲名・区間つきでコピーする。</li></ol>
           <p class="guide-note">原音stemsは比較の基準。AI再現は練習用に育てている途中です。</p>
         </div>
         <div class="pass-panel">
@@ -1112,7 +1112,7 @@
           <div>
             <strong>ARCB / Tabasco — Human Flyのドラム</strong>
             <span>原音4 stemsを基準に、AI再現の打点と強弱を比較。7曲はBand Room上部の曲選択で切替。</span>
-            <span class="listen-cue"><b>最初の一手:</b> 原音でSTART → all off → drums ON。次にAI再現へ切り替え、同じ区間を聴く。</span>
+            <span class="listen-cue"><b>最初の一手:</b> パート別で「ドラムだけ聴く」→ START。次にAI再現へ切り替え、同じ区間を聴く。</span>
             <span class="known-issue"><b>再現の現在地:</b> 軽量再生は8打／小節の上限を維持し、スネア・クラッシュ・キックを優先。ハイハットの採譜不足と原音との差は測定継続中。</span>
           </div>
           <div class="meta"><b>Band Room</b><span>drums first</span></div>

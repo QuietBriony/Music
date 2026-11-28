@@ -7,16 +7,17 @@ let selection;
 let readTransport;
 let jumpToPosition;
 let cue = null;
-const pin = $("br-cue-pin"), backToCue = $("br-cue-return");
+const pin = $("br-cue-pin");
+const cueButtons = [$("br-cue-return"), $("br-stem-cue")];
 
 function showCue(seconds) {
   cue = seconds;
   pin.setAttribute("aria-pressed", String(cue !== null));
-  backToCue.hidden = cue === null;
-  if (cue !== null) {
-    const tenths = Math.round(cue * 10);
-    const fraction = tenths % 10 ? "." + (tenths % 10) : "";
-    backToCue.textContent = `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, "0")}${fraction}に戻る`;
+  const tenths = Math.round(cue * 10);
+  const fraction = tenths % 10 ? "." + (tenths % 10) : "";
+  for (const button of cueButtons) {
+    button.hidden = cue === null;
+    if (cue !== null) button.textContent = `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, "0")}${fraction}に戻る`;
   }
   refreshModeLinks();
 }
@@ -125,7 +126,7 @@ pin.addEventListener("click", () => {
   }
   updateCueAddress();
 });
-backToCue.addEventListener("click", () => {
+for (const button of cueButtons) button.addEventListener("click", () => {
   if (cue !== null) jumpToPosition(cue);
 });
 shareButton.addEventListener("click", async () => {
@@ -239,5 +240,5 @@ async function boot() {
     }
   }
   $("br-subtitle").textContent = "Tabasco. LIVE · 分離前の仮ミックス";
-  $("br-boot-status").textContent = "release v454 · ライブ原音";
+  $("br-boot-status").textContent = "release v455 · ライブ原音";
 }

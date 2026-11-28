@@ -7,7 +7,7 @@
    - Bypasses Range requests (audio streams) and non-GET.
 ========================================================= */
 
-const VERSION = "hazama-fm-v454";
+const VERSION = "hazama-fm-v455";
 const CACHE_PREFIX = "hazama-fm-";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
@@ -28,8 +28,8 @@ const PRECACHE_URLS = [
   "lyric-lab.js?v=notebook-3",
   "lyric-notebook-model.js?v=notebook-3",
   "band-room.html",
-  "band-room.css?v=br-108",
-  "band-room.js?v=br-284",
+  "band-room.css?v=br-109",
+  "band-room.js?v=br-285",
   "audio/acid-live-state.mjs?v=4",
   "audio/acid-live.mjs?v=4",
   "audio/acid-live-panel.mjs?v=5",
@@ -45,7 +45,7 @@ const PRECACHE_URLS = [
   "audio/dub-mix.js?v=8",
   "audio/stem-live-mix.js?v=10",
   "audio/premix-entry.js?v=1",
-  "audio/premix-preview.mjs?v=17",
+  "audio/premix-preview.mjs?v=18",
   "audio/premix-player.mjs?v=3",
   "audio/premix-mastering.mjs?v=1",
   "presets/tabasco-premix/provenance.json",
