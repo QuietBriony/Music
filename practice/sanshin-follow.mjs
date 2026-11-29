@@ -1,4 +1,4 @@
-import { NoteFollower,detectPitch,frequencyFor } from './music.mjs?v=53';
+import { NoteFollower,detectPitch,frequencyFor } from './music.mjs?v=54';
 
 // Find a short bachi attack anywhere in the latest observation interval, so an
 // attack between microphone callbacks is not lost in the previous string's tail.

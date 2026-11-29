@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=53';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=53';
-import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=53';
+import { noteName } from './music.mjs?v=54';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=54';
+import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=54';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.
@@ -23,7 +23,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
   const $=id=>document.getElementById(`full-score-${id}`),dialog=$('dialog');
   let state=null,renderedNotes=null,renderedIndex=null,renderedKind='',entries=[],sheet={},annotationNotes=null,annotationLines=null,annotationCues=null,annotationSyllables=null,referenceLines=null,referenceNotes=null;
   const listening=new ListeningDisplay(),text=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
-  function focus(value){dialog.dataset.focus=String(!!value);$('focus').setAttribute('aria-pressed',String(!!value));$('focus').textContent=value?'設定':'譜面を広く';requestAnimationFrame(()=>{fit();reveal(true,false);});}
+  function focus(value){dialog.dataset.focus=String(!!value);$('focus').setAttribute('aria-pressed',String(!!value));$('focus').textContent=value?'設定':'譜面を広く';$('mic-adjust').hidden=true;renderMicControl();requestAnimationFrame(()=>{fit();reveal(true,false);});}
   $('focus').onclick=()=>focus(dialog.dataset.focus!=='true');
   $('size').onchange=()=>{dialog.dataset.size=$('size').value;fit();reveal(true,false);};
   const duration=beats=>Number.isFinite(beats)?`${Number(beats.toFixed(2))}拍`:'';
@@ -107,7 +107,21 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
   for(const [id,delta]of[['line-previous',-1],['line-next',1]])$(id).onclick=()=>{if(!state)return;const range=adjacentSungLine(state.notes,sheet,state.index,delta);if(range)onLine(range,state.loop);};
   $('lyric-follow').onclick=onLyricFollow;
   $('soft-input').onclick=()=>{onSoftInput();$('soft-input').disabled=$('mic-boost').value==='16';};
-  $('mic-boost').addEventListener('change',()=>{$('soft-input').disabled=$('mic-boost').value==='16';});
+  function renderMicControl(){
+    const mic=$('mic'),panel=$('mic-adjust');
+    const running=state?.mode==='mic';
+    const canAdjust=running&&state.instrument==='sanshin'&&dialog.dataset.focus==='true';
+    if(!canAdjust)panel.hidden=true;
+    mic.disabled=state?.mode==='pending'||(running&&!canAdjust);
+    mic.textContent=canAdjust?(panel.hidden?'マイク調整':'調整を閉じる'):running?'マイクで聴いています':'マイクで進む';
+    if(canAdjust){
+      mic.setAttribute('aria-expanded',String(!panel.hidden));
+      mic.setAttribute('aria-controls',panel.id);
+    }else{
+      mic.removeAttribute('aria-expanded');
+      mic.removeAttribute('aria-controls');
+    }
+  }
   function update(next){
     if(state?.mode!==next.mode)listening.reset();state=next;if(!dialog.open)return;
     const guitar=state.instrument==='guitar';dialog.dataset.instrument=guitar?'guitar':'sanshin';dialog.dataset.chords=String(!!state.chords);dialog.dataset.mode=state.mode;dialog.dataset.done=String(!!state.done);
@@ -164,7 +178,8 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     }
     if (guitar) guide.removeAttribute('aria-label');
     $('stop').disabled=state.mode==='idle';
-    $('mic').disabled=state.mode==='pending'||state.mode==='mic';$('mic').textContent=state.mode==='mic'?'マイクで聴いています':'マイクで進む';
+    renderMicControl();
+    if(!guitar)text($('adjust-target'),`今は「${note.symbol}」 ${note.position}（${noteName(note.midi)}）`);
     if(state.mode!=='mic'){$('level').querySelector('span').style.width='0%';$('level').setAttribute('aria-valuenow','0');$('heard').textContent=state.mode==='pending'?'マイクを準備中':state.done?'演奏を確認しました · マイク停止':'マイクは押したときだけ始まります';$('accepted').textContent='';dialog.dataset.listening=state.done?'matched':'idle';}
     $('soft-input').hidden=guitar;$('soft-input').disabled=$('mic-boost').value==='16';
     $('status').textContent=state.mode==='pending'?'マイクを準備しています。':state.mode==='demo'?'ガイドに合わせて音と歌詞が進みます。':state.mode==='mic'?'正しい音を弾くと、演奏位置が自動で見えるように進みます。':'ガイドかマイクで始めると、演奏位置が自動で見えるように進みます。';
@@ -176,7 +191,11 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
   $('previous').onclick=()=>navigate(-1);
   $('next').onclick=()=>navigate(1);
   $('guide').onclick=()=>onGuide(false);
-  $('mic').onclick=onMic;
+  $('mic').onclick=()=>{
+    if(state?.mode!=='mic'){onMic();return;}
+    $('mic-adjust').hidden=!$('mic-adjust').hidden;
+    renderMicControl();
+  };
   $('follow').onchange=()=>{if($('follow').checked)reveal(true);};
   $('current').onclick=()=>{$('follow').checked=true;reveal(true);};
   $('all').onclick=()=>onGuide(true);

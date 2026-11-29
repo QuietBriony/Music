@@ -100,6 +100,14 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
 #full-score-accepted:empty{display:none}#full-score-accepted{grid-column:1/-1;font-size:.75rem;font-weight:650;color:#276652}
 #full-score-dialog[data-listening=matched] .sheet-level span{background:#276652}#full-score-dialog[data-listening=held] #full-score-heard{color:#677460}
 .sheet-heard-summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;min-width:0}
+#full-score-mic-adjust:not([hidden]){grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:4px 8px;background:#edf3ea;border-radius:8px}
+#full-score-adjust-target{flex:1 1 145px;font-weight:600}
+#full-score-mic-adjust label{display:flex;flex-flow:row wrap;align-items:center;gap:2px 6px;min-width:0;max-width:100%;font-size:.75rem}
+#full-score-quick-gain{height:44px;min-height:44px;width:auto;max-width:100%;padding:4px 24px 4px 8px;font-size:16px}
+@media(max-height:380px) and (orientation:landscape){
+ #full-score-dialog[data-focus=true] .sheet-target-note{column-gap:4px}
+ #full-score-mic-adjust:not([hidden]){padding-block:0}
+}
 @media(max-width:650px){.sheet-lyric-copy{flex-basis:100%}.sheet-lyric-actions{width:100%}.sheet-lyric-actions [data-score-phrase]{flex:1}.sheet-lyric-actions button{font-size:.72rem;padding-inline:6px}}
 @media(max-height:500px) and (orientation:landscape){
  #full-score-dialog[data-instrument=sanshin] #full-score-lyrics{flex-wrap:nowrap;gap:10px;padding:4px max(10px,var(--practice-safe-right,0px)) 4px max(10px,var(--practice-safe-left,0px))}
