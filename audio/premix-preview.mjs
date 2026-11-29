@@ -25,22 +25,36 @@ function showCue(seconds) {
     button.hidden = cue === null;
     if (cue !== null) button.textContent = cueTime(cue) + "に戻る";
   }
-  const rehearsal = $("br-drum-rehearsal");
-  rehearsal.hidden = cue === null || !drumLeadInSecond || cue >= readTransport().duration;
-  if (!rehearsal.hidden) {
-    const start = drumLeadInSecond(cue);
-    $("br-rehearsal-times").textContent = cueTime(cue) + " からお手本 · " + cueTime(start) + " から伴奏";
-    $("br-drum-backing").textContent = start === cue ? "曲頭から叩く" : "助走つきで叩く";
-  }
+  refreshDrumRehearsal();
   refreshModeLinks();
 }
+
+function refreshDrumRehearsal() {
+  const transport = readTransport?.();
+  const loop = selection?.mode === "stems" ? transport?.drumLoop : null;
+  const target = loop?.start ?? cue;
+  const rehearsal = $("br-drum-rehearsal");
+  rehearsal.hidden = selection?.mode !== "stems" || !drumLeadInSecond || target == null || target >= transport.duration;
+  $("br-loop-practice").hidden = !loop || rehearsal.hidden;
+  if (rehearsal.hidden) return;
+  const start = drumLeadInSecond(target);
+  $("br-rehearsal-times").textContent = (loop ? loop.label + " を反復 · " : "") +
+    cueTime(target) + " からお手本 · " + cueTime(start) + " から伴奏";
+  $("br-drum-reference").textContent = loop ? "この区間のお手本" : "お手本を聴く";
+  $("br-drum-backing").textContent = start === target ? "曲頭から叩く" : "助走つきで叩く";
+}
+
+window.addEventListener("band-room:loop-change", refreshDrumRehearsal);
 
 function navigation(band, song, mode) {
   if (selection?.band === band && selection.song === song && selection.mode === mode) return;
   const dropCue = cue !== null && (selection.band !== band || selection.song !== song);
   selection = { band, song, mode };
   if (dropCue) showCue(null);
-  else refreshModeLinks();
+  else {
+    refreshModeLinks();
+    refreshDrumRehearsal();
+  }
   if (dropCue || cue !== null) updateCueAddress(dropCue);
 }
 
@@ -84,6 +98,7 @@ window.addEventListener("band-room:transport-ready", ({ detail }) => {
   rehearseDrums = detail.rehearseDrums;
   pin.disabled = false;
   restorePosition(detail.seek);
+  refreshDrumRehearsal();
 }, { once:true });
 
 function stampPosition(url, position, pinned = false) {
@@ -146,7 +161,7 @@ for (const button of cueButtons) button.addEventListener("click", () => {
 });
 for (const [id, backing] of [["br-drum-reference", false], ["br-drum-backing", true]]) {
   $(id).addEventListener("click", () => {
-    if (cue !== null) rehearseDrums?.(cue, backing);
+    rehearseDrums?.(cue, backing);
   });
 }
 shareButton.addEventListener("click", async () => {
@@ -260,5 +275,5 @@ async function boot() {
     }
   }
   $("br-subtitle").textContent = "Tabasco. LIVE · 分離前の仮ミックス";
-  $("br-boot-status").textContent = "release v460 · ライブ原音";
+  $("br-boot-status").textContent = "release v461 · ライブ原音";
 }

@@ -7,7 +7,7 @@
 <meta name="description" content="Tabasco LIVE revival — drum-floor groove + click + lyrics for solo vocal practice and band jam." />
 
 <script src="audio/premix-entry.js?v=1"></script>
-<link rel="stylesheet" href="band-room.css?v=br-111" />
+<link rel="stylesheet" href="band-room.css?v=br-112" />
 <link rel="manifest" href="manifest-band-room.webmanifest?v=br-icon-1" />
 <link rel="apple-touch-icon" href="icons/band-room-apple-touch-icon.png" />
 <meta name="theme-color" content="#05090b" />
@@ -31,8 +31,8 @@
 <script src="audio/dub-arrangement.js?v=4" defer></script>
 <script src="audio/dub-mix.js?v=8" defer></script>
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script src="band-room.js?v=br-290" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=23"></script>
+<script src="band-room.js?v=br-291" defer></script>
+<script type="module" src="audio/premix-preview.mjs?v=24"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -295,6 +295,7 @@
       <div id="br-loop-controls" hidden>
         <button id="br-loop-pick" type="button" aria-controls="br-section-nav" aria-pressed="false">区間を反復</button>
         <span id="br-loop-status" role="status"></span>
+        <a id="br-loop-practice" class="br-practice-jump" href="#br-drum-rehearsal" hidden>この区間でドラム練習</a>
       </div>
       <nav id="br-section-nav" aria-label="曲のセクション"></nav>
     </section>
@@ -304,8 +305,9 @@
         <h2 id="br-stem-title">パート練習</h2>
         <button type="button" id="br-stem-play" disabled>▶ START</button>
         <button type="button" id="br-stem-cue" hidden>固定位置に戻る</button>
+        <a class="br-practice-jump" href="#br-loop-pick">反復区間を選ぶ</a>
       </div>
-      <div id="br-drum-rehearsal" role="group" aria-labelledby="br-rehearsal-times" hidden>
+      <div id="br-drum-rehearsal" role="group" aria-labelledby="br-rehearsal-times" tabindex="-1" hidden>
         <p id="br-rehearsal-times"></p>
         <button type="button" id="br-drum-reference">お手本を聴く</button>
         <button type="button" id="br-drum-backing">助走つきで叩く</button>

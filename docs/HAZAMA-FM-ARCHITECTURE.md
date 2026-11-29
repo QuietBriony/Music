@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+Band Room v461。共通PWA hazama-fm-v461、band-room.js?v=br-291、band-room.css?v=br-112、audio/premix-preview.mjs?v=24。録音パートの練習ボタンは、反復区間がある間はその先頭を使う。
+
 Band Room v460。共通PWA hazama-fm-v460、band-room.js?v=br-290、band-room.css?v=br-111。セクション反復のタップ操作は既存の再生時計と区間指定を利用する。 旧設定やA/B比較を戻しても再生位置バーは録音の時計を追従する。
 
 2026-11-29 練習PWA v53。三線で同じ音を小さく弾き直したときの判定を弦の音の高さとマイクのサンプルレートに合わせました。余韻の音名が一瞬ぶれても同音の譜字を進めず、全画面の入力メーターには小さな音も表示します。

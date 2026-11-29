@@ -2390,6 +2390,8 @@ body[data-mode="stems"] #br-mode label.br-reconstruct { opacity: 0.45; }
 }
 #br-loop-pick[aria-pressed="true"] { color: #fff3c8; border-color: #ffd66e; }
 #br-loop-status { color: var(--text-sub); font-size: .85rem; }
+.br-practice-jump { display: inline-flex; align-items: center; min-height: 44px; color: var(--air-soft); }
+.br-practice-jump[hidden] { display: none; }
 @media (pointer: coarse), (max-width: 680px) {
   #br-transport #br-section-nav button { min-height: 44px; min-width: 44px; font-size: .75rem; }
 }

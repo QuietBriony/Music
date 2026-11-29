@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v460 compact)
+# Band Room - Changelog (v65 -> v461 compact)
+
+## v461 — 2026-11-29
+
+パート練習で反復中の区間をお手本とドラム抜き伴奏の両方に使用。伴奏の助走はボタンを押した回だけ入り、反復を解除すると以前の固定位置へ戻れます。共通PWA hazama-fm-v461。
 
 ## v460 — 2026-11-29
 
@@ -187,7 +191,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v460. Latest Band Room runtime change: v460 (touch section loop). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v461. Latest Band Room runtime change: v461 (loop rehearsal). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

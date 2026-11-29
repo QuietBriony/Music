@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-290-touch-loop";
-  const BANDROOM_RELEASE_VERSION = "v460";
+  const BANDROOM_APP_VERSION = "br-291-loop-rehearsal";
+  const BANDROOM_RELEASE_VERSION = "v461";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -3439,19 +3439,35 @@
     if (values) Object.entries(values).forEach(([stem, on]) => setStemToggleChecked(stem, on));
   }
 
+  function drumRehearsalLoop() {
+    if (currentMode !== "stems" || state.loopA == null || state.loopB == null) return null;
+    const sections = playbackStructure();
+    const first = sections?.[state.loopA], last = sections?.[state.loopB];
+    if (!first || !last) return null;
+    return {
+      start: sectionStartSecond(state.loopA),
+      label: state.loopA === state.loopB ? first.section : first.section + " 〜 " + last.section
+    };
+  }
+
   function drumLeadInSecond(cue) {
     // Two 4/4 bars in the recording. The speed fader changes wall time only.
     return Math.max(0, cue - 480 / transcribedPerformanceBpm(state.songData, true));
   }
 
   function rehearseDrums(cue, backing) {
+    const loop = drumRehearsalLoop();
+    const target = loop?.start ?? cue;
     if (!stemPracticeReady || !state.songData || currentMode !== "stems" ||
         state.starting || playbackSelectionTransitionInFlight() ||
-        !Number.isFinite(cue) || cue < 0 || cue >= playbackDurationSec()) return;
-    clearLoopRange();
-    refreshLoopVisuals();
+        !Number.isFinite(target) || target < 0 || target >= playbackDurationSec()) return;
+    if (loop) cancelLoopReturn();
+    else {
+      clearLoopRange();
+      refreshLoopVisuals();
+    }
     applyStemPracticePart(backing ? "drums" : "drums-only");
-    seekToPlaybackSecond(backing ? drumLeadInSecond(cue) : cue);
+    seekToPlaybackSecond(backing ? drumLeadInSecond(target) : target);
     if (!state.started) return startPlayback({ preservePosition: true });
   }
 
@@ -6444,6 +6460,7 @@
     $("br-loop-status").textContent = last ? (state.loopA === state.loopB ? first : first + " 〜 " + last) + " を反復"
       : first ? first + " からどこまで？ 同じ場所を選ぶとそこだけ反復します。"
       : state.pickingLoop ? "最初のセクションを選んでください。" : "";
+    window.dispatchEvent(new Event("band-room:loop-change"));
     document.querySelectorAll("#br-section-nav button").forEach((b) => {
       const i = Number(b.dataset.idx);
       b.classList.toggle("loop-a", state.loopA != null && i === state.loopA);
@@ -12247,6 +12264,7 @@
       read: () => ({
         position: state.started ? playbackContentElapsedSec() : state.pendingSeekOffsetSec,
         duration: playbackDurationSec(),
+        drumLoop: drumRehearsalLoop(),
         mix: shareableStemMix()
       }),
       seek: seconds => {

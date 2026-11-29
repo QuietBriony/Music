@@ -44,13 +44,14 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null) {
   const pin = { setAttribute(k,v) { this[k]=v; }, addEventListener(_,fn) { this.click=fn; } };
   const back = { hidden:true, addEventListener(_,fn) { this.click=fn; } };
   const practiceBack = { ...back };
-  const rehearsal = { hidden:true }, reference = { ...back }, backing = { ...back }, times = {};
+  const rehearsal = { hidden:true }, loopLink = {}, reference = { ...back }, backing = { ...back }, times = {};
+  let drumLoop = null;
   let rehearsed;
   let restored, shared, jumped, position = 59.32;
   const button = { addEventListener(type, fn) { handlers.share = fn; } };
   const document = { documentElement:{ dataset:{ brSurface:"practice" } },
     getElementById: id => ({"br-listening-mode":nav, "br-cue-pin":pin, "br-cue-return":back, "br-stem-cue":practiceBack,
-      "br-drum-rehearsal":rehearsal, "br-drum-reference":reference, "br-drum-backing":backing, "br-rehearsal-times":times})[id], querySelectorAll: () => links,
+      "br-loop-practice":loopLink, "br-drum-rehearsal":rehearsal, "br-drum-reference":reference, "br-drum-backing":backing, "br-rehearsal-times":times})[id], querySelectorAll: () => links,
     querySelector: selector => selector === "[data-share-link]" ? button : {} };
   vm.runInNewContext(preview.replace(/^import [^\n]+\n/, ""), {
     document, location, URL, URLSearchParams, clearTimeout() {}, setTimeout() {},
@@ -60,7 +61,7 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null) {
   });
   const select = (band, song, mode) => handlers["band-room:selection"]({detail:{band, song, mode}});
   select("tabasco", "hey", "stems");
-  handlers["band-room:transport-ready"]({detail:{ read:() => ({ position, duration:240 }),
+  handlers["band-room:transport-ready"]({detail:{ read:() => ({ position, duration:240, drumLoop }),
     drumLeadInSecond:t => Math.max(0,t-4), rehearseDrums:(t,b) => { rehearsed=[t,b]; },
     seek:t => { restored=t; }, jump:t => { jumped=t; } }});
   assert.equal(restored, expectedSeek);
@@ -80,6 +81,16 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null) {
   }
   select("tabasco", "electric-sheep", "stems");
   assert.equal(rehearsal.hidden,true);
+  drumLoop = {start:24, label:"chorus"};
+  handlers["band-room:loop-change"]();
+  assert.equal(rehearsal.hidden,false);
+  assert.equal(loopLink.hidden,false);
+  assert.match(times.textContent,/chorus.*0:24.*0:20/);
+  assert.equal(back.hidden,true, "Choosing a loop must not create a pinned comparison time");
+  drumLoop = null;
+  handlers["band-room:loop-change"]();
+  assert.equal(rehearsal.hidden,true);
+  assert.equal(loopLink.hidden,true);
   assert.equal(back.hidden, true);
   const stamp = (link, type) => {
     link.href = new URL(link.href, location).href;
