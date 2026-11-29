@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=54';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=54';
-import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=54';
+import { noteName } from './music.mjs?v=55';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=55';
+import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=55';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.
@@ -55,6 +55,30 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
   new ResizeObserver(()=>{fit();reveal(false,false);}).observe($('sheet'));
   const phrase=()=>state?.instrument==='sanshin'?lyricPhraseRange(state.notes,sheet,state.index):null;
   const repeating=range=>!!range&&state.loop===true&&state.start===range.start&&state.end===range.end;
+  const picker=$('line-picker'),chooseLine=$('choose-line');
+  chooseLine.onclick=()=>{
+    const lines=scoreSungLines(state.notes,sheet);
+    if(!lines.length)return;
+    const active=phrase()?.line;
+    $('line-list').replaceChildren(...lines.map(range=>{
+      const button=document.createElement('button'),title=document.createElement('strong');
+      button.type='button';button.dataset.line=String(range.line);
+      title.textContent=`${range.line+1}行目　${range.text}`;button.append(title);
+      if(range.reading){
+        const reading=document.createElement('small');reading.textContent=range.reading;button.append(reading);
+      }
+      if(range.line===active)button.setAttribute('aria-current','true');
+      button.onclick=()=>{
+        picker.close();
+        onLine(range,state.loop);
+      };
+      return button;
+    }));
+    picker.showModal();
+    ($('line-list').querySelector('[aria-current=true]')||$('line-list').firstElementChild).focus();
+  };
+  $('line-picker-close').onclick=()=>picker.close();
+  dialog.addEventListener('close',()=>{if(picker.open)picker.close();});
   function phraseControls(){
     const range=phrase();
     const preview = $('listen-once');
@@ -71,6 +95,14 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
       if(range)button.setAttribute('aria-label',`${range.line+1}行目「${range.text}」${repeating(range)?'の反復を終える':'を反復する'}`);
     }
     const native=state?.instrument==='sanshin',lines=native?scoreSungLines(state.notes,sheet):[];
+    chooseLine.hidden=!lines.length;
+    if(picker.open){
+      if(!lines.length)picker.close();
+      else for(const row of $('line-list').children){
+        if(Number(row.dataset.line)===range?.line)row.setAttribute('aria-current','true');
+        else row.removeAttribute('aria-current');
+      }
+    }
     const drill = $('line-drill');
     drill.hidden = !repeating(range) || !['idle','mic','pending'].includes(state.mode);
     drill.disabled = state?.mode === 'pending';
@@ -123,6 +155,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     }
   }
   function update(next){
+    if(picker.open&&state?.notes!==next.notes)picker.close();
     if(state?.mode!==next.mode)listening.reset();state=next;if(!dialog.open)return;
     const guitar=state.instrument==='guitar';dialog.dataset.instrument=guitar?'guitar':'sanshin';dialog.dataset.chords=String(!!state.chords);dialog.dataset.mode=state.mode;dialog.dataset.done=String(!!state.done);
     $('title').textContent=`${state.title} · ${guitar?state.chords?'コード譜と歌詞':'TABと歌詞':'工工四'}`;
@@ -211,5 +244,5 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     text($('heard'),referenceStatus || (state?.instrument==='sanshin'?result.heard:detection.name?`聴こえたコード ${detection.name}`:detection.frequency?`聴こえた音 ${noteName(Math.round(69+12*Math.log2(detection.frequency/440)))}`:'音を聴いています'));
     text($('accepted'),result.accepted);dialog.dataset.listening=result.state;
   }
-  return{update,reading:showReading,accepted(midi,now){if(state?.instrument!=='sanshin')return;listening.accepted(midi,now);if(dialog.open){text($('accepted'),`○ ${noteName(midi)} OK`);dialog.dataset.listening='matched';}},resetListening(){listening.reset();if(dialog.open){$('accepted').textContent='';dialog.dataset.listening='waiting';}},lyrics(display){sheet=display.sheet;annotate();phraseControls();$('lyrics').hidden=!display.hasLyrics;for(const field of ['status','current','next','reading']){const el=$(`lyric-${field}`);text(el,display[field]||'');el.hidden=!el.textContent;}$('reference').hidden=!sheet.notes?.some(n=>n.reading||n.meaning);if(referenceLines!==sheet.lines||referenceNotes!==sheet.notes){renderLyricReference($('reference-lines'),sheet.lines||[],sheet.notes);referenceLines=sheet.lines;referenceNotes=sheet.notes;}},open(){dialog.showModal();focus(state?.instrument==='sanshin');renderedNotes=null;$('sheet').scrollTop=0;update(state);reveal(true,false);},close(){if(dialog.open)dialog.close();}};
+  return{update,reading:showReading,accepted(midi,now){if(state?.instrument!=='sanshin')return;listening.accepted(midi,now);if(dialog.open){text($('accepted'),`○ ${noteName(midi)} OK`);dialog.dataset.listening='matched';}},resetListening(){listening.reset();if(dialog.open){$('accepted').textContent='';dialog.dataset.listening='waiting';}},lyrics(display){if(picker.open&&(sheet.lines!==display.sheet.lines||sheet.cues!==display.sheet.cues))picker.close();sheet=display.sheet;annotate();phraseControls();$('lyrics').hidden=!display.hasLyrics;for(const field of ['status','current','next','reading']){const el=$(`lyric-${field}`);text(el,display[field]||'');el.hidden=!el.textContent;}$('reference').hidden=!sheet.notes?.some(n=>n.reading||n.meaning);if(referenceLines!==sheet.lines||referenceNotes!==sheet.notes){renderLyricReference($('reference-lines'),sheet.lines||[],sheet.notes);referenceLines=sheet.lines;referenceNotes=sheet.notes;}},open(){dialog.showModal();focus(state?.instrument==='sanshin');renderedNotes=null;$('sheet').scrollTop=0;update(state);reveal(true,false);},close(){if(dialog.open)dialog.close();}};
 }

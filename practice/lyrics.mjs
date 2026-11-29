@@ -1,7 +1,7 @@
-import { renderLyricReference } from './score-lyrics.mjs?v=54';
-import { CHORDS } from './chords.mjs?v=54';
-import { normalizeLyricNotes, readParallelNotes } from './lyric-notes.mjs?v=54';
-import {packLyricRecord,migratePresetCopy} from './lyric-storage.mjs?v=54';
+import { renderLyricReference } from './score-lyrics.mjs?v=55';
+import { CHORDS } from './chords.mjs?v=55';
+import { normalizeLyricNotes, readParallelNotes } from './lyric-notes.mjs?v=55';
+import {packLyricRecord,migratePresetCopy} from './lyric-storage.mjs?v=55';
 export const LYRIC_LIMIT=20000;
 export function readLyrics(text){
  if(typeof text!=='string'||text.length>LYRIC_LIMIT)throw new Error('歌詞は2万字までです。');
