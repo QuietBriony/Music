@@ -140,6 +140,23 @@ for (const target of guideTargets(catalog)) {
   assert.equal(actual, replaceBlock(actual, target.block, target.begin, target.end), `${target.path}: generated catalog is stale; run render-stack-guide.mjs --write`);
 }
 
+// Each listening return route must come from an existing public performance link.
+const notebook = read("lyric-lab.html");
+const options = [...notebook.matchAll(/<option value="([^"]+)" data-path="([^"]*)">/g)];
+const expected = new Set();
+const publicHref = id => catalog.tools.find(tool => tool.id === id).href;
+const canonical = href => new URL(href, catalog.public_navigation.bookmark).href;
+for (const path of catalog.public_navigation.play_paths) {
+  for (const step of path.steps) expected.add(canonical(step.href || publicHref(step.tool_id)));
+  assert.ok(html.includes(`lyric-lab.html?listen=${path.id}#listen-notes`));
+  assert.ok(options.some(([, , group]) => group === path.id));
+}
+for (const group of catalog.public_navigation.groups) {
+  for (const id of group.tool_ids) expected.add(canonical(publicHref(id)));
+}
+assert.equal(options.length, expected.size);
+assert.deepEqual(new Set(options.map(([, value]) => value.replaceAll("&amp;", "&"))), expected);
+
 // Navigation, no runtime activation, and key limitations survive future editing.
 for (const id of ["public-pages", "start-here", "production-flow", "tool-map", "first-session", "current-pass"]) assert.ok(html.includes(`id="${id}"`));
 for (const match of html.matchAll(/href="#([^"]+)"/g)) assert.ok(html.includes(`id="${match[1]}"`), `Missing section link #${match[1]}`);
@@ -191,5 +208,5 @@ assert.doesNotMatch(renderHtml(escaped), /<script>/);
 assert.throws(() => replaceBlock("no markers", "anything"));
 assert.throws(() => replaceBlock("<!-- stack-tools:end --><!-- stack-tools:begin -->", "anything"));
 
-console.log(`Music Stack guide passed: ${catalog.tools.length} tools, ${checkedSources} evidence paths, 2 generated views, negative fixtures`);
+console.log(`Music Stack guide passed: ${catalog.tools.length} tools, ${checkedSources} evidence paths, Listen / manual / listening notes, negative fixtures`);
 if (absentSiblings.size) console.log(`Source files not checked (public clone without siblings): ${[...absentSiblings].join(", ")}`);

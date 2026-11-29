@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v456 compact)
+# Band Room - Changelog (v65 -> v457 compact)
+
+## v457 — 2026-11-29
+
+共通PWA hazama-fm-v457 に試聴メモを収録。Band Roomの原音とパート練習でも同じ公開版を表示します。
 
 ## v456 — 2026-11-29
 
@@ -171,7 +175,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v456. Latest Band Room runtime change: v456 (lead-in for drum practice). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v457. Latest Band Room runtime change: v457 (release display). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

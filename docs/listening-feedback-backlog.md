@@ -1,5 +1,7 @@
 # Listening Feedback Backlog
 
+全体の巡回は[試聴の手順](cross-repo-listening-review-round.md)へ。Human Flyのパート別はiPhoneでサンプルレート不一致が報告され、v440で本人が再生を確認した。これは再生開始の解消記録。ミックスの聴感と車載の確認は別に扱う。
+
 This is the working backlog for ear-led Music Stack improvements.
 Use `listen.html` for the actual listening pass, then turn short feedback into
 small implementation tasks.

@@ -31,6 +31,7 @@ music-stack を 1 session 進めるための定型手順。Claude / Codex / 人�
 3. `Music/docs/autonomy/BACKLOG.md` — 待ち行列の上位
 4. `Music/config/autonomy-doc-currency.json` — handoff / architecture / ledgerの事実基準
 5. 触る repo の `AGENTS.md`
+6. [全体の試聴と改善](../cross-repo-listening-review-round.md) — 前回の感想と聴き直し先を照合し、今回の改善を一つ選ぶ。
 
 ## 2. ベースライン確認（壊れていない所から始める）
 

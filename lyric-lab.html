@@ -20,6 +20,19 @@
     <div class="ll-section-head"><div><p class="ll-kicker">ことばのノート</p><h1 id="ll-shelf-title">詩と、まだ途中の言葉</h1></div>
       <button id="ll-new-draft" class="primary" type="button">＋ 言葉を置く</button></div>
     <p class="ll-intro">ひらいて読む。気になる行に、自分の言葉を重ねていく。</p>
+    <details id="listen-notes" class="ll-connection">
+      <summary>音楽の試聴メモ</summary>
+      <label class="ll-field"><span>どの音を聴いた？</span><select id="ll-listen-route">
+<!-- listening-options:begin -->
+<optgroup label="バンド練習"><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=human-fly&amp;mode=original" data-path="live">Human Fly 原音</option><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=190&amp;cue=1&amp;mix=drums-only#br-stems" data-path="live">Human Flyの3:10でドラムを練習</option><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=hey&amp;mode=stems#br-stem-echo" data-path="live">Heyで歌とギターを掛け合う</option></optgroup>
+<optgroup label="ダブ・エコー"><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems#br-acid-live" data-path="dub">Human Fly アレンジ</option><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=electric-sheep&amp;mode=stems#br-stem-echo" data-path="dub">Electric Sheepでリフに返す</option><option value="https://quietbriony.github.io/drum-floor/" data-path="dub">リズムだけを掘る</option></optgroup>
+<optgroup label="テクノ・303"><option value="https://music-private-live-workbench.pages.dev/?stage=techno" data-path="acid">ライブセットを開く</option><option value="https://music-stack.pages.dev/index.html" data-path="acid">音の密度を探る</option><option value="https://music-stack.pages.dev/fm.html" data-path="acid">ラジオに任せる</option></optgroup>
+<optgroup label="静かな音"><option value="https://quietbriony.github.io/namima/" data-path="water">Namimaの水面へ</option><option value="https://quietbriony.github.io/chill/session.html" data-path="water">ピアノでひと息</option></optgroup>
+<optgroup label="アプリ全体"><option value="https://music-stack.pages.dev/practice/index.html" data-path="">一音ずつ — ギターと三線</option><option value="https://music-stack.pages.dev/lyric-lab.html" data-path="">Lyric Lab</option><option value="https://music-private-live-workbench.pages.dev/" data-path="">Strudel Live Workbench</option><option value="https://quietbriony.github.io/openclaw/" data-path="">OpenClaw Desk</option></optgroup>
+<!-- listening-options:end -->
+      </select></label>
+      <button type="button" id="ll-listen-open">この音のメモを開く</button>
+    </details>
     <div class="ll-sync-row"><span id="ll-cloud-state-main"></span><button id="ll-cloud-pull-main" type="button">最新を読む</button><button id="ll-cloud-push-main" type="button">未同期を送る</button></div>
     <details id="ll-cloud-settings-main" class="ll-connection">
       <summary>端末をつなぐ・バックアップ</summary>
@@ -39,17 +52,22 @@
     <div id="ll-reading">
       <h1 id="ll-work-title" tabindex="-1"></h1>
       <article id="ll-poem" class="ll-poem" aria-label="詩の本文"></article>
-      <div class="ll-actions"><button id="ll-edit" type="button">本文を磨く</button><button id="ll-copy-view" type="button">本文をコピー</button><button id="ll-fork-draft" type="button">別案をつくる</button></div>
+      <div id="ll-listen-actions" class="ll-actions" hidden>
+        <a id="ll-listen-replay" class="ll-source-link" target="_blank" rel="noopener noreferrer">同じ音を聴き直す ↗</a>
+        <button type="button" id="ll-copy-listening">感想をチャット用にコピー</button>
+      </div>
+      <textarea id="ll-listen-copy-fallback" rows="5" readonly hidden aria-label="選択してコピーする試聴メモ"></textarea>
+      <div id="ll-poem-actions" class="ll-actions"><button id="ll-edit" type="button">本文を磨く</button><button id="ll-copy-view" type="button">本文をコピー</button><button id="ll-fork-draft" type="button">別案をつくる</button></div>
       <section class="ll-notes" aria-labelledby="ll-note-heading"><h2 id="ll-note-heading">ひとこと足す</h2>
-        <p class="ll-help">言い直し、引っかかった行、浮かんだ音。まとまらないままで。</p>
+        <p class="ll-help" id="ll-note-help">言い直し、引っかかった行、浮かんだ音。まとまらないままで。</p>
         <form id="ll-note-form">
-          <label class="ll-field"><span>どこに書く？</span><select id="ll-note-line"><option value="">詩全体に</option></select></label>
+          <label class="ll-field" id="ll-note-line-field"><span>どこに書く？</span><select id="ll-note-line"><option value="">詩全体に</option></select></label>
           <label class="ll-field"><span class="sr-only">追記する言葉</span><textarea id="ll-note" rows="3" placeholder="今の自分の言葉を、ここに。"></textarea></label>
-          <button class="primary" type="submit">追記を残す</button>
+          <button id="ll-add-note" class="primary" type="submit">追記を残す</button>
         </form>
         <div id="ll-notes-list"></div>
       </section>
-      <details class="ll-history"><summary id="ll-history-label">原文・これまでの版</summary><div id="ll-history-list"></div></details>
+      <details id="ll-history" class="ll-history"><summary id="ll-history-label">原文・これまでの版</summary><div id="ll-history-list"></div></details>
     </div>
     <section id="ll-editor" hidden aria-labelledby="ll-edit-heading">
       <h1 id="ll-edit-heading">言葉を置く</h1><p class="ll-help">一行だけでも。本文を直すと、前の版は履歴に残ります。</p>
@@ -224,6 +242,6 @@
   </section>
 </main>
 <script src="lyric-notebook-model.js?v=notebook-3"></script>
-<script src="lyric-lab.js?v=notebook-3"></script>
+<script src="lyric-lab.js?v=notebook-4"></script>
 </body>
 </html>

@@ -37,7 +37,7 @@ mainへのmergeだけではMusicのCloudflare手動配信は更新されない�
 - **テクノ・303** — 反復の中に、小さな事件。 試奏台で再生し、明るさを一つ動かす。気に入った音を固定してから、別のパートを変える。 [ライブセットを開く](https://music-private-live-workbench.pages.dev/?stage=techno) → [音の密度を探る](../index.html) → [ラジオに任せる](../fm.html)
 - **静かな音** — ひとふし弾いて、こだまを待つ。 Namimaをなぞって手を離す。響きがほどけたら、chillのピアノでひと息。 [Namimaの水面へ](https://quietbriony.github.io/namima/) → [ピアノでひと息](https://quietbriony.github.io/chill/session.html)
 
-いい瞬間は[Lyric Lab](../lyric-lab.html)で作品メモへ。次の一手は[Desk](https://quietbriony.github.io/openclaw/)で一つ決める。
+[試聴メモ](../lyric-lab.html#listen-notes)で聴いた曲や画面を選び、残したい音や直したい箇所を記録します。改善後は同じメモから曲を開き、聴き直した感想を追記できます。
 
 ### Music — バンド・練習・作品棚
 
@@ -49,7 +49,7 @@ mainへのmergeだけではMusicのCloudflare手動配信は更新されない�
 | [一音ずつ — ギターと三線](../practice/index.html) | ギター11曲は動画とコード図で弾き語り。三線12曲は、てぃんさぐぬ花・月ぬ美しゃ・安波節の歌詞付き内蔵工工四と、ほか9曲の教材動画で練習。赤田首里殿内・谷茶前節には伝承歌詞の読み方・意味も。 |
 | [Hazama FM](../fm.html) | ジャンルを選んで、ラジオのように流す。 |
 | [Music Core Rig](../index.html) | つまみを動かし、アシッドやIDMの音を探る。 |
-| [Lyric Lab](../lyric-lab.html) | 詩の一行にメモを添えて、追記を見ながら本文を磨く。 |
+| [Lyric Lab](../lyric-lab.html) | 詩を磨く。試聴メモでは、聴いた曲・演奏画面に感想を残し、改善後に同じ場所を開けます。 |
 
 ### 試奏台 — テクノ・アシッド・アンビエント
 

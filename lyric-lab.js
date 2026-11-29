@@ -1389,7 +1389,8 @@ function renderLibrary() {
   for (const item of items) {
     const card = node("button", null, "ll-card"); card.type = "button";
     card.append(node("span", item.title || "無題", "ll-card-title"));
-    card.append(node("span", NB.body(item).slice(0, 160) || "本文のないメモ", "ll-card-preview"));
+    const lastListeningNote = item.result?.listeningRoute && item.result.notes?.at(-1)?.text;
+    card.append(node("span", (lastListeningNote || NB.body(item)).slice(0, 160) || "本文のないメモ", "ll-card-preview"));
     const notes = item.result?.notes?.length || 0;
     card.append(node("span", `${dateLabel(item.updatedAt)}${notes ? ` · 追記 ${notes}` : ""}${state.pending[item.id] ? " · 未同期" : ""}`, "ll-card-date"));
     card.onclick = () => loadDraftFromLibrary(item.id); root.append(card);
@@ -1403,6 +1404,7 @@ function renderCloudState() {
   $("ll-cloud-push-main").hidden = !pendingCount;
   $("ll-cloud-push-main").disabled = state.busy || !syncTokenValue();
   $("ll-connect").disabled = state.busy;
+  $("ll-listen-open").disabled = state.busy;
   $("ll-copy-token").hidden = !syncTokenValue();
 }
 function setFields(item, noteLine = "") {
@@ -1450,6 +1452,56 @@ function renderNotes(container, notes) {
   }
 }
 
+function renderListeningNote(item) {
+  const listening = Boolean(item.result?.listeningRoute);
+  $("ll-listen-actions").hidden = !listening;
+  $("ll-poem-actions").hidden = listening;
+  $("ll-poem").hidden = listening && !NB.body(item);
+  $("ll-history").hidden = listening && !NB.body(item);
+  $("ll-note-line-field").hidden = listening;
+  $("ll-advanced").hidden = state.editing || listening;
+  $("ll-sound").hidden = state.editing || listening;
+  $("ll-listen-copy-fallback").hidden = true;
+  $("ll-note-heading").textContent = listening ? "聴いて気づいたこと" : "ひとこと足す";
+  $("ll-note-help").textContent = listening
+    ? "曲のどこで、何を残したいか、何を変えたいか。聴き直したら、ここに続きを。"
+    : "言い直し、引っかかった行、浮かんだ音。まとまらないままで。";
+  $("ll-note").placeholder = listening ? "例　3:10、キックは残したい。次はハットを少し引いて聴きたい。" : "今の自分の言葉を、ここに。";
+  $("ll-add-note").textContent = listening ? "感想を残す" : "追記を残す";
+  if (listening) {
+    const url = normalizedSourceUrl(item.result.listeningRoute);
+    $("ll-listen-replay").hidden = !url;
+    if (url) $("ll-listen-replay").href = url;
+    else $("ll-listen-replay").removeAttribute("href");
+    $("ll-copy-listening").disabled = !item.result.notes?.length;
+  }
+}
+function openListeningNote() {
+  const option = $("ll-listen-route").selectedOptions[0];
+  if (!option) return;
+  const route = option.value;
+  if (state.resume?.item?.result?.listeningRoute === route) return resumeWorkspace();
+  const existing = state.library.find(item => item.result?.listeningRoute === route);
+  if (existing) return loadDraftFromLibrary(existing.id);
+  if (!canLeave()) return;
+  const group = option.parentElement.label;
+  const title = [group === "アプリ全体" ? "" : group, option.textContent, "試聴メモ"].filter(Boolean).join(" · ");
+  state.working = { id: uid(), title, seed: "", sourceUrl: route, settings: {}, result: { listeningRoute: route, notes: [] } };
+  state.editing = false; state.readingDirty = false; state.dirty = false; state.resume = null;
+  setFields(state.working); renderWork(); showWork(); persist();
+  $("ll-note").focus({ preventScroll: true });
+}
+function selectListeningRoute() {
+  if (location.hash !== "#listen-notes") return;
+  if (state.working) openShelf();
+  const panel = $("listen-notes");
+  panel.open = true;
+  const preferred = new URLSearchParams(location.search).get("listen");
+  const option = Array.from($("ll-listen-route").options).find(o => o.dataset.path === preferred);
+  if (option) option.selected = true;
+  panel.scrollIntoView({ block: "center" });
+}
+
 function renderWork() {
   const item = state.working; if (!item) return;
   state.currentId = item.id; state.result = item.result;
@@ -1479,7 +1531,7 @@ function renderWork() {
   }
   const audioUrl = normalizedSourceUrl(item.result?.audioUrl);
   $("ll-audio-link").hidden = !audioUrl; $("ll-audio-link").href = audioUrl || "#";
-  renderProductionContext(); renderProductionPreview(); renderSaved();
+  renderListeningNote(item); renderProductionContext(); renderProductionPreview(); renderSaved();
 }
 function showWork({ scroll = true } = {}) {
   $("ll-shelf").hidden = true; $("ll-work").hidden = false;
@@ -1680,6 +1732,20 @@ async function importLibraryJson(file) {
 }
 function bindNotebook() {
   $("ll-new-draft").onclick = startNewDraft;
+  $("ll-listen-open").onclick = openListeningNote;
+  $("ll-copy-listening").onclick = async () => {
+    const item = state.working;
+    const notes = item.result.notes.map(note => `${dateLabel(note.createdAt)}　${note.text}`);
+    const text = [item.title, item.result.listeningRoute, ...notes].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      status("試聴メモをコピーしました。チャットに貼り付けて渡せます。");
+    } catch {
+      const field = $("ll-listen-copy-fallback");
+      field.hidden = false; field.value = text; field.focus(); field.select();
+      status("選択した試聴メモをコピーして、チャットに貼り付けてください。");
+    }
+  };
   document.querySelectorAll("[data-open-shelf]").forEach(el => el.onclick = event => { event.preventDefault(); openShelf(); });
   $("ll-edit").onclick = () => {
     state.readingDirty = state.dirty;
@@ -1738,9 +1804,9 @@ function bindNotebook() {
   document.querySelectorAll("#ll-work input, #ll-work textarea, #ll-work select").forEach(el => el.addEventListener("input", markDirty));
   window.addEventListener("beforeunload", e => { if (state.dirty || state.storageFailed) { e.preventDefault(); e.returnValue = ""; } });
   window.addEventListener("online", () => { if (syncTokenValue()) void cloudPush(); });
-  window.addEventListener("hashchange", () => { if (location.hash === "#shelf") openShelf(); else if (location.hash.startsWith("#work=")) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6))); });
+  window.addEventListener("hashchange", () => { if (location.hash === "#listen-notes") selectListeningRoute(); else if (location.hash === "#shelf") openShelf(); else if (location.hash.startsWith("#work=")) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6))); });
 }
-restoreNotebook(); bindNotebook(); renderLibrary();
+restoreNotebook(); bindNotebook(); renderLibrary(); selectListeningRoute();
 if (location.hash.startsWith("#work=") && !state.resume) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6)));
 if (syncTokenValue()) void cloudPull();
 else $("ll-cloud-settings-main").open = !state.library.length;

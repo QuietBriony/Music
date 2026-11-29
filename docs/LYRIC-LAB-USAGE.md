@@ -1,5 +1,7 @@
 # Lyric Lab の使い方
 
+[音楽の試聴メモ](../lyric-lab.html#listen-notes)で聴いた曲・画面を選びます。最初の感想を保存すると作品棚に残り、同じ対象を選ぶと続きが開きます。「同じ音を聴き直す」で演奏画面に戻り、「感想をチャット用にコピー」で曲へのリンクと経過を渡せます。保存は端末内。同期キーを設定済みのときは通常の作品と同じ非公開同期を使います。
+
 [Lyric Labを開く](https://music-stack.pages.dev/lyric-lab.html#shelf)。普段は[Listen](https://music-stack.pages.dev/listen.html)からも開けます。
 
 ## 詩を読む・ひとこと足す
