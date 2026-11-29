@@ -1,6 +1,6 @@
 # Runtime Browser Listening Checklist
 
-Band Room v460 / hazama-fm-v460 / band-room.js?v=br-290 / band-room.css?v=br-111 / audio/premix-preview.mjs?v=23。スマホ幅で始点と終点、同一区間、停止してからのSTART、周回後の出音、解除、PCのShift操作を確認する。
+Band Room v460 / hazama-fm-v460 / band-room.js?v=br-290 / band-room.css?v=br-111 / audio/premix-preview.mjs?v=23。スマホ幅で始点と終点、同一区間、停止してからのSTART、周回後の出音、解除、PCのShift操作を確認する。 ミキサー設定とA/Bスロットの復元から再生位置を除外し、以前の設定が残った端末でも時間表示が進むようにした。
 
 共通PWA hazama-fm-v459、Band Room表示 br-289、原音画面 audio/premix-preview.mjs?v=22。Listenの演奏先を選び、Lyric Labで感想を保存して再読込する。コピーした内容の曲・画面・追記順と、聴き直すリンクの位置を確認。詩の通常編集も確認する。
 

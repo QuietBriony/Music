@@ -44,6 +44,26 @@ const source = readFileSync("band-room.js", "utf8");
     assert.deepEqual(seeks, action === "keep" ? [8] : [], action);
   }
 }
+// Legacy mixer preferences and comparison slots contained the song position.
+{
+  const mixCode = source.slice(source.indexOf("  function isMixerSlider("), source.indexOf("  function applyMasterPreset("));
+  const events = [], seek = { id:"br-song-seek", value:"190", dispatchEvent:e=>events.push(e.type) };
+  const volume = { id:"br-space-reverb", value:"31", dispatchEvent:e=>events.push(e.type) };
+  const document = {
+    querySelectorAll:q=>q.includes("range") ? [seek,volume] : [],
+    getElementById:id=>id===seek.id ? seek : volume
+  };
+  const ctx = { document, currentMode:"stems", originalMastering:"blend", state:{}, Event };
+  vm.runInNewContext(mixCode, ctx);
+  assert.deepEqual(Object.keys(ctx.captureSnapshot().sliders), [volume.id]);
+  ctx.restoreSnapshot({ sliders:{ [seek.id]:"10", [volume.id]:"42" } });
+  assert.equal(seek.value, "190");
+  assert.equal(volume.value, "42");
+  assert.deepEqual(events, ["input"]);
+  const prefsCode = source.slice(source.indexOf("  function savePrefs()"), source.indexOf("    if (prefs.toggles)",source.indexOf("  function applyPrefs(")));
+  assert.match(prefsCode, /isMixerSlider\(el\.id\)/);
+  assert.match(prefsCode, /if \(!isMixerSlider\(id\)\) return;/);
+}
 const html = readFileSync("band-room.html", "utf8");
 {
   const fn=source.slice(source.indexOf('  function restartSynthTransportSchedule('),source.indexOf('  function checkSynthSchedulerHealth('));

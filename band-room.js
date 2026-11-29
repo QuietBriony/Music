@@ -2523,6 +2523,11 @@
   // Useful for "this profile vs that profile" or "club vs lo-fi" A/B.
   const abSnapshots = { A: null, B: null };
 
+  // Song time belongs to the current performance. A restored mixer slider must never start a seek gesture.
+  function isMixerSlider(id) {
+    return Boolean(id) && id !== "br-song-seek";
+  }
+
   function captureSnapshot() {
     const snap = {
       mode: currentMode,
@@ -2533,7 +2538,7 @@
       toggles: {}
     };
     document.querySelectorAll('#br-main input[type="range"]').forEach((el) => {
-      if (el.id) snap.sliders[el.id] = el.value;
+      if (isMixerSlider(el.id)) snap.sliders[el.id] = el.value;
     });
     document.querySelectorAll('#br-main input[type="checkbox"]').forEach((el) => {
       if (el.id) snap.toggles[el.id] = el.checked;
@@ -2545,6 +2550,7 @@
     if (!snap) return;
     if (snap.originalMastering) setOriginalMastering(snap.originalMastering, true);
     Object.entries(snap.sliders || {}).forEach(([id, v]) => {
+      if (!isMixerSlider(id)) return;
       const el = document.getElementById(id);
       if (el) {
         el.value = v;
@@ -9220,11 +9226,9 @@
         previewSeek();
       });
       songSeek.addEventListener("change", commitSeek);
-      songSeek.addEventListener("keydown", () => {
-        transportSeekActive = true;
-        requestAnimationFrame(previewSeek);
-      });
-      songSeek.addEventListener("keyup", commitSeek);
+      // Native keyboard and assistive changes already dispatch input/change.
+      // Tab moves focus before keyup and must not leave the timeline in preview.
+      songSeek.addEventListener("blur", () => { transportSeekActive = false; });
     }
 
     const drumFloorLink = $("br-open-drum-floor");
@@ -11191,7 +11195,7 @@
       };
       // Capture all range inputs
       document.querySelectorAll('#br-main input[type="range"]').forEach((el) => {
-        if (el.id) prefs.sliders[el.id] = el.value;
+        if (isMixerSlider(el.id)) prefs.sliders[el.id] = el.value;
       });
       // Capture key checkbox toggles (mute states)
       document.querySelectorAll('#br-main input[type="checkbox"]').forEach((el) => {
@@ -11230,6 +11234,7 @@
     // Sliders + toggles — re-trigger 'input'/'change' so handlers run
     if (prefs.sliders) {
       Object.entries(prefs.sliders).forEach(([id, v]) => {
+        if (!isMixerSlider(id)) return;
         const el = document.getElementById(id);
         if (el) {
           el.value = v;
