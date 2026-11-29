@@ -1,5 +1,5 @@
 // Navigation and discovery only. Selecting a song never starts audio or capture.
-import { sanshinLyricRoute } from './song-support.mjs?v=51';
+import { sanshinLyricRoute } from './song-support.mjs?v=52';
 export function mountPracticeShell({ studies, onSong, onStop }) {
   const $ = id => document.getElementById(id);
   const dialog = $('song-browser');
@@ -15,18 +15,38 @@ export function mountPracticeShell({ studies, onSong, onStop }) {
   let filter = 'all';
   let opener = null;
   const normalize = text => text.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+  function selectSong(song, route) {
+    dialog.close();
+    onSong(song.instrument, song.id, route);
+  }
+  function scorePriority(song) {
+    if (sanshinLyricRoute(song.id).kind === 'score') return 0;
+    return song.id === 'asatoya' ? 1 : 2;
+  }
   function render() {
     const query = normalize(search.value).split(' ').filter(Boolean);
     const items = Object.entries(studies).flatMap(([instrument, songs]) => songs.map(song => ({ ...song, instrument })));
     const matches = items.filter(song => (filter === 'all' || song.instrument === filter) && query.every(word => normalize(`${song.title} ${song.artist}`).includes(word)));
+    if (filter === 'sanshin') matches.sort((a,b) => scorePriority(a) - scorePriority(b));
     const nodes = matches.map(song => {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'song-result';
       const title = document.createElement('strong'); title.textContent = song.title;
-      const detail = document.createElement('span'); detail.textContent = `${song.instrument === 'guitar' ? 'ギター · コード図' : sanshinLyricRoute(song.id).kind==='score'?`三線 · 歌詞付き工工四（内蔵・${sanshinLyricRoute(song.id).verses}）`:'三線 · 歌詞付き工工四（教材動画）'} / ${song.artist}`;
+      const route = sanshinLyricRoute(song.id);
+      const format = song.instrument === 'guitar' ? 'ギター · 指ガイドとコード図' :
+        route.kind === 'score' ? `三線 · 音で進む工工四（歌詞${route.verses}）` : '三線 · 歌詞付き工工四（教材動画）';
+      const detail = document.createElement('span'); detail.textContent = `${format} / ${song.artist}`;
       button.append(title, detail);
-      button.onclick = () => { dialog.close(); onSong(song.instrument, song.id); };
-      return button;
+      button.onclick = () => selectSong(song);
+      if (song.instrument !== 'sanshin' || song.id !== 'asatoya') return button;
+      const group = document.createElement('div');
+      group.className = 'song-route-options';
+      group.setAttribute('role','group'); group.setAttribute('aria-label',song.title);
+      const score = document.createElement('button');
+      score.type = 'button'; score.textContent = '音で進む工工四を開く（歌詞なし）';
+      score.onclick = () => selectSong(song,'score');
+      group.append(button, score);
+      return group;
     });
     $('song-results').replaceChildren(...nodes);
     $('song-result-count').textContent = matches.length ? `${matches.length}曲から選べます` : '見つかりませんでした。曲名の一部か、歌手名で探してみてください。';

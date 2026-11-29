@@ -1,18 +1,18 @@
-import {CONSENT_EVENT,POLICY_OPEN_EVENT,hasYouTubeConsent} from './privacy.mjs?v=51';
-import { mountVideoLyrics } from './video-lyrics.mjs?v=51';
-import { scoreLyricAnnotations,setScoreLyric } from './score-lyrics.mjs?v=51';
-import { songSupport } from './song-support.mjs?v=51';
-import { MicInputBoost } from './mic-input.mjs?v=51';
-import { cueAt } from './video-cues.mjs?v=51';
-import { PREPARED_COURSES,courseState } from './singalong-courses.mjs?v=51';
-import { MATERIAL_COURSES,materialChoice,materialLyricKey,materialUpgradeState } from './material-courses.mjs?v=51';
-import { correctedCourse,practiceClock } from './harmony-timeline.mjs?v=51';
-import { guitarShape,drawChord,fillFingerList,strumInstruction,gripCard } from './chord-guide.mjs?v=51';
-import { STUDIES } from './learning.mjs?v=51';
-import { SING_SHAPES,readSteps,videoId,validRange,fingeringText,sectionStarts } from './singalong-core.mjs?v=51';
-import { detectChord,ChordGate,chordAttackLevel } from './polyphonic.mjs?v=51';
-import { lessonPlayer } from './youtube.mjs?v=51';
-import { EASY_CAPOS,transposeChord,arrangeCourse,availableCapos,nextChange,changeCue,chordPhrase,timeLabel } from './song-coach.mjs?v=51';
+import {CONSENT_EVENT,POLICY_OPEN_EVENT,hasYouTubeConsent} from './privacy.mjs?v=52';
+import { mountVideoLyrics } from './video-lyrics.mjs?v=52';
+import { scoreLyricAnnotations,setScoreLyric } from './score-lyrics.mjs?v=52';
+import { songSupport } from './song-support.mjs?v=52';
+import { MicInputBoost } from './mic-input.mjs?v=52';
+import { cueAt } from './video-cues.mjs?v=52';
+import { PREPARED_COURSES,courseState } from './singalong-courses.mjs?v=52';
+import { MATERIAL_COURSES,materialChoice,materialLyricKey,materialUpgradeState } from './material-courses.mjs?v=52';
+import { correctedCourse,practiceClock } from './harmony-timeline.mjs?v=52';
+import { guitarShape,drawChord,fillFingerList,strumInstruction,gripCard } from './chord-guide.mjs?v=52';
+import { STUDIES } from './learning.mjs?v=52';
+import { SING_SHAPES,readSteps,videoId,validRange,fingeringText,sectionStarts } from './singalong-core.mjs?v=52';
+import { detectChord,ChordGate,chordAttackLevel } from './polyphonic.mjs?v=52';
+import { lessonPlayer } from './youtube.mjs?v=52';
+import { EASY_CAPOS,transposeChord,arrangeCourse,availableCapos,nextChange,changeCue,chordPhrase,timeLabel } from './song-coach.mjs?v=52';
 const STORAGE='music-practice-singalong-v1';
 const lessons=STUDIES.guitar.map(s=>({...s,instrument:'guitar',referenceVideo:s.video||s.lesson,video:PREPARED_COURSES[s.id]?.url||s.video||s.lesson}));
 const text=(id,value)=>{const e=document.getElementById(id);if(e.textContent!==String(value))e.textContent=value;};
@@ -41,7 +41,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
  const canFollow=()=>!!course&&!course.noNative&&videoId(selected.video)===course.video&&steps===course.steps;
  const following=()=>canFollow()&&state.follow;
  const finishedVideo=()=>following()&&cueAt(course.times,state.videoTime,state.offset,course.end)?.ended;
- const modeMessage=()=>course?.noNative?'歌詞とコードは教材の画面で進みます。横の図は、調べたいコードを選んで確認できます。':player?.localClock?'別画面用のコード時間送りです。動画との開始・ずれは手動で合わせます。':following()?(course.estimated?'推定・目安のコード図が動画に追従します。違う箇所は補正できます。マイクは曲の正誤採点ではありません。':'動画に合わせて今のコード図が自動で切り替わります。マイクは今のコードの確認に使えます。'):'コード図は手動か自分の演奏で進みます。動画の音はイヤホンで聴いてください。';
+ const modeMessage=()=>course?.noNative?'歌詞とコードは教材の画面で進みます。横の図は、調べたいコードを選んで確認できます。':player?.localClock?'別画面用のコード時間送りです。動画との開始・ずれは手動で合わせます。':following()&&!ready?'指の置き方を見て「次のコード」で進めます。動画を読み込むと再生位置に合わせて進みます。':following()?(course.estimated?'推定・目安のコード図が動画に追従します。違う箇所は補正できます。マイクは曲の正誤採点ではありません。':'動画に合わせて今のコード図が自動で切り替わります。マイクは今のコードの確認に使えます。'):'コード図は手動か自分の演奏で進みます。動画の音はイヤホンで聴いてください。';
  const activeShape=name=>guitarShape(name);
  const waitingToStart=()=>following()&&!changeCue(course,state.index,state.videoTime,state.offset).started;
  const sourceCourse=()=>correctedCourse(baseCourse,corrections);
@@ -103,7 +103,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
  }
  function pause(){waiting=false;$('sing-continue').hidden=true;if(ready){const time=player?.getCurrentTime?.();if(Number.isFinite(time)){state.videoTime=time;store();}}try{player?.pauseVideo?.();}catch{}stopInput();}
  function destroyPlayer(){playerTicket++;ready=false;waiting=false;$('sing-continue').hidden=true;clearInterval(timer);timer=null;try{player?.destroy?.();}catch{}player=null;$('sing-player').replaceChildren();$('sing-load').hidden=false;$('sing-load').disabled=false;text('sing-play','▶ 再生');text('sing-clock-note','');setPlayerControls(false);}
- function setPlayerControls(value){for(const id of ['sing-play','sing-pause','sing-back','sing-a','sing-b','sing-loop','sing-speed','sing-seek','sing-phrase','sing-phrase-next'])$(id).disabled=!value;$('sing-song-start').disabled=!value||!canFollow();$('sing-correction-mark').disabled=!value||!!customOrder||!course||!!course.noNative||!!player?.localClock;lyricPosition();}
+ function setPlayerControls(value){$('singalong-screen').dataset.playerReady=String(value);for(const id of ['sing-play','sing-pause','sing-back','sing-a','sing-b','sing-loop','sing-speed','sing-seek','sing-phrase','sing-phrase-next'])$(id).disabled=!value;$('sing-song-start').disabled=!value||!canFollow();$('sing-correction-mark').disabled=!value||!!customOrder||!course||!!course.noNative||!!player?.localClock;lyricPosition();}
  function renderDiagram(name){
   const details=$('sing-finger-details');if(details.dataset.chord!==name){if(document.body.dataset.guitarGuide==='fingers')details.open=true;details.dataset.chord=name;}
   const shape=activeShape(name),host=$('sing-diagram');host.replaceChildren();if(!shape){text('sing-fingering','音が始まるまで待ちます。');$('sing-fingers').replaceChildren();text('sing-strum-guide','ここは弾かずに待ちます。');return;}
@@ -112,6 +112,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
   fillFingerList($('sing-fingers'),shape);text('sing-strum-guide',strumInstruction(shape));
  }
  function render(){
+  $('singalong-screen').dataset.hasSteps=String(steps.length>0);
   renderClock();$('sing-continue').hidden=!waiting;$('sing-wait').checked=!!state.waitChanges;$('sing-wait').disabled=!canFollow();$('sing-phrase').disabled=!ready||!canFollow();$('sing-phrase-next').disabled=!ready||!canFollow()||state.b===null||state.b>=course.end-1;
   const target=steps[Math.min(state.index,steps.length-1)],name=target?.name||$('sing-chord-picker').value||'C';
   text('sing-course-title',`${selected.title} / ${selected.artist}`);text('sing-target',state.index>=steps.length&&steps.length?'✓':target?.silent?'休み':name);
@@ -121,7 +122,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
   $('sing-advance').disabled=!steps.length||state.index>=steps.length||(following()&&state.index===steps.length-1);$('sing-previous').disabled=!steps.length||state.index<=0;
   $('sing-mic').disabled=!steps.length||state.index>=steps.length||!!ctx||finishedVideo()||waitingToStart()||!!target?.silent;
   $('sing-follow').checked=following();$('sing-follow').disabled=!canFollow();
-  text('sing-follow-label',player?.localClock?'コードを時間で進める（動画は手動で同期）':'動画に合わせてコード図を進める');text('sing-follow-note',canFollow()?(following()?(player?.localClock?'コードの時間送り（動画とは手動同期）':'動画の位置に追従中'):'自分のペースで練習中'):course?.noNative?'譜面は動画内で進みます。横の指図は手動で選べます。':'この曲・自分の並びの時刻は未設定です');
+  text('sing-follow-label',player?.localClock?'コードを時間で進める（動画は手動で同期）':'動画に合わせてコード図を進める');text('sing-follow-note',canFollow()?(following()?(player?.localClock?'コードの時間送り（動画とは手動同期）':ready?'動画の位置に追従中':'動画の読み込み待ち'):'自分のペースで練習中'):course?.noNative?'譜面は動画内で進みます。横の指図は手動で選べます。':'この曲・自分の並びの時刻は未設定です');
   text('sing-offset-value',state.offset?`${Math.abs(state.offset).toFixed(1)}秒${state.offset>0?'早め':'遅め'}`:'標準');
   for(const id of ['sing-earlier','sing-later','sing-offset-reset'])$(id).disabled=!canFollow();
   if(!following())text('sing-next-countdown','');else{const change=changeCue(course,state.index,state.videoTime,state.offset);text('sing-next-countdown',finishedVideo()?'演奏おわり':change.remaining===null?'最後のコード':`${change.started?'切替まで':'弾き始めまで'} ${change.remaining.toFixed(1)}秒`);}
@@ -212,6 +213,12 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
  $('sing-warmup').onclick=()=>{pause();onWarmup(selected);};
  $('sing-material').onchange=()=>{store();select(selected.id,$('sing-material').value);};
  $('sing-course').onchange=()=>select($('sing-course').value);$('sing-load').onclick=loadVideo;
+ $('sing-video-jump').onclick=()=>{
+  const load=$('sing-load');
+  const target=load.disabled||load.hidden?$('sing-source'):load;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'center',behavior:'instant'});
+ };
  $('sing-clock-start').onclick=localClock;
  $('sing-song-start').onclick=()=>{if(!ready||!canFollow())return;const index=steps.findIndex(s=>!s.silent);if(index<0)return;stopInput();waiting=false;state.loop=false;state.waitChanges=false;state.follow=true;state.index=index;state.videoTime=Math.max(0,course.times[index]-state.offset);player.seekTo(state.videoTime,true);player.playVideo();$('sing-position-details').open=true;store();render();showPerformance();status('1曲通して練習します。反復と押さえ替え待ちを外しました。歌詞と今のコードを見て弾いてみましょう。');};
  $('sing-play').onclick=continueVideo;$('sing-continue').onclick=continueVideo;$('sing-pause').onclick=()=>{pause();status('止めました。再生は自分で再開できます。');};$('sing-back').onclick=()=>{if(ready)seekVideo(Math.max(0,player.getCurrentTime()-5));};

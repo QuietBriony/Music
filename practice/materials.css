@@ -6,4 +6,18 @@
 @media(min-width:1000px) and (orientation:landscape){.sing-workspace:has(#sing-lyrics-host[data-source=video]){grid-template-columns:minmax(0,1.7fr) minmax(270px,1fr);grid-template-areas:'video shape' 'lyrics actions';grid-template-rows:auto 1fr}.sing-workspace:has(#sing-lyrics-host[data-source=video]) .sing-video-card iframe{max-height:none}}
 @media(max-width:650px){.sing-workspace:has(#sing-lyrics-host[data-source=video]){grid-template-areas:'video' 'shape' 'actions' 'lyrics'}.sing-diagram-only .sing-workspace{display:flex}.material-choice{font-size:.75rem}}
 
+#sing-video-jump{display:none}
+.song-route-options{display:grid;border:1px solid var(--line);border-radius:12px;background:#fffdf8}
+.song-route-options .song-result{border:0;background:transparent}
+.song-route-options>button+button{justify-self:start;margin:0 14px 12px;min-height:44px;color:var(--green);font-size:.8rem}
+@media(max-width:650px){
+ body:not(.sing-diagram-only) #singalong-screen[data-has-steps=true] .sing-workspace:not(:has(#sing-player iframe)){
+   grid-template-areas:'shape' 'actions' 'lyrics' 'video';
+ }
+ body:not(.sing-diagram-only) #singalong-screen[data-has-steps=true]:not(:has(#sing-player iframe)) #sing-video-jump{
+   display:inline-flex;align-items:center;min-height:44px;margin-left:auto;padding:6px 12px;font-size:.78rem;
+ }
+ #singalong-screen[data-player-ready=false] .sing-video-card :is(.sing-video-controls,.song-seek-label,.sing-loop-controls){display:none}
+}
+
 .lesson-finish{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:.75rem;margin:12px 0}.lesson-finish input{width:auto;accent-color:var(--green)}

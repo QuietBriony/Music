@@ -1,4 +1,4 @@
-import { SING_SHAPES } from './singalong-core.mjs?v=51';
+import { SING_SHAPES } from './singalong-core.mjs?v=52';
 
 // Simplified accompaniment, tied to the publisher's recording. Only harmonic
 // labels are stored. Section anchors are visually sampled; changes within each
