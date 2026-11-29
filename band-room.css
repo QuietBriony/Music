@@ -2382,7 +2382,17 @@ body[data-mode="stems"] #br-mode label.br-reconstruct { opacity: 0.45; }
   max-width: 100%;
 }
 
-#br-section-nav:empty { display: none; }
+#br-section-nav:empty, #br-loop-controls[hidden] { display: none; }
+#br-loop-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+#br-loop-pick {
+  min-height: 44px; padding: 4px 12px; border: 1px solid var(--panel-border); border-radius: 8px;
+  background: var(--panel); color: var(--text); font: inherit; cursor: pointer;
+}
+#br-loop-pick[aria-pressed="true"] { color: #fff3c8; border-color: #ffd66e; }
+#br-loop-status { color: var(--text-sub); font-size: .85rem; }
+@media (pointer: coarse), (max-width: 680px) {
+  #br-transport #br-section-nav button { min-height: 44px; min-width: 44px; font-size: .75rem; }
+}
 
 #br-section-nav button {
   appearance: none;

@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+Band Room v460 / hazama-fm-v460 / band-room.js?v=br-290 / band-room.css?v=br-111 / audio/premix-preview.mjs?v=23。スマホ幅で始点と終点、同一区間、停止してからのSTART、周回後の出音、解除、PCのShift操作を確認する。
+
 共通PWA hazama-fm-v459、Band Room表示 br-289、原音画面 audio/premix-preview.mjs?v=22。Listenの演奏先を選び、Lyric Labで感想を保存して再読込する。コピーした内容の曲・画面・追記順と、聴き直すリンクの位置を確認。詩の通常編集も確認する。
 
 Band Room v456 uses band-room.js?v=br-286, band-room.css?v=br-110 and hazama-fm-v456. From a pinned passage, start the recorded drum reference, switch to backing from two bars earlier and repeat. Check both buttons from stopped playback, near 0:00 and after changing track. In stems mode, slow the recording, play through the cue, and return to 100% while playing.

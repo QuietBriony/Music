@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v459 compact)
+# Band Room - Changelog (v65 -> v460 compact)
+
+## v460 — 2026-11-29
+
+パート別とAI再現の「区間を反復」で最初と最後のセクションをタップして指定。一つだけ練習するときは同じ場所を2回選びます。共通PWA hazama-fm-v460。
 
 ## v459 — 2026-11-29
 
@@ -183,7 +187,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v459. Latest Band Room runtime change: v459 (release display). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v460. Latest Band Room runtime change: v460 (touch section loop). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

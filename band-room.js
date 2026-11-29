@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-289-flow-rehearsal";
-  const BANDROOM_RELEASE_VERSION = "v459";
+  const BANDROOM_APP_VERSION = "br-290-touch-loop";
+  const BANDROOM_RELEASE_VERSION = "v460";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -135,7 +135,8 @@
                                           // the missing notes). null = synth fallback if explicitly chosen.
     voiceInstrument: null,  // v111: catalog instrument id for vocal/melody lead (null = synth)
     loopA: null,            // v80: A-B loop range (null = no loop)
-    loopB: null
+    loopB: null,
+    pickingLoop: false
   };
 
   // ---- Tone.js nodes -------------------------------------------
@@ -5696,8 +5697,11 @@
       queueAutoAdvanceToNextSong();
       return;
     }
-    if (acidLiveEnabled && acidLiveSupported() && acidLivePanel?.isFinished() &&
-        !(state.loopA != null && state.loopB != null)) {
+    if (state.loopB != null) {
+      queueLoopReturn();
+      return;
+    }
+    if (acidLiveEnabled && acidLiveSupported() && acidLivePanel?.isFinished()) {
       stopPlayback({ resetPosition: true });
       acidLivePanel.setStatus("最後まで再生しました。3版のボタンで冒頭から聴き直せます。");
       return;
@@ -6346,17 +6350,24 @@
     const nav = $("br-section-nav");
     if (!nav) return;
     nav.innerHTML = "";
-    if (!state.songData || !playbackStructure()) return;
-    playbackStructure().forEach((sec, idx) => {
+    const sections = playbackStructure();
+    $("br-loop-controls").hidden = !sections?.length;
+    if (!sections?.length) return;
+    sections.forEach((sec, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.dataset.idx = String(idx);
       btn.textContent = sec.section;
-      btn.title = `${sec.bars} bars · shift-click で A→B ループ`;
+      btn.title = `${sec.bars}小節 · Shift＋クリックでも反復区間を選べます`;
       if (idx === state.sectionIdx) btn.classList.add("active");
       btn.addEventListener("click", (e) => {
-        if (e.shiftKey) {
+        if (state.starting || playbackSelectionTransitionInFlight()) return;
+        if (state.pickingLoop || e.shiftKey) {
           setLoopRange(idx);
+          if (state.pickingLoop && state.loopB != null) {
+            state.pickingLoop = false;
+            seekToPlaybackSecond(sectionStartSecond(state.loopA));
+          }
           refreshLoopVisuals();
         } else {
           clearLoopRange();
@@ -6391,12 +6402,42 @@
     }
   }
 
+  let loopReturnFrame = 0;
+  function cancelLoopReturn() {
+    cancelAnimationFrame(loopReturnFrame);
+    loopReturnFrame = 0;
+  }
+
+  function queueLoopReturn() {
+    if (loopReturnFrame) return;
+    const first = state.loopA, last = state.loopB, song = state.songData, mode = currentMode;
+    loopReturnFrame = requestAnimationFrame(() => {
+      loopReturnFrame = 0;
+      if (state.started && state.songData === song && currentMode === mode &&
+          state.loopA === first && state.loopB === last) {
+        seekToPlaybackSecond(sectionStartSecond(first));
+      }
+    });
+  }
+
   function clearLoopRange() {
+    cancelLoopReturn();
+    state.pickingLoop = false;
     state.loopA = null;
     state.loopB = null;
   }
 
   function refreshLoopVisuals() {
+    const sections = playbackStructure() || [];
+    const first = sections[state.loopA]?.section;
+    const last = sections[state.loopB]?.section;
+    const active = state.pickingLoop || state.loopA != null;
+    const pick = $("br-loop-pick");
+    pick.setAttribute("aria-pressed", String(active));
+    pick.textContent = last ? "反復を解除" : active ? "選択を取り消す" : "区間を反復";
+    $("br-loop-status").textContent = last ? (state.loopA === state.loopB ? first : first + " 〜 " + last) + " を反復"
+      : first ? first + " からどこまで？ 同じ場所を選ぶとそこだけ反復します。"
+      : state.pickingLoop ? "最初のセクションを選んでください。" : "";
     document.querySelectorAll("#br-section-nav button").forEach((b) => {
       const i = Number(b.dataset.idx);
       b.classList.toggle("loop-a", state.loopA != null && i === state.loopA);
@@ -6407,15 +6448,17 @@
     });
   }
 
+  function sectionStartSecond(idx) {
+    const sections = playbackStructure();
+    let bars = 0;
+    for (let i = 0; i < idx; i++) bars += sections[i].bars;
+    return bars * 240 / playbackBaseBpm();
+  }
+
   function jumpToSection(idx) {
     if (!state.songData || !playbackStructure()) return;
     if (idx < 0 || idx >= playbackStructure().length) return;
-    // Compute cumulative bars to this section start
-    let cum = 0;
-    for (let i = 0; i < idx; i++) cum += playbackStructure()[i].bars;
-    const bpm = playbackBaseBpm();
-    const barDur = 60 / bpm * 4;
-    const targetSec = cum * barDur;
+    const targetSec = sectionStartSecond(idx);
     clearAutoAdvanceTimer();
     setTimelineStateForSecond(targetSec);
     if (state.started) {
@@ -7800,13 +7843,12 @@
       if (state.barCount - state.sectionBarStart >= sec.bars) {
         state.sectionIdx++;
         state.sectionBarStart = state.barCount;
+        if (state.loopB != null && state.sectionIdx > state.loopB) {
+          queueLoopReturn();
+          return;
+        }
         if (state.sectionIdx >= playbackStructure().length) {
-          if (state.loopA != null && state.loopB != null) {
-            const targetA = state.loopA;
-            requestAnimationFrame(() => jumpToSection(targetA));
-          } else {
-            queueAutoAdvanceToNextSong();
-          }
+          queueAutoAdvanceToNextSong();
           return;
         }
         // v106: crash hint on big section entry (chorus / bridge / outro).
@@ -7820,14 +7862,6 @@
           if (isLift) {
             try { drumKit.crash.triggerAttackRelease("2n", time, 0.62); } catch (e) {}
           }
-        }
-        // v80: A-B loop — if we just stepped past loopB, jump back to loopA.
-        // Defer the seek (which calls stop/start on stem players) to RAF so
-        // we don't touch them inside the audio callback.
-        if (state.loopA != null && state.loopB != null &&
-            state.sectionIdx > state.loopB) {
-          const targetA = state.loopA;
-          requestAnimationFrame(() => jumpToSection(targetA));
         }
         // v73: scroll lyrics to new section. Defer to RAF so the
         // DOM update happens outside the audio callback.
@@ -8783,6 +8817,7 @@
   }
 
   function stopPlayback(options = {}) {
+    cancelLoopReturn();
     stopAcidLive();
     window.dispatchEvent(new CustomEvent("band-room:playback-stopped"));
     clearAutoAdvanceTimer();
@@ -9089,6 +9124,12 @@
 
   function bindUI() {
     initAcidLiveControls();
+    $("br-loop-pick")?.addEventListener("click", () => {
+      const startPicking = !state.pickingLoop && state.loopA == null;
+      clearLoopRange();
+      state.pickingLoop = startPicking;
+      refreshLoopVisuals();
+    });
     $("br-stem-play")?.addEventListener("click", togglePlay);
     $("br-echo-play")?.addEventListener("click", togglePlay);
     $("br-echo-duet")?.addEventListener("click", () => performStemEcho(null, "duet"));

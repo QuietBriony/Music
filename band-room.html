@@ -7,7 +7,7 @@
 <meta name="description" content="Tabasco LIVE revival — drum-floor groove + click + lyrics for solo vocal practice and band jam." />
 
 <script src="audio/premix-entry.js?v=1"></script>
-<link rel="stylesheet" href="band-room.css?v=br-110" />
+<link rel="stylesheet" href="band-room.css?v=br-111" />
 <link rel="manifest" href="manifest-band-room.webmanifest?v=br-icon-1" />
 <link rel="apple-touch-icon" href="icons/band-room-apple-touch-icon.png" />
 <meta name="theme-color" content="#05090b" />
@@ -31,8 +31,8 @@
 <script src="audio/dub-arrangement.js?v=4" defer></script>
 <script src="audio/dub-mix.js?v=8" defer></script>
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script src="band-room.js?v=br-289" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=22"></script>
+<script src="band-room.js?v=br-290" defer></script>
+<script type="module" src="audio/premix-preview.mjs?v=23"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -149,7 +149,7 @@
         <li><strong>KARAOKE</strong> — 📻 原音で「KARAOKE（vocal off）」を押すと、既存4 stemsの声だけを消して自分のtakeを重ねられます</li>
         <li><strong>モード切替</strong> — 📻 原音 (4 stems) / 🎛 AI 再現 (打ち込み再現)</li>
         <li><strong>ARCB / Tabascoのドラム</strong> — Human Flyで📻 原音の「all off → drums ON」を聴き、同じ区間を🎛 AI 再現へ切替。自分で叩く時は原音の「all on → drums OFF」</li>
-        <li><strong>section nav</strong> — チップで jump、shift-click で A→B ループ</li>
+        <li><strong>section nav</strong> — セクションで頭出し。「区間を反復」で最初と最後を選ぶ</li>
         <li><strong>phrase trigger</strong> — q-p / a-l のキーで発火 (即発火 / 次小節 / ループ)</li>
         <li><strong>external vocal</strong> — Suno mp3 を drag-drop で読み込み</li>
         <li><strong>practice tempo</strong> — 50–120% 倍速 (synth モード推奨)</li>
@@ -163,7 +163,7 @@
       <p>
         <strong>section nav (intro / verse / chorus ボタン):</strong><br>
         • <strong>click</strong> = そのセクションに jump (再生中なら audio もそこに seek、停止中なら **自動で再生開始**)<br>
-        • <strong>shift+click</strong> = A→B loop 範囲設定 (2 セクションシフトクリックで間を無限ループ)<br>
+        • <strong>区間を反復</strong> → 最初と最後のセクションをタップ。同じセクションを2回選ぶとそこだけ反復。PCはShift＋クリックでも指定できます。<br>
         • 通常クリック = ループ範囲クリア + jump<br>
         • A→B loop 未指定なら、曲末尾で次の track へ進む
       </p>
@@ -292,7 +292,11 @@
       </div>
       <div id="br-meter" aria-hidden="true"><div id="br-meter-fill"></div></div>
       <canvas id="br-spectrum" width="280" height="36" aria-hidden="true"></canvas>
-      <nav id="br-section-nav" aria-label="Section quick nav"></nav>
+      <div id="br-loop-controls" hidden>
+        <button id="br-loop-pick" type="button" aria-controls="br-section-nav" aria-pressed="false">区間を反復</button>
+        <span id="br-loop-status" role="status"></span>
+      </div>
+      <nav id="br-section-nav" aria-label="曲のセクション"></nav>
     </section>
 
     <section id="br-stems" aria-labelledby="br-stem-title" tabindex="-1" data-scope="stems">
