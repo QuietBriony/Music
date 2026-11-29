@@ -96,7 +96,7 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
 .sheet-lyric-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px;flex:0 0 auto;min-width:0}.sheet-lyric-actions[hidden]{display:none}
 .sheet-lyric-actions button{min-height:44px;min-width:44px;padding:6px 8px;font-size:.75rem;white-space:nowrap}
 .sheet-lyric-actions [data-score-phrase-inline]:not([hidden]){display:block;background:#fffdf8;border-color:#76966d}
-.sheet-lyric-actions [data-score-phrase][aria-pressed=true]{background:#285d47;color:white}
+.sheet-lyric-actions :is([data-score-phrase],#full-score-line-drill)[aria-pressed=true]{background:#285d47;color:white}
 #full-score-accepted:empty{display:none}#full-score-accepted{grid-column:1/-1;font-size:.75rem;font-weight:650;color:#276652}
 #full-score-dialog[data-listening=matched] .sheet-level span{background:#276652}#full-score-dialog[data-listening=held] #full-score-heard{color:#677460}
 .sheet-heard-summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;min-width:0}

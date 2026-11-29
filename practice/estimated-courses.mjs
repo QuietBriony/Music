@@ -1,5 +1,5 @@
-import { estimatedCourse } from './harmony-timeline.mjs?v=50';
-import { songSteps } from './singalong-core.mjs?v=50';
+import { estimatedCourse } from './harmony-timeline.mjs?v=51';
+import { songSteps } from './singalong-core.mjs?v=51';
 
 // Harmonic labels and numerical beat positions only. See songs/auto-follow-provenance.json.
 const specs=[

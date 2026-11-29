@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=50';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=50';
-import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=50';
+import { noteName } from './music.mjs?v=51';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=51';
+import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=51';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.
@@ -19,7 +19,7 @@ export function practiceSheetEntries(notes,{instrument,chords}={}){
  entries.forEach((e,i)=>e.end=entries[i+1]?.index??notes.length);return entries;
 }
 
-export function mountFullScore({onSeek,onGuide,onPreviewLine,onStop,onTuning,onMic,onLoop=()=>{},onLine=()=>{},onLyricFollow=()=>{},onSoftInput=()=>{}}){
+export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,onTuning,onMic,onLoop=()=>{},onLine=()=>{},onLyricFollow=()=>{},onSoftInput=()=>{}}){
   const $=id=>document.getElementById(`full-score-${id}`),dialog=$('dialog');
   let state=null,renderedNotes=null,renderedIndex=null,renderedKind='',entries=[],sheet={},annotationNotes=null,annotationLines=null,annotationCues=null,annotationSyllables=null,referenceLines=null,referenceNotes=null;
   const listening=new ListeningDisplay(),text=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
@@ -71,6 +71,11 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onStop,onTuning,onM
       if(range)button.setAttribute('aria-label',`${range.line+1}行目「${range.text}」${repeating(range)?'の反復を終える':'を反復する'}`);
     }
     const native=state?.instrument==='sanshin',lines=native?scoreSungLines(state.notes,sheet):[];
+    const drill = $('line-drill');
+    drill.hidden = !repeating(range) || !['idle','mic','pending'].includes(state.mode);
+    drill.disabled = state?.mode === 'pending';
+    drill.setAttribute('aria-pressed', String(!!state?.drilling));
+    text(drill, state?.drilling ? '自動送りをやめる' : '2回ずつ進む');
     for(const [id,delta]of[['line-previous',-1],['line-next',1]]){
       const next=native?adjacentSungLine(state.notes,sheet,state.index,delta):null;
       $(id).hidden=!lines.length;$(id).disabled=!next;
@@ -82,11 +87,17 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onStop,onTuning,onM
     const current=range||lines.find(r=>state.index>=r.start&&state.index<r.end),ahead=lines.find(r=>r.start>state?.index);
     if (playing) {
       text($('phrase-state'), `${state.previewLine + 1}行目のお手本 · 1回`);
+    } else if (state?.drilling && range) {
+      text($('phrase-state'), `${range.line+1}行目 · ${state.rounds+1} / 2回目`);
     } else {
       text($('phrase-state'),repeating(range)?`${range.line+1}行目を反復 · ${(state.rounds||0)+1}周目`:lines.length&&!current?ahead?(state.index<lines[0].start?'前奏 · 歌い出しを準備':'間奏 · 次の行へ'):'後奏':current?`${current.line+1} / ${sheet.lines.length}行 · ${sheet.follow===false?'手動表示':'譜面に連動'}`:'');
     }
     $('phrase-state').hidden=!$('phrase-state').textContent;
   }
+  $('line-drill').onclick = () => {
+    const range = phrase();
+    if (repeating(range)) onLineDrill(scoreSungLines(state.notes,sheet).filter(r=>r.line >= range.line));
+  };
   $('listen-once').onclick = () => {
     if (state?.previewLine != null) { onStop(); return; }
     const range = phrase();
