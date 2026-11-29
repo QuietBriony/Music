@@ -1,4 +1,4 @@
-import { NoteFollower,detectPitch } from './music.mjs?v=52';
+import { NoteFollower,detectPitch,frequencyFor } from './music.mjs?v=53';
 
 // Find a short bachi attack anywhere in the latest observation interval, so an
 // attack between microphone callbacks is not lost in the previous string's tail.
@@ -12,7 +12,7 @@ export function sanshinAttack(samples,sampleRate){
  return Math.sqrt(Math.max(0,peak));
 }
 export function detectSanshinPitch(samples,sampleRate,gate){
- return {...detectPitch(samples,sampleRate,gate,{threshold:.26}),attack:sanshinAttack(samples,sampleRate)};
+ return {...detectPitch(samples,sampleRate,gate,{threshold:.26}),attack:sanshinAttack(samples,sampleRate),sampleRate};
 }
 export class SanshinFollower extends NoteFollower{
  constructor(notes,options={}){super(notes,{tolerance:60,hold:80,dropout:200,minClarity:.74,rearmRatio:Infinity,...options});}
@@ -32,12 +32,18 @@ export class SanshinFollower extends NoteFollower{
   const attack=Number.isFinite(reading.attack)?reading.attack:0,rms=reading.rms||0;
   const baseline=this.attackBaseline,previousRms=this.lastRms;
   const repeated=this.lastMidi===this.notes[this.index]?.midi&&!this.done;
+  // Sample-to-sample differences are smaller on low strings and at higher
+  // sample rates. Use the target fundamental at the current input gate as
+  // the minimum attack, with the existing ceiling for strong signals.
+  const attackFloor=repeated && reading.sampleRate>=8000
+   ? Math.min(.00015,2*this.gate*Math.sin(Math.PI*frequencyFor(this.lastMidi)/reading.sampleRate))
+   : .00015;
   // Remember a fresh bachi before the acceptance cooldown ends. A previous
   // pitch can be recognized late; its waiting time must not erase the next
   // physical attack. The parent still enforces 220ms before voiced evidence.
   if(this.onset&&(!repeated||now>this.onset.until))this.onset=null;
-  if(!this.onset&&repeated&&now-this.acceptedAt>=120&&baseline!==null&&attack>Math.max(.00015,this.previousAttack*1.35)){
-   this.onset={until:now+135,floor:previousRms,threshold:Math.max(.00015,Math.min(baseline,this.previousAttack)*1.5),peaked:false};
+  if(!this.onset&&repeated&&now-this.acceptedAt>=120&&baseline!==null&&attack>Math.max(attackFloor,this.previousAttack*1.35)){
+   this.onset={until:now+135,floor:previousRms,threshold:Math.max(attackFloor,Math.min(baseline,this.previousAttack)*1.5),peaked:false};
   }
   // The 12ms attack precedes the RMS rise of the 85ms pitch window. Confirm
   // their relationship across adjacent frames rather than requiring one frame.
@@ -56,7 +62,11 @@ export class SanshinFollower extends NoteFollower{
     this.armed=false;this.repluck=null;this.candidateAt=null;this.previousGood=false;
    }
   }
+  const waitingForPluck=repeated&&!this.armed;
   const result=super.feed(reading,now);
+  // A ringing string may briefly register an overtone. For two identical
+  // score notes, only a new attack or a quiet gap releases the second note.
+  if(waitingForPluck&&(result.status==='high'||result.status==='low'))this.armed=false;
   if(result.matched){this.repluck=null;this.onset=null;}
   this.attackBaseline=baseline===null?attack:baseline*.82+attack*.18;this.previousAttack=attack;
   return result;

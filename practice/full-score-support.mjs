@@ -1,5 +1,5 @@
-import {centsFrom,noteName} from './music.mjs?v=52';
-import {lyricPhraseRange} from './score-lyrics.mjs?v=52';
+import {centsFrom,noteName} from './music.mjs?v=53';
+import {lyricPhraseRange} from './score-lyrics.mjs?v=53';
 
 // Only verified bundled positions can move the musical playhead. Personal text
 // and custom timing retain their existing manual controls without inferred notes.
@@ -36,13 +36,15 @@ export class ListeningDisplay{
  constructor(){this.reset();}
  reset(){this.last=null;this.goodAt=-Infinity;this.okAt=-Infinity;this.okName='';}
  accepted(midi,now){this.okAt=now;this.okName=noteName(midi);}
- observe(reading,now,{gate=.0015,minClarity=.74}={}){
+ observe(reading,now,{gate=.0015,minClarity=.74,scaleToGate=false}={}){
   reading=reading||{};
   const reliable=reading?.frequency>0&&reading.clarity>=minClarity&&reading.rms>=gate;
   if(reliable){this.last=noteName(Math.round(69+12*Math.log2(reading.frequency/440)));this.goodAt=now;}
   const held=!reliable&&now-this.goodAt<=1100,ok=now-this.okAt<=600;
   const heard=reliable?`聴こえた音 ${this.last}`:held?`直前の音 ${this.last}`:'音を待っています';
   const state=ok?'matched':reliable?'heard':held?'held':reading.rms>=gate?'unclear':'waiting';
-  return {heard,state,accepted:ok?`○ ${this.okName} OK`:'',held,level:Math.min(100,Math.max(0,Math.round((reading.rms||0)*700)))};
+  const rms=Math.max(0,reading.rms||0);
+  const level=scaleToGate?15*Math.log2(1+rms/gate):rms*700;
+  return {heard,state,accepted:ok?`○ ${this.okName} OK`:'',held,level:Math.min(100,Math.round(level))};
  }
 }

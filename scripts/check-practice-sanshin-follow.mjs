@@ -126,4 +126,36 @@ assert.equal(display.observe({rms:0,frequency:null},1200).held,false);
 assert.equal(display.observe(signal(64,{clarity:.2}),1300).state,'unclear','Uncertain pitch never becomes a confident display');
 display.accepted(52,1400);assert.match(display.observe(null,1500).accepted,/○.*OK/);assert.equal(display.observe(null,2100).accepted,'');
 display.reset();assert.equal(display.observe(null,2200).accepted,'');assert.equal(display.observe(null,2200).held,false);
+// A soft second pluck arrives while the first fundamental is still audible.
+// Vary the observation phase, physical string and device sample rate.
+for(const rate of [44100,48000])for(const midi of [47,53,59])for(const phase of [0,15,30]){
+ const follower=new SanshinFollower([{midi},{midi},{midi}],{gate:.0015});
+ const hz=frequencyFor(midi),hits=[];
+ const envelope=t=>.0048*(1-Math.exp(-t/.012))*Math.exp(-t/.86);
+ for(let ms=phase;ms<1300;ms+=45){
+  const samples=Float32Array.from({length:4096},(_,i)=>{
+   const t=ms/1000+(i-4096)/rate;
+   if(t<0)return 0;
+   const p=2*Math.PI*hz*t;
+   const level=envelope(t)+(t>=.6?.86*envelope(t-.6):0);
+   return level*(Math.sin(p)+.2*Math.sin(2*p)+.12*Math.sin(3*p));
+  });
+  if(follower.feed(detectSanshinPitch(samples,rate,.0015),ms).matched)hits.push(ms);
+ }
+ assert.equal(hits.length,2,`Two soft plucks, no third advance: ${rate}/${midi}/${phase}`);
+ assert.ok(hits[0]<600 && hits[1]>=600,'Each match belongs to its own physical onset');
+}
+const tail=new SanshinFollower([{midi:53},{midi:53}],{gate:.0015});
+for(const t of [0,45,90])tail.feed(signal(53),t);
+for(let t=135;t<1300;t+=45){
+ const harmonic=t===405||t===450;
+ const reading=signal(harmonic?65:53,{rms:.006*Math.exp(-t/1800),attack:.00012*Math.exp(-t/1800)});
+ assert.equal(tail.feed(reading,t).matched,false,'A brief octave reading in an uninterrupted tail never counts as a second pluck');
+}
+for(const t of [1350,1395,1440])tail.feed({rms:0,frequency:null,attack:0},t);
+for(const t of [1485,1530,1575])tail.feed(signal(53),t);
+assert.equal(tail.done,true,'A new note after a quiet gap still counts');
+const meterAt=rms=>display.observe({rms},0,{gate:.0015,scaleToGate:true});
+assert.deepEqual([0,.0015,.0045,1].map(rms=>meterAt(rms).level),[0,15,30,100]);
+assert.equal(meterAt(.0045).accepted,'','Visible microphone input alone is not a correct note');
 console.log(`Sanshin follow: 72 quiet/detuned pitch fixtures, ${pluckPhases} independent pluck phases, noise/dropout/onset guards, live range rebasing and honest held-pitch feedback PASS (${oldMisses} formerly missed noisy pitch frames)`);
