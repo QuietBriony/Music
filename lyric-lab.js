@@ -1270,7 +1270,9 @@ function buildAiHandoffPacket() {
     "",
     "返答:",
     "1. 残す行 / 弱い行",
-    "2. Hook別案を3つ",
+    "2. 本文内の違う言葉から、二音以上が響く内韻と行末の候補を出す。読みと重なる母音を添える。",
+    "同じ二行を、後ろに溜める案と次の頭を食う案で。息を空ける拍も書き、自分でラップして選べる形にする。",
+    "Hook別案を3つ。",
     "3. 説明を減らした磨き案の全文",
     "4. 次に本人へ聞く質問を1つ",
     "",
@@ -1300,6 +1302,9 @@ function buildAiHandoffPacket() {
     "本人の追記（結論にまとめず、引っかかりや余白も残す）:",
     ...(state.result?.notes || []).map(note => note.quote ? `「${note.quote}」\n${note.text}` : note.text),
     "",
+    "選んだ譜割り:",
+    flowSheet(state.working) || "未定",
+    "",
     "声と音のメモ:",
     state.result?.soundNote || "未定"
   ].join("\n");
@@ -1307,6 +1312,8 @@ function buildAiHandoffPacket() {
 
 const NOTEBOOK_KEY = "music-stack.lyric-lab.notebook.v2";
 const NB = LyricNotebook;
+state.flowEdits = {};
+state.flowAt = null;
 Object.assign(state, { pending: {}, bases: {}, conflicts: {}, working: null, dirty: false, editing: false, busy: false, storageFailed: false });
 const fieldNames = { productionSource: "production-source", productionTarget: "production-target" };
 const defaults = { productionSource: "notes", productionTarget: "ace-step", meter: "4/4", direction: "hitotobi", taste: "era-rap", dialect: "none", worldview: "gap", form: "full", voice: "collective", heat: "58", weird: "64" };
@@ -1320,7 +1327,7 @@ function syncHeaders() { return { "Content-Type": "application/json", "X-Lyric-L
 function workspace() {
   if (!state.working) return state.resume || null;
   return { item: state.working, editing: state.editing, dirty: state.dirty, title: $("ll-title").value,
-    readingDirty: state.readingDirty, text: $("ll-view-final").value, note: $("ll-note").value, noteLine: $("ll-note-line").value, sound: $("ll-sound-note").value,
+    readingDirty: state.readingDirty, flowEdits: state.flowEdits, flowAt: state.flowAt, text: $("ll-view-final").value, note: $("ll-note").value, noteLine: $("ll-note-line").value, sound: $("ll-sound-note").value,
     audio: $("ll-audio-url").value, seed: $("ll-seed").value, settings: controls() };
 }
 function persist() {
@@ -1408,6 +1415,7 @@ function renderCloudState() {
   $("ll-copy-token").hidden = !syncTokenValue();
 }
 function setFields(item, noteLine = "") {
+  state.flowAt = null; state.flowEdits = {};
   if (state.generatedForId !== item.id) {
     state.generated = null;
     $("ll-view-draft").textContent = "";
@@ -1531,7 +1539,7 @@ function renderWork() {
   }
   const audioUrl = normalizedSourceUrl(item.result?.audioUrl);
   $("ll-audio-link").hidden = !audioUrl; $("ll-audio-link").href = audioUrl || "#";
-  renderListeningNote(item); renderProductionContext(); renderProductionPreview(); renderSaved();
+  renderFlow(item); renderListeningNote(item); renderProductionContext(); renderProductionPreview(); renderSaved();
 }
 function showWork({ scroll = true } = {}) {
   $("ll-shelf").hidden = true; $("ll-work").hidden = false;
@@ -1543,6 +1551,7 @@ function canLeave() {
   return !(state.dirty || state.resume) || window.confirm("書きかけの変更があります。変更を取り消して移動しますか？ 保存済みの本文・追記は残ります。");
 }
 function openShelf() {
+  stopFlowPreview();
   if (state.working) {
     if (state.dirty && !persist()) return;
     state.resume = state.dirty ? workspace() : null;
@@ -1574,6 +1583,7 @@ function resumeWorkspace() {
   state.readingDirty = saved.readingDirty ?? Boolean(saved.note || saved.noteLine);
   setFields({ ...saved.item, sourceUrl: saved.settings?.sourceUrl ?? saved.item.sourceUrl, settings: saved.settings || saved.item.settings }, saved.noteLine || "");
   for (const [id, val] of Object.entries({ "ll-title": saved.title, "ll-view-final": saved.text, "ll-note": saved.note, "ll-sound-note": saved.sound, "ll-audio-url": saved.audio, "ll-seed": saved.seed })) $(id).value = val || "";
+  state.flowEdits = saved.flowEdits || {}; state.flowAt = Number.isInteger(saved.flowAt) ? saved.flowAt : null;
   renderWork(); showWork(); persist();
 }
 function markDirty() { state.dirty = true; persist(); renderSaved(); }
@@ -1597,9 +1607,13 @@ async function commitItem(edited, message, { clearNote = false } = {}) {
   state.pending[next.id] = true;
   state.working = NB.clone(next); state.result = state.working.result;
   state.dirty = false; state.editing = false; state.resume = null;
+  const keepFlowDraft = previous?.id === edited.id;
+  const flowEdits = keepFlowDraft ? state.flowEdits : {};
+  const flowAt = keepFlowDraft ? state.flowAt : null;
   setFields(state.working, remainingLine);
+  state.flowEdits = flowEdits; state.flowAt = flowAt;
   $("ll-note").value = remainingNote;
-  state.dirty = Boolean(remainingNote);
+  state.dirty = Boolean(remainingNote || Object.keys(state.flowEdits).length);
   if (!persist()) { renderWork(); return false; }
   renderWork(); renderLibrary(); showWork({ scroll });
   status(`${message} · この端末に保存済み`);
@@ -1632,7 +1646,7 @@ function renderProductionPreview() {
   if (!state.working) return;
   const item = state.working;
   const packet = buildProductionPacket(item.title, NB.body(item), controls(), item.result?.scene);
-  $("ll-view-suno").textContent = [item.result?.production || item.result?.suno || "", item.result?.soundNote || "", packet].filter(Boolean).join("\n\n");
+  $("ll-view-suno").textContent = [item.result?.production || item.result?.suno || "", item.result?.soundNote || "", flowSheet(item), packet].filter(Boolean).join("\n\n");
 }
 function generate() {
   const parts = classify(splitSeed($("ll-seed").value));
@@ -1731,6 +1745,15 @@ async function importLibraryJson(file) {
   } catch (error) { status("バックアップを読み込めませんでした。JSONファイルを確認してください。"); }
 }
 function bindNotebook() {
+  $("ll-open-flow").onclick = () => { $("ll-flow").open = true; $("ll-flow").scrollIntoView({block:"start"}); $("ll-flow-line").focus({preventScroll:true}); };
+  $("ll-flow-line").onchange = () => { state.flowAt=Number($("ll-flow-line").value); selectFlow(); };
+  $("ll-flow-reading").oninput = changeFlow;
+  $("ll-flow-style").onchange = changeFlow;
+  $("ll-flow-play").onclick = previewFlow;
+  $("ll-flow-save").onclick = keepFlow;
+  $("ll-flow-midi").onclick = exportFlowMidi;
+  $("ll-flow").ontoggle = () => { if (!$("ll-flow").open) stopFlowPreview(); };
+  document.addEventListener?.("visibilitychange", () => { if (document.hidden) stopFlowPreview(); });
   $("ll-new-draft").onclick = startNewDraft;
   $("ll-listen-open").onclick = openListeningNote;
   $("ll-copy-listening").onclick = async () => {
@@ -1801,7 +1824,7 @@ function bindNotebook() {
   $("ll-export-json").onclick = exportLibraryJson;
   $("ll-import-json").onclick = () => $("ll-import-file").click();
   $("ll-import-file").onchange = e => { void importLibraryJson(e.target.files?.[0]); e.target.value = ""; };
-  document.querySelectorAll("#ll-work input, #ll-work textarea, #ll-work select").forEach(el => el.addEventListener("input", markDirty));
+  document.querySelectorAll("#ll-work input, #ll-work textarea, #ll-work select").forEach(el => { if (!el.closest("#ll-flow")) el.addEventListener("input", markDirty); });
   window.addEventListener("beforeunload", e => { if (state.dirty || state.storageFailed) { e.preventDefault(); e.returnValue = ""; } });
   window.addEventListener("online", () => { if (syncTokenValue()) void cloudPush(); });
   window.addEventListener("hashchange", () => { if (location.hash === "#listen-notes") selectListeningRoute(); else if (location.hash === "#shelf") openShelf(); else if (location.hash.startsWith("#work=")) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6))); });

@@ -553,3 +553,17 @@ pre {
 
 
 }
+
+.ll-flow blockquote { margin: .75rem 0; padding-left: .8rem; border-left: 2px solid #829b72; white-space: pre-wrap; }
+.ll-flow { scroll-margin-top: 1rem; }
+.ll-open-flow { margin-block: .15rem .6rem; }
+.ll-flow-row { margin: .65rem 0; }
+.ll-flow-word { display: inline-block; margin: 0 .5em .18em 0; }
+.ll-flow-word.ll-echo { text-decoration: underline; text-decoration-color: #bdce8f; text-underline-offset: .18em; }
+.ll-flow-strip { position: relative; height: 1.05rem; border-bottom: 1px solid #52614b; }
+.ll-flow-beat { position: absolute; inset-block: 0; border-left: 1px solid #647059; }
+.ll-flow-mark { position: absolute; top: .32rem; height: .34rem; background: #849888; border-radius: 3px; }
+.ll-flow-mark.ll-echo { background: #c6d99e; }
+#ll-flow-rhymes { padding-left: 1.2em; }
+#ll-flow-cue { font-weight: 650; min-height: 1.4em; }
+#ll-flow-saved button { text-align: left; overflow-wrap: anywhere; }

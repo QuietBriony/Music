@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Lyric Lab — 詩を置く</title>
 <meta name="description" content="詩を読み、ひとことを重ね、自分の言葉と音に育てるノート。" />
-<link rel="stylesheet" href="lyric-lab.css?v=notebook-3" />
+<link rel="stylesheet" href="lyric-lab.css?v=notebook-5" />
 <link rel="icon" href="icons/mixer-192.png" />
 <meta name="theme-color" content="#10110f" />
 </head>
@@ -51,6 +51,7 @@
     <div id="ll-conflict" class="ll-notice" hidden><p>別の端末で新しい版が保存されています。ここで書いた内容は端末に残っています。別案にすると、両方を残して同期できます。</p><button id="ll-conflict-fork" type="button">こちらを別案として残す</button></div>
     <div id="ll-reading">
       <h1 id="ll-work-title" tabindex="-1"></h1>
+      <button id="ll-open-flow" type="button" class="ll-open-flow" hidden>この詩でラップする ↓</button>
       <article id="ll-poem" class="ll-poem" aria-label="詩の本文"></article>
       <div id="ll-listen-actions" class="ll-actions" hidden>
         <a id="ll-listen-replay" class="ll-source-link" target="_blank" rel="noopener noreferrer">同じ音を聴き直す ↗</a>
@@ -58,6 +59,19 @@
       </div>
       <textarea id="ll-listen-copy-fallback" rows="5" readonly hidden aria-label="選択してコピーする試聴メモ"></textarea>
       <div id="ll-poem-actions" class="ll-actions"><button id="ll-edit" type="button">本文を磨く</button><button id="ll-copy-view" type="button">本文をコピー</button><button id="ll-fork-draft" type="button">別案をつくる</button></div>
+      <details id="ll-flow" class="ll-connection ll-flow">
+        <summary>ライムとフローを試す</summary>
+        <label class="ll-field"><span>どの行から乗る？</span><select id="ll-flow-line"></select></label>
+        <blockquote id="ll-flow-quote"></blockquote>
+        <a id="ll-flow-study" class="ll-source-link" target="_blank" rel="noopener noreferrer" hidden>この二行の乗り方を聴き比べる ↗</a>
+        <label class="ll-field"><span>読みと切れ目</span><textarea id="ll-flow-reading" rows="2" maxlength="480" placeholder="各行の読みをかなで。言葉の切れ目はスペース"></textarea></label>
+        <label class="ll-field"><span>乗り方</span><select id="ll-flow-style"><option value="pocket">溜めて返す</option><option value="pickup">先に入って渡す</option><option value="cut">詰めて一拍抜く</option></select></label>
+        <div id="ll-flow-grid"></div><ul id="ll-flow-rhymes"></ul>
+        <p id="ll-flow-hint" class="ll-help"></p>
+        <p id="ll-flow-session" class="ll-help"></p>
+        <div class="ll-actions"><button type="button" id="ll-flow-play">拍に合わせて読む</button><button type="button" id="ll-flow-save" class="primary">この譜割りを残す</button><button type="button" id="ll-flow-midi">譜割りMIDI</button></div>
+        <p id="ll-flow-cue"></p><div id="ll-flow-saved" class="ll-actions"></div>
+      </details>
       <section class="ll-notes" aria-labelledby="ll-note-heading"><h2 id="ll-note-heading">ひとこと足す</h2>
         <p class="ll-help" id="ll-note-help">言い直し、引っかかった行、浮かんだ音。まとまらないままで。</p>
         <form id="ll-note-form">
@@ -242,6 +256,8 @@
   </section>
 </main>
 <script src="lyric-notebook-model.js?v=notebook-3"></script>
-<script src="lyric-lab.js?v=notebook-4"></script>
+<script src="lyric-flow.js?v=1"></script>
+<script src="lyric-flow-panel.js?v=1"></script>
+<script src="lyric-lab.js?v=notebook-5"></script>
 </body>
 </html>
