@@ -44,6 +44,28 @@ const source = readFileSync("band-room.js", "utf8");
     assert.deepEqual(seeks, action === "keep" ? [8] : [], action);
   }
 }
+// Recorded section boundaries use source time, including a lead-in or a practice speed change.
+{
+  let now = 20;
+  const events = [];
+  const fixture = {
+    state:{loopA:1, loopB:2}, currentMode:"stems", stemPlaybackAnchor:{at:4,offset:7,rate:0.5},
+    Tone:{now:() => now}, sectionStartSecond:i => i * 8,
+    seekToPlaybackSecond:(offset, options) => events.push([offset, options.stemBoundary]),
+    clearLoopRange:() => events.push("clear"), refreshLoopVisuals() {}
+  };
+  vm.runInNewContext(source.slice(source.indexOf("  function followRecordedLoop("), source.indexOf("  function startTransportProgress(")), fixture);
+  assert.equal(fixture.followRecordedLoop(60), true);
+  assert.deepEqual(events, [], "The lead-in must run through the selected section");
+  now = 37.98;
+  fixture.followRecordedLoop(60);
+  assert.deepEqual(events.splice(0), [[8,38]], "Finish the partial lead-in and the section on the recorded half-speed clock");
+  now = 25;
+  fixture.followRecordedLoop(17.5);
+  assert.deepEqual(events.splice(0), [[8,25]], "The last audible section can end before the score does");
+  assert.equal(fixture.followRecordedLoop(7), false);
+  assert.deepEqual(events, ["clear"], "Do not cycle a section entirely beyond the audio");
+}
 // Legacy mixer preferences and comparison slots contained the song position.
 {
   const mixCode = source.slice(source.indexOf("  function isMixerSlider("), source.indexOf("  function applyMasterPreset("));

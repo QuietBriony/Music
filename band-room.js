@@ -2272,20 +2272,20 @@
     });
   }
 
-  function startExternalVocalIfEnabled(offsetSec = 0) {
+  function startExternalVocalIfEnabled(offsetSec = 0, startAt = "+0.15") {
     if (!externalVocalPlayer) return;
     const enabled = $("br-toggle-external-vocal")?.checked;
     if (!enabled) return;
     try {
       externalVocalPlayer.playbackRate = playbackRateMultiplier();
-      externalVocalPlayer.start("+0.15", Math.max(0, Number(offsetSec) || 0));
+      externalVocalPlayer.start(startAt, Math.max(0, Number(offsetSec) || 0));
     } catch (e) {
       console.warn("[Band Room] external vocal start failed:", e);
     }
   }
-  function stopExternalVocal() {
+  function stopExternalVocal(stopAt) {
     if (!externalVocalPlayer) return;
-    try { externalVocalPlayer.stop(); } catch (e) {}
+    try { externalVocalPlayer.stop(stopAt); } catch (e) {}
   }
 
   // Live mic capture → externalVocalBus (→ vocal FX → master → recorder).
@@ -2356,21 +2356,21 @@
     });
   }
 
-  function startExternalStemIfEnabled(stem, offsetSec = 0) {
+  function startExternalStemIfEnabled(stem, offsetSec = 0, startAt = "+0.15") {
     const p = externalStemPlayers[stem];
     if (!p) return;
     const enabled = $(`br-toggle-external-${stem}`)?.checked;
     if (!enabled) return;
     try {
       p.playbackRate = playbackRateMultiplier();
-      p.start("+0.15", Math.max(0, Number(offsetSec) || 0));
+      p.start(startAt, Math.max(0, Number(offsetSec) || 0));
     } catch (e) {}
   }
 
-  function stopExternalStem(stem) {
+  function stopExternalStem(stem, stopAt) {
     const p = externalStemPlayers[stem];
     if (!p) return;
-    try { p.stop(); } catch (e) {}
+    try { p.stop(stopAt); } catch (e) {}
   }
 
   // ---- Drum kit (tabasco-rock profile: LCD + Backdrop Bomb) ----
@@ -3983,7 +3983,7 @@
     return targetSec;
   }
 
-  function restartCurrentAudioAt(offsetSec) {
+  function restartCurrentAudioAt(offsetSec, stemBoundary) {
     const targetSec = clampPlaybackSecond(offsetSec);
     if (currentMode === "synth" && physicalArcbEnabled()) {
       restartSynthTransportSchedule("timeline-seek", targetSec);
@@ -3991,12 +3991,12 @@
     }
     releaseSustainedSynths("timeline-seek");
     if (currentMode === "stems") {
-      stopStemPlayback();
-      stopExternalVocal();
-      ["drums", "bass", "other"].forEach((s) => stopExternalStem(s));
-      startStemPlayback(targetSec);
-      startExternalVocalIfEnabled(targetSec);
-      ["drums", "bass", "other"].forEach((s) => startExternalStemIfEnabled(s, targetSec));
+      stopStemPlayback(stemBoundary);
+      stopExternalVocal(stemBoundary);
+      ["drums", "bass", "other"].forEach((s) => stopExternalStem(s, stemBoundary));
+      startStemPlayback(targetSec, stemBoundary);
+      startExternalVocalIfEnabled(targetSec, stemBoundary);
+      ["drums", "bass", "other"].forEach((s) => startExternalStemIfEnabled(s, targetSec, stemBoundary));
     }
     state.lastStemResyncAtMs = 0;
     return targetSec;
@@ -4034,6 +4034,25 @@
     } catch (e) {}
   }
 
+  function followRecordedLoop(duration) {
+    const anchor = stemPlaybackAnchor;
+    if (currentMode !== "stems" || !anchor || state.loopB == null) return false;
+    // The rehearsal lead-in can start between two scheduled bars. All four
+    // recorded parts must meet again at their shared audio-clock boundary.
+    const end = Math.min(sectionStartSecond(state.loopB + 1), duration || Infinity);
+    const endAt = anchor.at + (end - anchor.offset) / anchor.rate;
+    const now = Tone.now();
+    if (now + 0.04 < endAt) return true;
+    const start = sectionStartSecond(state.loopA);
+    if (end <= start) {
+      clearLoopRange();
+      refreshLoopVisuals();
+      return false;
+    }
+    seekToPlaybackSecond(start, { stemBoundary: Math.max(now, endAt) });
+    return true;
+  }
+
   function startTransportProgress() {
     cancelAnimationFrame(transportProgressRaf);
     clearTimeout(transportProgressTimer);
@@ -4049,7 +4068,7 @@
       // cheap to run every frame and stays tight to the audio clock.
       if (currentMode === "stems") updateKaraokeHighlight(playbackContentElapsedSec());
       const duration = playbackDurationSec();
-      if (state.started && duration && playbackContentElapsedSec() >= duration - 0.15) {
+      if (state.started && !followRecordedLoop(duration) && duration && playbackContentElapsedSec() >= duration - 0.15) {
         queueAutoAdvanceToNextSong();
       }
       if (!state.started) return;
@@ -4076,8 +4095,8 @@
     clearAutoAdvanceTimer();
     const targetSec = setTimelineStateForSecond(seconds);
     if (state.started) {
-      resetPlaybackClock(targetSec);
-      restartCurrentAudioAt(targetSec);
+      resetPlaybackClock(targetSec, options.stemBoundary);
+      restartCurrentAudioAt(targetSec, options.stemBoundary);
       updateMediaSession("playing");
     } else if (options.autoplay) {
       startPlayback({ preservePosition: true });
@@ -4192,13 +4211,12 @@
     return true;
   }
 
-  function startStemPlayback(offsetSec = 0) {
+  function startStemPlayback(offsetSec = 0, startAt = Tone.now() + 0.15) {
     if (!stemPlayers.vocals && !stemPlayers.drums && !stemPlayers.bass && !stemPlayers.other) return false;
     coherentStemMix?.setRoomActive(true);
     if (acidLiveSupported() && acidLivePanel && $("br-acid-controls")?.hidden === false) applyAcidEffects(acidLivePanel.state().fx);
     for (const part of STEM_NAMES) coherentStemMix?.setDubMuted(part, $("br-toggle-stem-" + part)?.checked === false);
     // One audio-clock time for all four stems and the Dub arrangement.
-    const startAt = Tone.now() + 0.15;
     // v76: apply current tempo slider to playbackRate at start
     const tempoMult = Number($("br-tempo-mult")?.value || 100) / 100;
     stemPlaybackAnchor = { at: startAt, offset: offsetSec, rate: tempoMult };
@@ -4225,13 +4243,13 @@
     return true;
   }
 
-  function stopStemPlayback() {
+  function stopStemPlayback(stopAt) {
     stopAcidLive();
     coherentStemMix?.stopDub(); stemPlaybackAnchor = null;
     coherentStemMix?.setRoomActive(false);
     Object.values(stemPlayers).forEach((player) => {
       if (player) {
-        try { player.stop(); } catch (e) {}
+        try { player.stop(stopAt); } catch (e) {}
       }
     });
   }
@@ -5720,7 +5738,7 @@
       return;
     }
     if (state.loopB != null) {
-      queueLoopReturn();
+      if (currentMode !== "stems" || !stemPlaybackAnchor) queueLoopReturn();
       return;
     }
     if (acidLiveEnabled && acidLiveSupported() && acidLivePanel?.isFinished()) {
@@ -6474,7 +6492,7 @@
   function sectionStartSecond(idx) {
     const sections = playbackStructure();
     let bars = 0;
-    for (let i = 0; i < idx; i++) bars += sections[i].bars;
+    for (let i = 0; i < Math.min(idx, sections.length); i++) bars += sections[i].bars;
     return bars * 240 / playbackBaseBpm();
   }
 
@@ -7867,7 +7885,7 @@
         state.sectionIdx++;
         state.sectionBarStart = state.barCount;
         if (state.loopB != null && state.sectionIdx > state.loopB) {
-          queueLoopReturn();
+          if (currentMode !== "stems" || !stemPlaybackAnchor) queueLoopReturn();
           return;
         }
         if (state.sectionIdx >= playbackStructure().length) {

@@ -1,6 +1,6 @@
 # Hazama FM — システム全体像
 
-Band Room v461。共通PWA hazama-fm-v461、band-room.js?v=br-291、band-room.css?v=br-112、audio/premix-preview.mjs?v=24。録音パートの練習ボタンは、反復区間がある間はその先頭を使う。
+Band Room v461。共通PWA hazama-fm-v461、band-room.js?v=br-291、band-room.css?v=br-112、audio/premix-preview.mjs?v=24。録音パートの練習ボタンは、反復区間がある間はその先頭を使う。 録音ループの境界は録音4パートの共通時計で予約する。AI再現は従来の小節スケジューラを使う。
 
 Band Room v460。共通PWA hazama-fm-v460、band-room.js?v=br-290、band-room.css?v=br-111。セクション反復のタップ操作は既存の再生時計と区間指定を利用する。 旧設定やA/B比較を戻しても再生位置バーは録音の時計を追従する。
 

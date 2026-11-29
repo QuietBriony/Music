@@ -1,6 +1,6 @@
 # Runtime Browser Listening Checklist
 
-Band Room v461 / hazama-fm-v461 / band-room.js?v=br-291 / band-room.css?v=br-112 / audio/premix-preview.mjs?v=24。反復区間でお手本と伴奏を順に再生し、伴奏の助走は初回のみ、解除後は元の固定位置を使えることを確認する。
+Band Room v461 / hazama-fm-v461 / band-room.js?v=br-291 / band-room.css?v=br-112 / audio/premix-preview.mjs?v=24。反復区間でお手本と伴奏を順に再生し、伴奏の助走は初回のみ、解除後は元の固定位置を使えることを確認する。 助走後の最初と次の周を録音の開始時刻で計測し、速さを変えた場合も拍に戻ることを確認する。
 
 Band Room v460 / hazama-fm-v460 / band-room.js?v=br-290 / band-room.css?v=br-111 / audio/premix-preview.mjs?v=23。スマホ幅で始点と終点、同一区間、停止してからのSTART、周回後の出音、解除、PCのShift操作を確認する。 ミキサー設定とA/Bスロットの復元から再生位置を除外し、以前の設定が残った端末でも時間表示が進むようにした。
 

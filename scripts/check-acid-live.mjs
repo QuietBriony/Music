@@ -177,6 +177,6 @@ taps.get('drums').onMute();assert.equal(fx.diagnostics().nodes,0);
 assert.throws(()=>fx.throw('drums',120,NaN));
 const html=readFileSync('band-room.html','utf8'),source=readFileSync('band-room.js','utf8');
 assert.match(html,/br-acid-live[\s\S]*Dub／Acidを聴く/);
-assert.match(source,/function stopStemPlayback\(\)\s*\{\s*stopAcidLive\(\)/);
+assert.match(source,/function stopStemPlayback\(stopAt\)\s*\{\s*stopAcidLive\(\)/);
 assert.match(source,/state.started && acidLiveEnabled\) syncAcidLivePlayback\(true\)/);
 console.log('Acid LIVE: v1 migration, scene arc, pinned motifs, temporary fills, five drums, finite echoes, common clock and Stop isolation passed');
