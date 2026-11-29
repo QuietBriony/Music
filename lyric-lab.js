@@ -1749,6 +1749,11 @@ function bindNotebook() {
   $("ll-flow-line").onchange = () => { state.flowAt=Number($("ll-flow-line").value); selectFlow(); };
   $("ll-flow-reading").oninput = changeFlow;
   $("ll-flow-style").onchange = changeFlow;
+  $("ll-flow-breath").onchange = changeFlow;
+  $("ll-flow-mode").onchange = stopFlowPreview;
+  for (const id of ["ll-bpm", "ll-meter"]) $(id).addEventListener("input", () => {
+    if (state.working && !$("ll-flow").hidden) drawFlow();
+  });
   $("ll-flow-play").onclick = previewFlow;
   $("ll-flow-save").onclick = keepFlow;
   $("ll-flow-midi").onclick = exportFlowMidi;

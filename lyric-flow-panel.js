@@ -66,7 +66,7 @@ function flowSheet(item) {
     .filter((t) => samePassage(t, lines))
     .map((t) => {
       try {
-        const p = LyricFlow.score(t.texts, t.readings, t.style, flowMeter());
+        const p = LyricFlow.score(t.texts, t.readings, t.style, flowMeter(), t.breath);
         const timing = p.lines
           .map((parts, i) =>
             parts
@@ -81,6 +81,7 @@ function flowSheet(item) {
           `${t.at + 1}行目〜　${LyricFlow.styles[t.style]}（小節頭を0拍）`,
           ...t.texts,
           timing,
+          ...(p.breaths.length ? ["二行目の入りの前、半拍吸う。"] : []),
           ...p.rhymes.map((r) => `${r.kind}　${r.left.reading}／${r.right.reading}　${r.sound}`),
         ].join("\n");
       } catch {
@@ -97,11 +98,12 @@ function stopFlowPreview() {
     flowTimer = null;
   }
   $("ll-flow-play").textContent = "拍に合わせて読む";
+  $("ll-flow-practice-lines").hidden = true;
   $("ll-flow-cue").textContent = "";
 }
 function flowScore() {
   const t = flowTrial(state.working);
-  return LyricFlow.score(t.texts, t.readings, t.style, flowMeter());
+  return LyricFlow.score(t.texts, t.readings, t.style, flowMeter(), t.breath);
 }
 function drawFlow() {
   stopFlowPreview();
@@ -110,6 +112,35 @@ function drawFlow() {
     hint = $("ll-flow-hint");
   view.replaceChildren();
   echoes.replaceChildren();
+  const trial = flowTrial(state.working);
+  const studies = state.working.result?.flowStudies;
+  const study =
+    Array.isArray(studies) &&
+    studies.find(
+      (s) =>
+        s?.at === trial.at &&
+        Array.isArray(s.texts) &&
+        s.texts.length === trial.texts.length &&
+        trial.texts.every((text, i) => s.texts[i] === text),
+    );
+  const recording = study?.rehearsal;
+  const matches =
+    recording &&
+    recording.style === trial.style &&
+    recording.breath === Boolean(trial.breath) &&
+    recording.bpm === flowTempo() &&
+    recording.meter === flowMeter() &&
+    Array.isArray(recording.readings) &&
+    trial.readings.every((reading, i) => reading === recording.readings[i]);
+  for (const [id, raw] of [
+    ["ll-flow-study", study?.url],
+    ["ll-flow-practice-link", matches && recording.url],
+  ]) {
+    const link = $(id),
+      url = typeof raw === "string" && normalizedSourceUrl(raw);
+    link.hidden = !url;
+    link.href = url || "#";
+  }
   try {
     if ($("ll-flow-reading").value.trimEnd().split(/\r?\n/).length > flowTrial(state.working).texts.length)
       throw new Error("選んだ本文と同じ行数で読みを入力してください。");
@@ -134,7 +165,7 @@ function drawFlow() {
     for (let i = 0; i < p.lines.length; i++) {
       const section = node("div", null, "ll-flow-row");
       const start = p.starts[i] + offset,
-        end = p.starts[i + 1] ?? p.ticks;
+        end = Math.max(p.starts[i + 1] ?? p.ticks, p.breaths[i]?.to ?? 0);
       const strip = node("div", null, "ll-flow-strip");
       for (let tick = p.starts[i]; tick < end; tick += beat) {
         const line = node("i", null, "ll-flow-beat");
@@ -156,6 +187,14 @@ function drawFlow() {
         strip.append(mark);
         section.append(chip);
       });
+      const breath = p.breaths[i];
+      if (breath) {
+        const mark = node("i", null, "ll-flow-inhale");
+        mark.style.left = String((100 * (breath.from - start)) / (end - start)) + "%";
+        mark.style.width = String((100 * (Math.min(end, breath.to) - breath.from)) / (end - start)) + "%";
+        strip.append(mark);
+        section.append(node("span", "／ 吸う", "ll-breath-word"));
+      }
       section.append(strip);
       view.append(section);
     }
@@ -178,20 +217,8 @@ function selectFlow() {
   $("ll-flow-style").value = t.style;
   $("ll-flow-reading").value = t.raw ?? t.readings.join("\n").trimEnd();
   $("ll-flow-quote").textContent = t.texts.join("\n");
-  const studies = state.working?.result?.flowStudies;
-  const study =
-    Array.isArray(studies) &&
-    studies.find(
-      (s) =>
-        s?.at === t.at &&
-        Array.isArray(s.texts) &&
-        s.texts.length === t.texts.length &&
-        t.texts.every((text, i) => s.texts[i] === text),
-    );
-  const url = typeof study?.url === "string" ? normalizedSourceUrl(study.url) : "";
-  const link = $("ll-flow-study");
-  link.hidden = !url;
-  link.href = url || "#";
+  $("ll-flow-breath-field").hidden = t.texts.length < 2;
+  $("ll-flow-breath").checked = t.breath === true && t.texts.length > 1;
   drawFlow();
 }
 function renderFlow(item) {
@@ -241,6 +268,7 @@ function changeFlow() {
     readings,
     raw: $("ll-flow-reading").value,
     style: $("ll-flow-style").value,
+    breath: current.texts.length > 1 && $("ll-flow-breath").checked === true,
   };
   markDirty();
   drawFlow();
@@ -254,7 +282,13 @@ async function keepFlow() {
   item.result ||= {};
   item.result.flowTakes = [
     ...flowTakes(item).filter((t) => !(t.at === chosen.at && samePassage(t, flowLines(item)))),
-    { at: chosen.at, texts: chosen.texts, readings: chosen.readings, style: chosen.style },
+    {
+      at: chosen.at,
+      texts: chosen.texts,
+      readings: chosen.readings,
+      style: chosen.style,
+      breath: chosen.breath === true,
+    },
   ];
   delete state.flowEdits[chosen.at];
   await commitItem(item, "この譜割りを残しました");
@@ -262,29 +296,37 @@ async function keepFlow() {
 function previewFlow() {
   if (flowTimer != null) return stopFlowPreview();
   const plan = flowScore(),
+    session = LyricFlow.rehearsal(plan, $("ll-flow-mode").value === "exchange"),
     bpm = flowTempo(),
     start = performance.now();
   $("ll-flow-play").textContent = "止める";
+  const lyrics = $("ll-flow-practice-lines");
+  lyrics.textContent = flowTrial(state.working).texts.join("\n");
+  lyrics.hidden = false;
   function frame() {
-    const t = ((performance.now() - start) * bpm * plan.ppq) / 60000 - plan.bar;
-    if (t >= plan.ticks) return stopFlowPreview();
-    const n = plan.notes.find((n) => t >= n.tick && t < n.tick + n.length);
-    const cue = $("ll-flow-cue");
-    if (n) cue.textContent = `${plan.lines[n.line][n.phrase].label}　${n.mora}`;
-    else if (t < plan.notes[0].tick)
-      cue.textContent = `入りまで　${Math.ceil((plan.notes[0].tick - t) / plan.ppq)}拍`;
-    else cue.textContent = "間";
+    const elapsed = ((performance.now() - start) * bpm * plan.ppq) / 60000;
+    const cue = LyricFlow.cue(plan, session, elapsed);
+    if (!cue) return stopFlowPreview();
+    $("ll-flow-cue").textContent = [cue.turn, cue.text].filter(Boolean).join("　·　");
   }
   frame();
+  const stage = $("ll-flow-stage");
+  const bounds = stage.getBoundingClientRect();
+  if (bounds.top < 0 || bounds.bottom > window.innerHeight) stage.scrollIntoView({ block: "center" });
   flowTimer = setInterval(frame, 35);
 }
 function exportFlowMidi() {
   const p = flowScore(),
-    url = URL.createObjectURL(new Blob([LyricFlow.midi(p, flowTempo())], { type: "audio/midi" }));
+    exchange = $("ll-flow-mode").value === "exchange",
+    url = URL.createObjectURL(new Blob([LyricFlow.midi(p, flowTempo(), exchange)], { type: "audio/midi" }));
   const a = node("a");
   a.href = url;
-  a.download = `flow-${flowTrial(state.working).at + 1}-${p.style}.mid`;
+  a.download = `flow-${flowTrial(state.working).at + 1}-${p.style}${exchange ? "-exchange" : ""}.mid`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  status("カウント一小節つきの譜割りMIDIを書き出しました");
+  status(
+    exchange
+      ? "ガイドと、自分の番のクリック入りMIDIを書き出しました"
+      : "カウント一小節つきの譜割りMIDIを書き出しました",
+  );
 }

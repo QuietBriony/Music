@@ -49,7 +49,7 @@ mainへのmergeだけではMusicのCloudflare手動配信は更新されない�
 | [一音ずつ — ギターと三線](../practice/index.html) | ギター11曲は動画とコード図で弾き語り。三線12曲は、てぃんさぐぬ花・月ぬ美しゃ・安波節の歌詞付き内蔵工工四と、ほか9曲の教材動画で練習。赤田首里殿内・谷茶前節には伝承歌詞の読み方・意味も。 |
 | [Hazama FM](../fm.html) | ジャンルを選んで、ラジオのように流す。 |
 | [Music Core Rig](../index.html) | つまみを動かし、アシッドやIDMの音を探る。 |
-| [Lyric Lab](../lyric-lab.html) | 詩を磨く。試聴メモでは、聴いた曲・演奏画面に感想を残し、改善後に同じ場所を開けます。 |
+| [Lyric Lab](../lyric-lab.html) | 詩を磨く。二行の韻と息継ぎを決め、ガイドに続けて自分でラップ。試聴メモから同じ演奏を開けます。 |
 
 ### 試奏台 — テクノ・アシッド・アンビエント
 
@@ -161,7 +161,7 @@ cloud認証まで合格済みという意味ではありません。候補・手
 
 | 道具・入口 | 今できること／最初の一手 | 保存・境界 | 状態・実装根拠 |
 |---|---|---|---|
-| [Lyric Lab](../lyric-lab.html) | 詩・断片・自分の追記を残すノート。本文の原文と推敲履歴、声と音のメモを一緒に持つ。<br>一覧から詩を開く → 読む → 「ひとこと足す」で追記。新しく書くなら「＋ 言葉を置く」。 | 詩・追記・推敲履歴／音のメモと録音リンク／必要なときだけAI相談文・制作メモ。<br>このブラウザに保存。既存Cloudflare版では同期キーで非公開D1へ同期。GitHub Pagesは端末保存のみ。録音やAIへの自動送信はしない。 | 実装あり・実音評価は別<br>[Music/lyric-lab.js](https://github.com/QuietBriony/Music/blob/main/lyric-lab.js) / [Music/docs/LYRIC-LAB-USAGE.md](https://github.com/QuietBriony/Music/blob/main/docs/LYRIC-LAB-USAGE.md) / [Music/functions/api/lyric-drafts.js](https://github.com/QuietBriony/Music/blob/main/functions/api/lyric-drafts.js) |
+| [Lyric Lab](../lyric-lab.html) | 詩・断片・自分の追記を残すノート。本文の原文と推敲履歴、声と音のメモを一緒に持つ。<br>一覧から詩を開く → 読む → 「ひとこと足す」で追記。新しく書くなら「＋ 言葉を置く」。 | 詩・追記・推敲履歴／二行の譜割りと交代練習MIDI／音のメモと録音リンク／AI相談文・制作メモ。<br>このブラウザに保存。既存Cloudflare版では同期キーで非公開D1へ同期。GitHub Pagesは端末保存のみ。録音やAIへの自動送信はしない。 | 実装あり・実音評価は別<br>[Music/lyric-lab.js](https://github.com/QuietBriony/Music/blob/main/lyric-lab.js) / [Music/docs/LYRIC-LAB-USAGE.md](https://github.com/QuietBriony/Music/blob/main/docs/LYRIC-LAB-USAGE.md) / [Music/functions/api/lyric-drafts.js](https://github.com/QuietBriony/Music/blob/main/functions/api/lyric-drafts.js) |
 | [OpenClaw Desk](https://quietbriony.github.io/openclaw/) | SYNCを読み、次の行き先・確認待ち・候補の段取りを見る制作卓。<br>Core RigかFMでSYNC → 同じブラウザのDeskでlatest packetを確認。 | review・routing案・人間が実行するコマンドの提示。<br>このrepoのDeskは音を出さず、機材操作・REC・upload・mergeを自動実行しない。汎用OpenClaw製品の説明ではない。 | 実装あり・実音評価は別<br>[openclaw/index.html](https://github.com/QuietBriony/openclaw/blob/main/index.html) / [openclaw/README.md](https://github.com/QuietBriony/openclaw/blob/main/README.md) / [openclaw/AGENTS.md](https://github.com/QuietBriony/openclaw/blob/main/AGENTS.md) |
 
 ### PCで作る・仕上げる・渡す

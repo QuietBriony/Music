@@ -38,33 +38,56 @@ assert.equal(plans[2].notes.at(-1).tick + plans[2].notes.at(-1).length, plans[2]
 assert.ok(plans[0].rhymes.some(r => r.kind==="言葉の返し"));
 assert.ok(plans[0].rhymes.some(r => r.sound.includes("a·i")));
 const single = flow.score(["きゃっち"], [], "pickup", "3/4");
-assert.equal(single.notes.length,3);
-assert.equal(single.notes[1].mora,"っ");
-const midi = Buffer.from(flow.midi(single,84));
-assert.equal(midi.toString("ascii",0,4),"MThd");
-assert.equal(midi.readUInt16BE(12),96);
-assert.equal(midi.length,22+midi.readUInt32BE(18));
-let ticks=0, ix=22, onsets=[], tempo;
-while (ix<midi.length) {
-  let delay=0, byte;
-  do { byte=midi[ix++]; delay=(delay<<7)+(byte&127); } while(byte&128);
-  ticks+=delay;
-  if(midi[ix]===255) {
-    const type=midi[ix+1], len=midi[ix+2];
-    if(type===81) tempo=midi.readUIntBE(ix+3,len);
-    ix+=3+len;
-  } else {
-    if(midi[ix]===144) onsets.push(ticks);
-    ix+=3;
+for (const meter of ["3/4","4/4","5/4","6/8"]) {
+  for (const style of Object.keys(flow.styles)) {
+    const p = flow.score(sample, [], style, meter, true);
+    const {from,to} = p.breaths[0];
+    assert.equal(to - from, p.ppq / 2);
+    assert.equal(to,p.notes.find(n=>n.line===1).tick);
+    assert.ok(p.notes.filter(n=>n.line===0).every(n=>n.tick+n.length<=from));
+    const session = flow.rehearsal(p,true);
+    assert.equal(flow.cue(p,session,p.bar+from).text,"吸う");
+    assert.equal(flow.cue(p,session,session.passTicks).turn,"自分の番");
+    assert.equal(flow.cue(p,session,session.passTicks+p.bar+to).text,p.lines[1][0].label);
+    assert.equal(flow.cue(p,session,session.ticks),null);
   }
 }
-assert.equal(tempo,Math.round(60000000/84));
-assert.deepEqual(onsets,Array.from(single.notes).filter(n=>n.mora!=="っ").map(n=>single.bar+n.tick));
-assert.equal(ticks,single.bar+single.ticks);
+assert.equal(flow.score(["うた"], [], "pickup", "3/4",true).breaths.length,0);
+assert.equal(single.notes.length,3);
+assert.equal(single.notes[1].mora,"っ");
+for (const exchange of [false,true]) {
+  const midi = Buffer.from(flow.midi(single,84,exchange));
+  assert.equal(midi.toString("ascii",0,4),"MThd");
+  assert.equal(midi.readUInt16BE(12),96);
+  assert.equal(midi.length,22+midi.readUInt32BE(18));
+  let ticks=0, ix=22, onsets=[], clicks=[], markers=[], tempo;
+  while (ix<midi.length) {
+    let delay=0, byte;
+    do { byte=midi[ix++]; delay=(delay<<7)+(byte&127); } while(byte&128);
+    ticks+=delay;
+    if(midi[ix]===255) {
+      const type=midi[ix+1], len=midi[ix+2];
+      if(type===81) tempo=midi.readUIntBE(ix+3,len);
+      if(type===6) markers.push([ticks,midi.toString("ascii",ix+3,ix+3+len)]);
+      ix+=3+len;
+    } else {
+      if(midi[ix]===144) onsets.push(ticks);
+      if(midi[ix]===153) clicks.push(ticks);
+      ix+=3;
+    }
+  }
+  assert.equal(tempo,Math.round(60000000/84));
+  assert.deepEqual(onsets,Array.from(single.notes).filter(n=>n.mora!=="っ").map(n=>single.bar+n.tick));
+  const pass=single.bar+single.ticks;
+  assert.equal(ticks,pass*(exchange?2:1));
+  assert.deepEqual(markers,exchange?[[0,"Guide"],[pass,"Your turn"]]:[]);
+  assert.equal(clicks.at(-1),ticks-single.ppq);
+}
 assert.equal(flow.score(["うた"],[],"cut","6/8").bar,288);
 
 lab.elements["ll-flow-line"].value="1"; lab.elements["ll-flow-line"].onchange();
 lab.elements["ll-flow-style"].value="pickup"; lab.elements["ll-flow-style"].onchange();
+lab.elements["ll-flow-breath"].checked=true; lab.elements["ll-flow-breath"].onchange();
 lab.elements["ll-flow-reading"].value="よる ひかる\nふる ゆれる"; lab.elements["ll-flow-reading"].oninput();
 const trial=harness(new Map(lab.storage));
 trial.run("resumeWorkspace()");
@@ -75,6 +98,8 @@ assert.match(trial.run("buildAiHandoffPacket()"),/2行目〜　先に入って�
 const restored=harness(new Map(trial.storage)); restored.run("loadDraftFromLibrary("+JSON.stringify(poemId)+")");
 assert.equal(restored.elements["ll-flow-line"].value,"1");
 assert.equal(restored.elements["ll-flow-style"].value,"pickup");
+assert.equal(restored.elements["ll-flow-breath"].checked,true);
+assert.match(restored.run("flowSheet(state.working)"),/半拍吸う/);
 restored.elements["ll-flow-line"].value="0";restored.elements["ll-flow-line"].onchange();
 restored.elements["ll-flow-style"].value="cut";restored.elements["ll-flow-style"].onchange();
 await restored.run("keepFlow()");

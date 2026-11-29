@@ -120,7 +120,7 @@
       }
     return best.sort((a, b) => b.strength - a.strength).slice(0, 3);
   }
-  function score(texts, readings, style = "pocket", meter = "4/4") {
+  function score(texts, readings, style = "pocket", meter = "4/4", breath = false) {
     if (!Object.hasOwn(styles, style)) style = "pocket";
     const meters = { "4/4": 384, "3/4": 288, "5/4": 480, "6/8": 288 };
     if (!Object.hasOwn(meters, meter)) meter = "4/4";
@@ -132,13 +132,20 @@
       throw new Error("一行が長いので、本文を息継ぎの位置で改行してください。");
     const rhymes = echoes(lines);
     let cursor = 0;
-    const notes = [],
+    const breaths = [],
+      notes = [],
       starts = [];
     lines.forEach((parts, line) => {
       const count = parts.reduce((n, p) => n + p.units.length, 0);
       const span = bar * Math.max(1, Math.ceil(count / ((bar / ppq) * 5)));
       const pickup = style === "pickup" ? -ppq / 2 : style === "pocket" ? (line ? 12 : 24) : 0;
-      const stop = cursor + span - (style === "cut" ? ppq : style === "pickup" ? ppq * 0.63 : 18);
+      let stop = cursor + span - (style === "cut" ? ppq : style === "pickup" ? ppq * 0.63 : 18);
+      if (breath === true && line + 1 < lines.length) {
+        const nextOnset = cursor + span + (style === "pocket" ? 12 : pickup);
+        const inhale = { from: nextOnset - ppq / 2, to: nextOnset };
+        stop = Math.min(stop, inhale.from);
+        breaths.push(inhale);
+      }
       let tick = cursor + pickup;
       starts.push(cursor);
       const gap = Math.min(
@@ -179,9 +186,28 @@
       }
       cursor += span;
     });
-    return { style, meter, bar, ppq, lines, starts, ticks: cursor, notes, rhymes };
+    return { style, meter, bar, ppq, lines, starts, ticks: cursor, notes, rhymes, breaths };
   }
-  function midi(plan, bpm) {
+  // Each pass has its own count-in so an early pickup still has room after the guide.
+  function rehearsal(plan, exchange = false) {
+    const passTicks = plan.bar + plan.ticks;
+    return { passTicks, ticks: passTicks * (exchange ? 2 : 1) };
+  }
+  function cue(plan, session, elapsed) {
+    if (elapsed >= session.ticks) return null;
+    const answer = elapsed >= session.passTicks;
+    const tick = (elapsed % session.passTicks) - plan.bar;
+    const first = plan.notes[0];
+    const turn = answer ? "自分の番" : session.ticks > session.passTicks ? "ガイド" : "";
+    if (tick < first.tick)
+      return { turn, text: "入りまで　" + Math.ceil((first.tick - tick) / plan.ppq) + "拍" };
+    if (plan.breaths.some((b) => b.from <= tick && tick < b.to)) return { turn, text: "吸う" };
+    const n = plan.notes.find((n) => n.tick <= tick && tick < n.tick + n.length);
+    if (!n) return { turn, text: "間" };
+    const word = plan.lines[n.line][n.phrase].label;
+    return { turn, text: answer ? word : word + "　" + n.mora };
+  }
+  function midi(plan, bpm, exchange = false) {
     bpm = Math.max(30, Math.min(300, Number(bpm) || 84));
     const tempo = Math.round(60000000 / bpm),
       [num, den] = plan.meter.split("/").map(Number);
@@ -191,7 +217,15 @@
       [0, [255, 88, 4, num, Math.log2(den), 24, 8]],
     ];
     const unit = den === 8 ? ppq / 2 : ppq;
-    for (let t = 0; t < offset + plan.ticks; t += unit) {
+    const session = rehearsal(plan, exchange);
+    if (exchange) {
+      for (const [tick, label] of [
+        [0, "Guide"],
+        [session.passTicks, "Your turn"],
+      ])
+        events.push([tick, [255, 6, label.length, ...Array.from(label, (c) => c.charCodeAt(0))]]);
+    }
+    for (let t = 0; t < session.ticks; t += unit) {
       events.push(
         [t, [153, t % plan.bar === 0 ? 76 : 77, t % plan.bar === 0 ? 85 : 48]],
         [t + 6, [137, t % plan.bar === 0 ? 76 : 77, 0]],
@@ -215,7 +249,7 @@
       data.push(...varlen(t - last), ...bytes);
       last = t;
     }
-    data.push(...varlen(Math.max(0, offset + plan.ticks - last)), 255, 47, 0);
+    data.push(...varlen(Math.max(0, session.ticks - last)), 255, 47, 0);
     const len = data.length;
     return new Uint8Array([
       77,
@@ -243,5 +277,5 @@
       ...data,
     ]);
   }
-  root.LyricFlow = { styles, score, midi };
+  root.LyricFlow = { styles, score, rehearsal, cue, midi };
 })(globalThis);

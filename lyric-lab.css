@@ -565,5 +565,12 @@ pre {
 .ll-flow-mark { position: absolute; top: .32rem; height: .34rem; background: #849888; border-radius: 3px; }
 .ll-flow-mark.ll-echo { background: #c6d99e; }
 #ll-flow-rhymes { padding-left: 1.2em; }
-#ll-flow-cue { font-weight: 650; min-height: 1.4em; }
+#ll-flow-cue { font-weight: 650; color: #c6d99e; min-height: 1.4em; }
+#ll-flow-cue:empty { display: none; }
+#ll-flow-practice-lines { border-left: 2px solid #829b72; padding-left: .8rem; white-space: pre-line; font-size: 1.15rem; line-height: 1.7; }
+.ll-flow #ll-flow-breath-field { align-content: center; min-height: 44px; cursor: pointer; }
+.ll-flow #ll-flow-breath-field:not([hidden]) { display: block; }
+.ll-breath-word { color: #d7c9a6; white-space: nowrap; }
+.ll-flow-inhale { position: absolute; top: .32rem; height: .34rem; border-block: 1px dashed #d7c9a6; }
+#ll-flow-breath-field input { width: auto; min-height: auto; }
 #ll-flow-saved button { text-align: left; overflow-wrap: anywhere; }
