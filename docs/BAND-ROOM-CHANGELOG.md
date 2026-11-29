@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v457 compact)
+# Band Room - Changelog (v65 -> v458 compact)
+
+## v458 — 2026-11-29
+
+共通PWA hazama-fm-v458 で、Lyric Labの二行の譜割り、韻の比較、MIDI書き出しをオフラインで使えます。
 
 ## v457 — 2026-11-29
 
@@ -175,7 +179,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v457. Latest Band Room runtime change: v457 (release display). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v458. Latest Band Room runtime change: v458 (release display). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

@@ -9,7 +9,7 @@ const client = readFileSync("lyric-lab.js", "utf8");
 const model = readFileSync("lyric-notebook-model.js", "utf8");
 const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
 class Element {
-  value = ""; textContent = ""; children = []; hidden = false; dataset = {}; parentElement = {};
+  style = {setProperty() {}}; value = ""; textContent = ""; children = []; hidden = false; dataset = {}; parentElement = {};
   append(...els) { this.children.push(...els); }
   replaceChildren(...els) { this.children = els; }
   addEventListener() {} focus() {} click() {} removeAttribute() {}
@@ -22,9 +22,69 @@ function harness(storage = new Map()) {
     window: { addEventListener() {}, scrollTo() {}, confirm: () => true },
     document: { getElementById: id => { assert.ok(elements[id], `missing #${id}`); return elements[id]; }, createElement: () => new Element(), querySelectorAll: () => [] }
   });
-  vm.runInContext(model + "\n" + client, context);
+  vm.runInContext([model, readFileSync("lyric-flow.js","utf8"), readFileSync("lyric-flow-panel.js","utf8"), client].join("\n"), context);
   return { elements, context, storage, run: code => vm.runInContext(code, context) };
 }
+const lab = harness();
+lab.run("startNewDraft()");
+lab.elements["ll-view-final"].value="かって　まって\nよる　ひかる\nふる　ゆれる";
+await lab.run("saveFinal()");
+const poemId = lab.run("state.working.id");
+const flow = lab.context.LyricFlow;
+const sample = ["あかり ひかり", "うかぶ ひかり"];
+const plans = Object.keys(flow.styles).map(style => flow.score(sample, [], style, "4/4"));
+assert.deepEqual(plans.map(p => p.notes[0].tick), [24, -48, 0]);
+assert.equal(plans[2].notes.at(-1).tick + plans[2].notes.at(-1).length, plans[2].ticks-96);
+assert.ok(plans[0].rhymes.some(r => r.kind==="言葉の返し"));
+assert.ok(plans[0].rhymes.some(r => r.sound.includes("a·i")));
+const single = flow.score(["きゃっち"], [], "pickup", "3/4");
+assert.equal(single.notes.length,3);
+assert.equal(single.notes[1].mora,"っ");
+const midi = Buffer.from(flow.midi(single,84));
+assert.equal(midi.toString("ascii",0,4),"MThd");
+assert.equal(midi.readUInt16BE(12),96);
+assert.equal(midi.length,22+midi.readUInt32BE(18));
+let ticks=0, ix=22, onsets=[], tempo;
+while (ix<midi.length) {
+  let delay=0, byte;
+  do { byte=midi[ix++]; delay=(delay<<7)+(byte&127); } while(byte&128);
+  ticks+=delay;
+  if(midi[ix]===255) {
+    const type=midi[ix+1], len=midi[ix+2];
+    if(type===81) tempo=midi.readUIntBE(ix+3,len);
+    ix+=3+len;
+  } else {
+    if(midi[ix]===144) onsets.push(ticks);
+    ix+=3;
+  }
+}
+assert.equal(tempo,Math.round(60000000/84));
+assert.deepEqual(onsets,Array.from(single.notes).filter(n=>n.mora!=="っ").map(n=>single.bar+n.tick));
+assert.equal(ticks,single.bar+single.ticks);
+assert.equal(flow.score(["うた"],[],"cut","6/8").bar,288);
+
+lab.elements["ll-flow-line"].value="1"; lab.elements["ll-flow-line"].onchange();
+lab.elements["ll-flow-style"].value="pickup"; lab.elements["ll-flow-style"].onchange();
+lab.elements["ll-flow-reading"].value="よる ひかる\nふる ゆれる"; lab.elements["ll-flow-reading"].oninput();
+const trial=harness(new Map(lab.storage));
+trial.run("resumeWorkspace()");
+assert.equal(trial.elements["ll-flow-line"].value,"1");
+assert.equal(trial.elements["ll-flow-style"].value,"pickup");
+await trial.run("keepFlow()");
+assert.match(trial.run("buildAiHandoffPacket()"),/2行目〜　先に入って渡す/);
+const restored=harness(new Map(trial.storage)); restored.run("loadDraftFromLibrary("+JSON.stringify(poemId)+")");
+assert.equal(restored.elements["ll-flow-line"].value,"1");
+assert.equal(restored.elements["ll-flow-style"].value,"pickup");
+restored.elements["ll-flow-line"].value="0";restored.elements["ll-flow-line"].onchange();
+restored.elements["ll-flow-style"].value="cut";restored.elements["ll-flow-style"].onchange();
+await restored.run("keepFlow()");
+assert.equal(restored.run("state.working.result.flowTakes.length"),2);
+restored.run("state.working.result.final='new text'; renderWork()");
+assert.equal(restored.run("flowSheet(state.working)"),"");
+restored.run("startNewDraft()");
+assert.equal(restored.run("flowTakes(state.working).length"),0);
+
+
 const h = harness();
 assert.equal(h.run("NB.body({result:{final:'',draft:'legacy draft'},seed:'legacy seed'})"), "legacy draft");
 assert.equal(h.run("NB.body({result:{final:'',draft:''},seed:'legacy seed'})"), "legacy seed");
