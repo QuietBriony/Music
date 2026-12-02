@@ -15,6 +15,20 @@ ship した PR は別 PC で `git pull` すれば即反映される。逆方向�
 
 ---
 
+## Codex Cloud から検査する場合
+
+クラウド環境には `Music`、`chill`、`drum-floor`、`namima`、`openclaw` の各 main を同じ親ディレクトリに配置する。
+その親から次を実行すると、対象の版、JS の検査件数、Band Room のダブ再生・停止・シーク・ミュートの検査結果を確認できる。
+
+```sh
+git -C Music rev-parse HEAD
+node Music/scripts/check-js.mjs
+node Music/scripts/check-dub-mix.mjs
+```
+
+全体の判定には `cd Music` の後で `node scripts/stack-check.mjs` を実行し、`FAIL 0`、`SKIP 0`、`0 BAD` を確認する。
+検査には Node.js、`python`、pytest と、各リポジトリの検査が参照する Git 履歴が必要。iPhone の出音と USB MIDI の認識は実機で確かめる。
+
 ## 前提ツール (新 PC 側)
 
 | ツール | 用途 |

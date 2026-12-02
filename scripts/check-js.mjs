@@ -1,6 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Check the Music checkout that owns this CLI, including when run from a multi-repo workspace.
+process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 
 const SKIP_DIRS = new Set([
   ".git",

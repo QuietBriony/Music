@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+
+process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 
 let clock=0,nodes=[],timers=new Map(),serial=0,allocations=0;
 class Param{
@@ -77,6 +80,43 @@ for(const n of nodes.slice(24,44))for(const param of [n.gain,n.frequency])assert
 mix.dispose();assert.equal(nodes.filter(n=>n.links.length).length,0);
 assert.equal(roomNode.buffer.length,1,'Dispose replaces the active IR with one silent frame');
 assert.equal(roomNode.buffer.getChannelData(0)[0],0);
+
+// Move from a vocal echo into the rhythm loop before the old effect finishes fading.
+const transport = sb.RecordedStemMix.create(context);
+clock = 10;
+transport.startDub({...opts, at: clock, offset: 59.7}, buffers);
+clock += 0.7;
+assert.ok(value(plan.vocals.wet, 60.4) > 0);
+const oldDelays = nodes.filter(node => node.delayTime.events.length && node.links.length);
+assert.ok(oldDelays.length > 0);
+transport.stopDub();
+assert.equal(timers.size, 1, 'Stopping queues the fading effect for cleanup');
+const [oldCleanup] = timers.values();
+
+clock += 0.01;
+const resumeOffset = 118;
+const firstNewNode = nodes.length;
+transport.startDub({...opts, at: clock, offset: resumeOffset}, buffers);
+assert.ok(oldDelays.every(node => !node.links.length), 'Restart disconnects the previous echoes immediately');
+assert.equal(timers.size, 0, 'Restart cancels the pending cleanup');
+const newNodes = nodes.slice(firstNewNode);
+const newDelays = newNodes.filter(node => node.delayTime.events.length);
+const loopSources = newNodes.filter(node => node.started);
+const jobs = transport.diagnostics().dub.loops.jobs;
+assert.ok(newDelays.length > 0);
+assert.equal(loopSources.length, 2);
+assert.equal(jobs.length, loopSources.length);
+oldCleanup(); // Exercise a callback that was already dequeued when restart cancelled it.
+assert.ok(newDelays.every(node => node.links.length), 'Old cleanup preserves the new echo routes');
+for (const [index, source] of loopSources.entries()) {
+  const job = jobs[index];
+  assert.equal(source.started.at, clock);
+  assert.ok(source.links.length, 'The resumed rhythm loop remains connected');
+  assert.ok(Math.abs(source.started.offset - (resumeOffset - job.start) % job.cycleSeconds) < 1e-8);
+}
+transport.dispose();
+assert.ok(nodes.every(node => !node.links.length));
+
 const live=sb.RecordedStemMix.create(context),target=new Node();let mutedTaps=0;
 const untap=live.tap('vocals',target,()=>mutedTaps++);
 live.setLevel('vocals',0);assert.equal(mutedTaps,1,'Zero also closes a post-fader live throw');
