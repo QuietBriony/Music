@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v461 compact)
+# Band Room - Changelog (v65 -> v462 compact)
+
+## v462 — 2026-12-03
+
+ライブエコーの歌・ギター・ドラムは、指やマウスを押し込んだ時に音を拾います。キーボードのEnterとSpaceでも1回ずつ演奏できます。共通PWA hazama-fm-v462。
 
 ## v461 — 2026-11-29
 
@@ -191,7 +195,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v461. Latest Band Room runtime change: v461 (loop rehearsal). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v462. Latest Band Room runtime change: v462 (live echo pads). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

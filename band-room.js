@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-291-loop-rehearsal";
-  const BANDROOM_RELEASE_VERSION = "v461";
+  const BANDROOM_APP_VERSION = "br-292-echo-pads";
+  const BANDROOM_RELEASE_VERSION = "v462";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -759,6 +759,24 @@
     syncEchoReplyButtons();
     for (const button of host.querySelectorAll("[data-stem-echo]")) button.disabled = playState !== "playing";
     if (playState !== "playing" || host.hidden) $("br-echo-status").textContent = "";
+  }
+  function bindStemEchoPad(button) {
+    const play = () => performStemEcho(button.dataset.stemEcho);
+    let playedOnPress = false;
+    button.addEventListener("pointerdown", event => {
+      if (button.disabled || event.button !== 0) return;
+      playedOnPress = true;
+      play();
+    });
+    button.addEventListener("pointercancel", () => { playedOnPress = false; });
+    button.addEventListener("click", event => {
+      // Keyboard and assistive activation can send a click without a pointer press.
+      if (event.detail > 0 && playedOnPress) {
+        playedOnPress = false;
+        return;
+      }
+      if (!button.disabled) play();
+    });
   }
   async function performStemEcho(part, mode = "demo") {
     if (!stemEchoAvailable() || state.starting || playbackSelectionTransitionInFlight()) return;
@@ -9178,9 +9196,7 @@
     $("br-echo-preview")?.addEventListener("click", () => performStemEcho(null, "draft"));
     $("br-echo-replay")?.addEventListener("click", () => performStemEcho(null, "saved"));
     $("br-echo-demo")?.addEventListener("click", () => performStemEcho());
-    for (const button of document.querySelectorAll("[data-stem-echo]")) {
-      button.addEventListener("click", () => performStemEcho(button.dataset.stemEcho));
-    }
+    document.querySelectorAll("[data-stem-echo]").forEach(bindStemEchoPad);
     $("br-arcb-guitar-style")?.addEventListener("change", (event) => {
       physicalGuitarStyle = event.target.value;
     });
