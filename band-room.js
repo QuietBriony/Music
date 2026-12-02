@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-291-loop-rehearsal";
-  const BANDROOM_RELEASE_VERSION = "v461";
+  const BANDROOM_APP_VERSION = "br-292-drum-turns";
+  const BANDROOM_RELEASE_VERSION = "v462";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -3417,6 +3417,55 @@
     "stems-minus-bass": "bass", "stems-minus-other": "other", "stems-karaoke": "vocals", "stems-off": "off"
   };
   let stemPracticeReady = false;
+  let drumTurnsSession = null;
+  let drumTurnsApplyingMix = false;
+
+  function syncDrumTurnsControl(playState = $("br-play")?.dataset.state) {
+    const button = $("br-drum-turns"), status = $("br-drum-turn-status");
+    const active = !!drumTurnsSession;
+    if (button) {
+      button.hidden = !active && !drumRehearsalLoop();
+      button.disabled = !active && (button.hidden || !stemPracticeReady || playState === "starting" || playState === "preparing-ai");
+      button.setAttribute("aria-pressed", String(active));
+      button.textContent = active ? "交代練習を終了" : "お手本と交代で叩く";
+    }
+    if (status) status.textContent = !active ? "" : drumTurnsSession.turn === "recording"
+      ? "お手本の番（ドラムだけ）" : "あなたの番（ドラム抜き）";
+  }
+
+  function cancelDrumTurns() {
+    const session = drumTurnsSession;
+    if (!session) return false;
+    drumTurnsSession = null;
+    Object.entries(session.mix).forEach(([stem, checked]) => setStemToggleChecked(stem, checked));
+    syncDrumTurnsControl();
+    syncStemPracticeControls();
+    return true;
+  }
+
+  function setDrumTurnsTurn(turn) {
+    if (!drumTurnsSession) return;
+    drumTurnsSession.turn = turn;
+    drumTurnsApplyingMix = true;
+    try { applyStemPracticePart(turn === "recording" ? "drums-only" : "drums"); }
+    finally { drumTurnsApplyingMix = false; }
+    syncDrumTurnsControl();
+    syncStemPracticeControls();
+  }
+
+  async function toggleDrumTurns() {
+    if (drumTurnsSession) return void cancelDrumTurns();
+    const loop = drumRehearsalLoop();
+    if (!stemPracticeReady || !loop || state.starting || playbackSelectionTransitionInFlight()) return;
+    const session = {
+      turn: "recording",
+      mix: Object.fromEntries(STEM_NAMES.map(stem => [stem, $("br-toggle-stem-" + stem)?.checked !== false]))
+    };
+    drumTurnsSession = session;
+    setDrumTurnsTurn("recording");
+    seekToPlaybackSecond(loop.start);
+    if (!state.started && !await startPlayback({ preservePosition: true }) && drumTurnsSession === session) cancelDrumTurns();
+  }
 
   function practiceStemToggleState(part) {
     if (!Object.values(stemPracticeActions).includes(part)) return null;
@@ -3425,8 +3474,8 @@
     ]));
   }
 
-  function selectedStemPracticePart() {
-    const muted = STEM_NAMES.filter(stem => $("br-toggle-stem-" + stem)?.checked === false);
+  function selectedStemPracticePart(mix) {
+    const muted = STEM_NAMES.filter(stem => (mix ? mix[stem] : $("br-toggle-stem-" + stem)?.checked) === false);
     if (muted.length === 0) return "all";
     if (muted.length === STEM_NAMES.length) return "off";
     if (muted.length === 1) return muted[0];
@@ -3456,6 +3505,7 @@
   }
 
   function rehearseDrums(cue, backing) {
+    cancelDrumTurns();
     const loop = drumRehearsalLoop();
     const target = loop?.start ?? cue;
     if (!stemPracticeReady || !state.songData || currentMode !== "stems" ||
@@ -3474,7 +3524,7 @@
   function shareableStemMix() {
     if (currentMode !== "stems") return null;
     if (humanFlyDubSupported() && originalMastering === "dub") return "dub";
-    const part = selectedStemPracticePart();
+    const part = selectedStemPracticePart(drumTurnsSession?.mix);
     return ({ vocals: "karaoke", drums: "minus-drums", "drums-only": "drums-only" })[part] || null;
   }
 
@@ -4045,10 +4095,12 @@
     if (now + 0.04 < endAt) return true;
     const start = sectionStartSecond(state.loopA);
     if (end <= start) {
+      cancelDrumTurns();
       clearLoopRange();
       refreshLoopVisuals();
       return false;
     }
+    if (drumTurnsSession) setDrumTurnsTurn(drumTurnsSession.turn === "recording" ? "player" : "recording");
     seekToPlaybackSecond(start, { stemBoundary: Math.max(now, endAt) });
     return true;
   }
@@ -5755,6 +5807,7 @@
   }
 
   async function switchToSong(songId, options = {}) {
+    cancelDrumTurns();
     if (!songId) return false;
     if (songId === state.currentSongId && state.songData) {
       syncTrackButtons();
@@ -6421,6 +6474,7 @@
   }
 
   function setLoopRange(idx) {
+    cancelDrumTurns();
     if (state.loopA == null) {
       state.loopA = idx;
       state.loopB = null;
@@ -6461,6 +6515,7 @@
   }
 
   function clearLoopRange() {
+    cancelDrumTurns();
     cancelLoopReturn();
     state.pickingLoop = false;
     state.loopA = null;
@@ -6468,6 +6523,7 @@
   }
 
   function refreshLoopVisuals() {
+    syncDrumTurnsControl();
     const sections = playbackStructure() || [];
     const first = sections[state.loopA]?.section;
     const last = sections[state.loopB]?.section;
@@ -6494,6 +6550,37 @@
     let bars = 0;
     for (let i = 0; i < Math.min(idx, sections.length); i++) bars += sections[i].bars;
     return bars * 240 / playbackBaseBpm();
+  }
+
+  function readPracticeLoop() {
+    if (currentMode !== "stems" || state.loopA == null || state.loopB == null) return null;
+    const sections = playbackStructure();
+    const first = sections?.[state.loopA]?.section, last = sections?.[state.loopB]?.section;
+    if (!first || !last) return null;
+    return { first, last, speed: Number($("br-tempo-mult").value) };
+  }
+
+  function restorePracticeLoop(saved) {
+    if (!saved || currentMode !== "stems" || state.starting || playbackSelectionTransitionInFlight()) return false;
+    const sections = playbackStructure();
+    const tempo = $("br-tempo-mult");
+    if (!sections?.length || !tempo || typeof saved.first !== "string" || typeof saved.last !== "string" ||
+        !Number.isInteger(saved.speed) ||
+        saved.speed < Number(tempo.min) || saved.speed > Number(tempo.max)) return false;
+    const first = sections.findIndex(s => s.section === saved.first);
+    const last = sections.findIndex(s => s.section === saved.last);
+    if (first < 0 || last < first || sectionStartSecond(first) >= playbackDurationSec()) return false;
+    if (state.started) stopPlayback();
+    clearLoopRange();
+    state.loopA = first;
+    state.loopB = last;
+    if (Number(tempo.value) !== saved.speed) {
+      tempo.value = String(saved.speed);
+      tempo.dispatchEvent(new Event("input"));
+    }
+    seekToPlaybackSecond(sectionStartSecond(first));
+    refreshLoopVisuals();
+    return true;
   }
 
   function jumpToSection(idx) {
@@ -8858,6 +8945,7 @@
   }
 
   function stopPlayback(options = {}) {
+    cancelDrumTurns();
     cancelLoopReturn();
     stopAcidLive();
     window.dispatchEvent(new CustomEvent("band-room:playback-stopped"));
@@ -8921,6 +9009,7 @@
     const btn = $("br-play");
     if (!btn) return;
     btn.dataset.state = s;
+    syncDrumTurnsControl(s);
     syncStemEchoControls(s);
     const context = playbackStartContext();
     if (s === "playing") {
@@ -9020,6 +9109,7 @@
   }
 
   async function switchPlaybackMode(newMode) {
+    cancelDrumTurns();
     if (newMode !== "stems" && newMode !== "synth") return false;
     if (!bandSupportsPlaybackMode(currentBand(), newMode)) {
       applyBandPlaybackModeContract();
@@ -9172,6 +9262,8 @@
       refreshLoopVisuals();
     });
     $("br-stem-play")?.addEventListener("click", togglePlay);
+    $("br-drum-turns")?.addEventListener("click", toggleDrumTurns);
+    syncDrumTurnsControl();
     $("br-echo-play")?.addEventListener("click", togglePlay);
     $("br-echo-duet")?.addEventListener("click", () => performStemEcho(null, "duet"));
     $("br-echo-save")?.addEventListener("click", saveEchoReply);
@@ -9381,6 +9473,11 @@
       const el = $("br-toggle-stem-" + stem);
       if (!el) return;
       el.addEventListener("change", () => {
+        if (drumTurnsSession && !drumTurnsApplyingMix) {
+          const chosen = el.checked;
+          cancelDrumTurns();
+          el.checked = chosen;
+        }
         const player = stemPlayers[stem];
         if (player) {
           player.mute = !el.checked;
@@ -9687,6 +9784,7 @@
     // v105: bulk toggle buttons (all on / all off / defaults / karaoke)
     document.querySelectorAll(".br-toggle-all").forEach((btn) => {
       btn.addEventListener("click", async () => {
+        cancelDrumTurns();
         const action = btn.dataset.toggleAll;
         if (["synth-on", "synth-off", "synth-default"].includes(action)) {
           synthBulkToggleDepth++;
@@ -11234,7 +11332,10 @@
       });
       // Capture key checkbox toggles (mute states)
       document.querySelectorAll('#br-main input[type="checkbox"]').forEach((el) => {
-        if (el.id && !togglePreferenceIsSessionOnly(el.id)) prefs.toggles[el.id] = el.checked;
+        if (el.id && !togglePreferenceIsSessionOnly(el.id)) {
+          const stem = el.id.startsWith("br-toggle-stem-") ? el.id.slice("br-toggle-stem-".length) : null;
+          prefs.toggles[el.id] = drumTurnsSession?.mix[stem] ?? el.checked;
+        }
       });
       // Don't let a band with a fixed palette (HAZAMA) leak its palette-driven
       // instruments / profile / kit / guitar+arp toggles into the GLOBAL prefs —
@@ -12132,7 +12233,7 @@
   // Follow it once after boot, unless the listener has already moved on.
   function prepareLinkedPanel() {
     const hash = window.location.hash;
-    if (!["#br-stems", "#br-stem-echo", "#br-acid-live"].includes(hash) ||
+    if (!["#br-stems", "#br-drum-rehearsal", "#br-stem-echo", "#br-acid-live"].includes(hash) ||
         performance.getEntriesByType?.("navigation")[0]?.type === "back_forward") return null;
     const interaction = new AbortController();
     for (const type of ["pointerdown", "wheel", "keydown"]) {
@@ -12279,6 +12380,8 @@
     window.dispatchEvent(new CustomEvent("band-room:transport-ready", { detail: {
       drumLeadInSecond,
       rehearseDrums,
+      readPracticeLoop,
+      restorePracticeLoop,
       read: () => ({
         position: state.started ? playbackContentElapsedSec() : state.pendingSeekOffsetSec,
         duration: playbackDurationSec(),

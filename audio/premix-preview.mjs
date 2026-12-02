@@ -8,9 +8,55 @@ let readTransport;
 let jumpToPosition;
 let drumLeadInSecond;
 let rehearseDrums;
+let readPracticeLoop;
+let restorePracticeLoop;
 let cue = null;
 const pin = $("br-cue-pin");
 const cueButtons = [$("br-cue-return"), $("br-stem-cue")];
+const saveRehearsal = $("br-save-rehearsal");
+const recallRehearsal = $("br-recall-rehearsal");
+const savedRehearsalStatus = $("br-saved-rehearsal-status");
+const loopParams = ["loopFirst", "loopLast", "loopSpeed"];
+
+function rehearsalKey({ band, song, mode }) {
+  return `br.saved-rehearsal.v1:${encodeURIComponent(band)}:${encodeURIComponent(song)}:${encodeURIComponent(mode)}`;
+}
+
+function validRehearsal(value) {
+  return value && typeof value.first === "string" && value.first &&
+    typeof value.last === "string" && value.last &&
+    Number.isInteger(value.speed) && value.speed >= 50 && value.speed <= 120
+    ? { first:value.first, last:value.last, speed:value.speed } : null;
+}
+
+function storedRehearsal() {
+  if (!selection || selection.mode !== "stems") return null;
+  try {
+    const raw = localStorage.getItem(rehearsalKey(selection));
+    if (raw === null) return null;
+    return validRehearsal(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+function rehearsalLabel(value) {
+  const range = value.first === value.last ? value.first : `${value.first} 〜 ${value.last}`;
+  return `${range} · ${value.speed}%`;
+}
+
+function refreshSavedRehearsal() {
+  if (!saveRehearsal || !recallRehearsal || !savedRehearsalStatus) return;
+  const stems = selection?.mode === "stems";
+  const current = stems ? validRehearsal(readPracticeLoop?.()) : null;
+  const saved = stems ? storedRehearsal() : null;
+  saveRehearsal.hidden = !stems;
+  recallRehearsal.hidden = !stems;
+  saveRehearsal.disabled = !current;
+  recallRehearsal.disabled = !restorePracticeLoop || !saved;
+  savedRehearsalStatus.hidden = !stems || !saved;
+  if (saved) savedRehearsalStatus.textContent = `保存済み: ${rehearsalLabel(saved)}`;
+}
 
 function cueTime(seconds) {
   const tenths = Math.round(seconds * 10);
@@ -44,18 +90,23 @@ function refreshDrumRehearsal() {
   $("br-drum-backing").textContent = start === target ? "曲頭から叩く" : "助走つきで叩く";
 }
 
-window.addEventListener("band-room:loop-change", refreshDrumRehearsal);
+window.addEventListener("band-room:loop-change", () => {
+  refreshDrumRehearsal();
+  refreshSavedRehearsal();
+});
 
 function navigation(band, song, mode) {
   if (selection?.band === band && selection.song === song && selection.mode === mode) return;
-  const dropCue = cue !== null && (selection.band !== band || selection.song !== song);
+  const trackChanged = selection && (selection.band !== band || selection.song !== song);
+  const dropCue = cue !== null && trackChanged;
   selection = { band, song, mode };
   if (dropCue) showCue(null);
   else {
     refreshModeLinks();
     refreshDrumRehearsal();
   }
-  if (dropCue || cue !== null) updateCueAddress(dropCue);
+  refreshSavedRehearsal();
+  if (dropCue || cue !== null || (readTransport && trackChanged && loopParams.some(key => new URL(location.href).searchParams.has(key)))) updateCueAddress(trackChanged);
 }
 
 function refreshModeLinks() {
@@ -91,15 +142,63 @@ function restorePosition(seek) {
   if (query.get("cue") === "1" && seconds <= readTransport().duration) showCue(seconds);
 }
 
+function restoreLinkedLoop() {
+  const requestedBand = query.get("band") || query.get("bandId");
+  const requestedSong = query.get("song") || query.get("songId");
+  if (selection.mode !== "stems" || requestedBand !== selection.band ||
+      requestedSong !== selection.song || query.get("mode") !== selection.mode) return;
+  const [first, last, rawSpeed] = loopParams.map(key => query.get(key));
+  if (loopParams.some(key => query.getAll(key).length !== 1) || !/^\d+$/.test(rawSpeed)) return;
+  const loop = validRehearsal({ first, last, speed:Number(rawSpeed) });
+  if (!loop) return;
+  if (!restorePracticeLoop?.(loop)) return;
+  refreshSavedRehearsal();
+  savedRehearsalStatus.hidden = false;
+  savedRehearsalStatus.textContent = `リンクの練習: ${rehearsalLabel(loop)}`;
+}
+
 window.addEventListener("band-room:transport-ready", ({ detail }) => {
   readTransport = detail.read;
   jumpToPosition = detail.jump;
   drumLeadInSecond = detail.drumLeadInSecond;
   rehearseDrums = detail.rehearseDrums;
+  readPracticeLoop = detail.readPracticeLoop;
+  restorePracticeLoop = detail.restorePracticeLoop;
   pin.disabled = false;
   restorePosition(detail.seek);
   refreshDrumRehearsal();
+  refreshSavedRehearsal();
+  restoreLinkedLoop();
 }, { once:true });
+
+saveRehearsal?.addEventListener("click", () => {
+  const owner = selection;
+  const loop = validRehearsal(readPracticeLoop?.());
+  if (!loop || owner.mode !== "stems") return;
+  try {
+    localStorage.setItem(rehearsalKey(owner), JSON.stringify(loop));
+  } catch {
+    savedRehearsalStatus.hidden = false;
+    savedRehearsalStatus.textContent = "この端末に保存できませんでした。「この位置のリンク」で区間と速さを残せます。";
+    return;
+  }
+  if (selection === owner) refreshSavedRehearsal();
+});
+
+recallRehearsal?.addEventListener("click", () => {
+  const owner = selection;
+  const loop = storedRehearsal();
+  if (!loop || owner.mode !== "stems" || !restorePracticeLoop) return;
+  if (!restorePracticeLoop(loop)) {
+    savedRehearsalStatus.hidden = false;
+    savedRehearsalStatus.textContent = "この区間を呼び出せませんでした。曲の準備ができたらもう一度押してください。";
+    return;
+  }
+  if (selection === owner) {
+    savedRehearsalStatus.hidden = false;
+    savedRehearsalStatus.textContent = `呼び出し: ${rehearsalLabel(loop)}`;
+  }
+});
 
 function stampPosition(url, position, pinned = false) {
   url.searchParams.delete("t");
@@ -135,7 +234,15 @@ function passageUrl(useCue = false) {
     for (const [key, value] of Object.entries(selection)) url.searchParams.set(key, value);
     if (mix) url.searchParams.set("mix", mix);
     if (url.hash && !document.getElementById(url.hash.slice(1))?.getClientRects().length) url.hash = "";
-    stampPosition(url, useCue ? cue : position, useCue);
+    for (const key of loopParams) url.searchParams.delete(key);
+    const loop = selection.mode === "stems" ? validRehearsal(readPracticeLoop?.()) : null;
+    const pinned = cue !== null && (useCue || !!loop);
+    stampPosition(url, pinned ? cue : position, pinned);
+    if (loop) {
+      url.searchParams.set("loopFirst", loop.first);
+      url.searchParams.set("loopLast", loop.last);
+      url.searchParams.set("loopSpeed", String(loop.speed));
+    }
   }
   return url;
 }
@@ -144,6 +251,7 @@ function updateCueAddress(changedTrack = false) {
   if (changedTrack) {
     url.searchParams.delete("t");
     url.searchParams.delete("mix");
+    for (const key of loopParams) url.searchParams.delete(key);
   }
   history.replaceState(history.state, "", url);
 }
@@ -275,5 +383,5 @@ async function boot() {
     }
   }
   $("br-subtitle").textContent = "Tabasco. LIVE · 分離前の仮ミックス";
-  $("br-boot-status").textContent = "release v461 · ライブ原音";
+  $("br-boot-status").textContent = "release v462 · ライブ原音";
 }

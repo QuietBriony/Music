@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v461 compact)
+# Band Room - Changelog (v65 -> v462 compact)
+
+## v462 — 2026-12-03
+
+選んだ区間で録音のドラムとドラム抜き伴奏を1周ずつ交代できます。曲ごとに練習区間と速度を保存でき、「この位置のリンク」から別の端末でも同じ区間を開けます。共通PWA hazama-fm-v462。
 
 ## v461 — 2026-11-29
 
@@ -191,7 +195,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v461. Latest Band Room runtime change: v461 (loop rehearsal). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v462. Latest Band Room runtime change: v462 (drum practice turns and recall). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

@@ -35,36 +35,60 @@ const release = readFileSync("sw.js", "utf8").match(/const VERSION = "hazama-fm-
 assert.ok(preview.includes(`release ${release} · ライブ原音`), "Original and practice should show the same release");
 
 // Exercise the same activation handlers used by the native links and share sheet.
-async function checkPassageLink(input, expectedSeek, expectedCue = null) {
+async function checkPassageLink(input, expectedSeek, expectedCue = null, expectedLoop = null) {
   const location = new URL(input, "https://test/Music/band-room");
   const handlers = {}, links = ["original", "stems", "synth"].map(mode => ({
     dataset: { mode }, setAttribute() {}, removeAttribute() {}
   }));
   const nav = { addEventListener(type, fn) { handlers[type] = fn; } };
   const pin = { setAttribute(k,v) { this[k]=v; }, addEventListener(_,fn) { this.click=fn; } };
+  const control = () => ({ hidden:true, disabled:true, addEventListener(_, fn) { this.click=fn; } });
+  const saveRehearsal = control(), recallRehearsal = control(), savedStatus = { hidden:true };
   const back = { hidden:true, addEventListener(_,fn) { this.click=fn; } };
   const practiceBack = { ...back };
   const rehearsal = { hidden:true }, loopLink = {}, reference = { ...back }, backing = { ...back }, times = {};
-  let drumLoop = null;
+  let drumLoop = null, practiceLoop = null;
   let rehearsed;
-  let restored, shared, jumped, position = 59.32;
+  let restored, restoredLoop, shared, jumped, position = 59.32;
+  const storage = new Map();
   const button = { addEventListener(type, fn) { handlers.share = fn; } };
   const document = { documentElement:{ dataset:{ brSurface:"practice" } },
     getElementById: id => ({"br-listening-mode":nav, "br-cue-pin":pin, "br-cue-return":back, "br-stem-cue":practiceBack,
-      "br-loop-practice":loopLink, "br-drum-rehearsal":rehearsal, "br-drum-reference":reference, "br-drum-backing":backing, "br-rehearsal-times":times})[id], querySelectorAll: () => links,
+      "br-loop-practice":loopLink, "br-drum-rehearsal":rehearsal, "br-drum-reference":reference, "br-drum-backing":backing, "br-rehearsal-times":times,
+      "br-save-rehearsal":saveRehearsal, "br-recall-rehearsal":recallRehearsal, "br-saved-rehearsal-status":savedStatus})[id], querySelectorAll: () => links,
     querySelector: selector => selector === "[data-share-link]" ? button : {} };
   vm.runInNewContext(preview.replace(/^import [^\n]+\n/, ""), {
     document, location, URL, URLSearchParams, clearTimeout() {}, setTimeout() {},
     history:{replaceState(_state,_title,url) { location.href=url.href; }},
     navigator:{ share: async ({url}) => { shared = new URL(url); } },
+    localStorage:{ getItem:key => storage.get(key) ?? null, setItem:(key,value) => storage.set(key,value), removeItem:key => storage.delete(key) },
     window:{ addEventListener(type, fn) { handlers[type] = fn; } }
   });
   const select = (band, song, mode) => handlers["band-room:selection"]({detail:{band, song, mode}});
   select("tabasco", "hey", "stems");
   handlers["band-room:transport-ready"]({detail:{ read:() => ({ position, duration:240, drumLoop }),
     drumLeadInSecond:t => Math.max(0,t-4), rehearseDrums:(t,b) => { rehearsed=[t,b]; },
+    readPracticeLoop:() => practiceLoop,
+    restorePracticeLoop:loop => { restoredLoop = loop; practiceLoop = loop; return true; },
     seek:t => { restored=t; }, jump:t => { jumped=t; } }});
   assert.equal(restored, expectedSeek);
+  if (expectedLoop) {
+    assert.deepEqual(JSON.parse(JSON.stringify(restoredLoop)), expectedLoop);
+    assert.match(savedStatus.textContent, new RegExp(`${expectedLoop.first}.*${expectedLoop.last}.*${expectedLoop.speed}%`));
+  } else assert.equal(restoredLoop, undefined);
+  assert.equal(saveRehearsal.disabled, practiceLoop === null);
+  if (!expectedLoop) {
+    practiceLoop = { first:"verse", last:"chorus", speed:80 };
+    handlers["band-room:loop-change"]();
+    assert.equal(saveRehearsal.disabled, false);
+    saveRehearsal.click();
+    assert.equal(recallRehearsal.disabled, false);
+    practiceLoop = null;
+    handlers["band-room:loop-change"]();
+    recallRehearsal.click();
+    assert.deepEqual(JSON.parse(JSON.stringify(restoredLoop)), { first:"verse", last:"chorus", speed:80 });
+    assert.match(savedStatus.textContent, /呼び出し.*verse.*chorus.*80%/);
+  }
   assert.equal(back.hidden, expectedCue === null);
   assert.equal(practiceBack.hidden, back.hidden);
   assert.equal(rehearsal.hidden, expectedCue === null || expectedCue >= 240);
@@ -80,6 +104,7 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null) {
     assert.equal(jumped, expectedCue);
   }
   select("tabasco", "electric-sheep", "stems");
+  assert.equal(recallRehearsal.disabled, true, "Saved rehearsal is scoped to its recording");
   assert.equal(rehearsal.hidden,true);
   drumLoop = {start:24, label:"chorus"};
   handlers["band-room:loop-change"]();
@@ -92,6 +117,8 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null) {
   assert.equal(rehearsal.hidden,true);
   assert.equal(loopLink.hidden,true);
   assert.equal(back.hidden, true);
+  practiceLoop = { first:"intro", last:"outro", speed:120 };
+  handlers["band-room:loop-change"]();
   const stamp = (link, type) => {
     link.href = new URL(link.href, location).href;
     handlers[type]({target:{closest: () => link}});
@@ -111,10 +138,18 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null) {
   await handlers.share();
   assert.equal(shared.searchParams.get("song"), "electric-sheep");
   assert.equal(shared.searchParams.get("mode"), "stems");
+  assert.equal(shared.searchParams.get("t"), "59.3");
+  assert.equal(shared.searchParams.get("loopFirst"), "intro");
+  assert.equal(shared.searchParams.get("loopLast"), "outro");
+  assert.equal(shared.searchParams.get("loopSpeed"), "120");
+  assert.equal(shared.searchParams.get("cue"), "1");
+  practiceLoop = null;
+  await handlers.share();
   assert.equal(shared.searchParams.get("t"), "62.5");
-  assert.equal(shared.searchParams.has("cue"), false);
+  assert.equal(shared.searchParams.has("cue"), false, "A plain timestamp still shares the current playback position");
   select("hazama", "still-moving", "stems");
   assert.equal(back.hidden, true);
+  assert.equal(saveRehearsal.hidden, false);
   assert.equal(location.searchParams.has("t"), false);
   assert.equal(stamp(links[0], "contextmenu").has("t"), false, "Another recording starts at its own beginning");
 }
@@ -130,6 +165,18 @@ for (const [params, expected, cue] of [
   ["band=tabasco&song=hey&mode=stems&t=Infinity", undefined],
   ["band=tabasco&song=hey&mode=stems", undefined]
 ]) await checkPassageLink("?" + params, expected, cue);
+await checkPassageLink(
+  "?band=tabasco&song=hey&mode=stems&t=12&loopFirst=verse&loopLast=chorus&loopSpeed=75",
+  12, null, { first:"verse", last:"chorus", speed:75 }
+);
+await checkPassageLink(
+  "?band=tabasco&song=missing&mode=stems&loopFirst=verse&loopLast=chorus&loopSpeed=75",
+  undefined
+);
+await checkPassageLink(
+  "?band=tabasco&song=hey&mode=stems&loopFirst=verse&loopLast=chorus&loopSpeed=fast",
+  undefined
+);
 for (const [url, expected] of [
   ["https://test/band-room.html", "original"],
   ["https://test/band-room.html?band=tabasco&song=hey", "original"],

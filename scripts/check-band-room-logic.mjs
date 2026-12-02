@@ -31,7 +31,7 @@ const source = readFileSync("band-room.js", "utf8");
     const seeks = [];
     const state = { started:true, songData:{}, loopA:1, loopB:2 };
     const ctx = { state, currentMode:"stems", requestAnimationFrame(fn){ callback=fn; return ++queued; },
-      cancelAnimationFrame(){}, sectionStartSecond:idx => idx * 8, seekToPlaybackSecond:sec => seeks.push(sec) };
+      cancelAnimationFrame(){}, cancelDrumTurns(){}, sectionStartSecond:idx => idx * 8, seekToPlaybackSecond:sec => seeks.push(sec) };
     vm.runInNewContext(code, ctx);
     ctx.queueLoopReturn(); ctx.queueLoopReturn();
     assert.equal(queued, 1);
@@ -50,6 +50,7 @@ const source = readFileSync("band-room.js", "utf8");
   const events = [];
   const fixture = {
     state:{loopA:1, loopB:2}, currentMode:"stems", stemPlaybackAnchor:{at:4,offset:7,rate:0.5},
+    drumTurnsSession:null, cancelDrumTurns() {},
     Tone:{now:() => now}, sectionStartSecond:i => i * 8,
     seekToPlaybackSecond:(offset, options) => events.push([offset, options.stemBoundary]),
     clearLoopRange:() => events.push("clear"), refreshLoopVisuals() {}
@@ -65,6 +66,29 @@ const source = readFileSync("band-room.js", "utf8");
   assert.deepEqual(events.splice(0), [[8,25]], "The last audible section can end before the score does");
   assert.equal(fixture.followRecordedLoop(7), false);
   assert.deepEqual(events, ["clear"], "Do not cycle a section entirely beyond the audio");
+}
+// Hands-free drum turns use the same recorded boundary, never replace the
+// selected range, and restore the pre-session manual mix on every exit path.
+{
+  const practice = source.slice(source.indexOf("  let stemPracticeReady = false;"), source.indexOf("  function shareableStemMix()"));
+  assert.match(practice, /mix: Object\.fromEntries\(STEM_NAMES/,
+    "Starting a turn session snapshots the manual stem choices before its temporary mix");
+  assert.match(practice, /seekToPlaybackSecond\(loop\.start\)/,
+    "The explicit button starts at the inclusive loop head");
+  assert.match(practice, /!await startPlayback[\s\S]*cancelDrumTurns\(\)/,
+    "A failed audio start restores the previous mix");
+  assert.match(source, /if \(drumTurnsSession\) setDrumTurnsTurn\(drumTurnsSession\.turn === "recording" \? "player" : "recording"\);\s*seekToPlaybackSecond\(start, \{ stemBoundary:/,
+    "Each recorded wrap changes turns before returning on the shared audio boundary");
+  assert.match(source, /function clearLoopRange\(\) \{\s*cancelDrumTurns\(\)/,
+    "Replacing or clearing the range cancels hands-free practice");
+  assert.match(source, /function stopPlayback\(options = \{\}\) \{\s*cancelDrumTurns\(\)/,
+    "STOP cancels hands-free practice");
+  assert.match(source, /async function switchPlaybackMode\(newMode\) \{\s*cancelDrumTurns\(\)/,
+    "Mode changes cancel hands-free practice");
+  assert.match(source, /async function switchToSong\(songId, options = \{\}\) \{\s*cancelDrumTurns\(\)/,
+    "Song changes cancel hands-free practice");
+  assert.match(source, /\$\("br-drum-turns"\)\?\.addEventListener\("click", toggleDrumTurns\)/,
+    "The parent-provided control is bound without creating replacement markup");
 }
 // Legacy mixer preferences and comparison slots contained the song position.
 {
@@ -328,8 +352,8 @@ assert.equal(normalizedDrumFloorSection("verse-1"), "verse");
 
 const migratePrefsForCurrentMix = windowMock.BandRoomTestHooks?.migratePrefsForCurrentMix;
 assert.equal(typeof migratePrefsForCurrentMix, "function", "migratePrefsForCurrentMix should be exposed");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-291-loop-rehearsal", "Band Room should expose the current app version");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v461", "Band Room should expose the current user-facing release version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-292-drum-turns", "Band Room should expose the current app version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v462", "Band Room should expose the current user-facing release version");
 assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_STORAGE_SCHEMA_VERSION, 2, "Band Room should expose the current storage schema version");
 const performanceBpm = windowMock.BandRoomTestHooks.transcribedPerformanceBpm;
 const originalCeiling = windowMock.BandRoomTestHooks.originalOutputCeiling;
@@ -974,14 +998,14 @@ assert.match(verticalRoomPreset, /warmth:\s*12/, "vertical-room should add floor
 assert.match(verticalRoomPreset, /loudness:\s*-1/, "vertical-room should not raise startup loudness");
 assert.doesNotMatch(verticalRoomPreset, /synth_profile|chord_instrument|bass_instrument|guitar_instrument|voice_instrument|kit_source|guitar_on/, "vertical-room should be mastering-only and not alter AI instruments");
 assert.match(html, /data-preset="vertical-room">live room<\/button>/, "Band Room should expose the live-room preset button");
-assert.match(html, /band-room\.css\?v=br-112/, "Band Room HTML should reference the current CSS cache marker");
-assert.match(html, /band-room\.js\?v=br-291/, "Band Room HTML should reference the current JS cache marker");
+assert.match(html, /band-room\.css\?v=br-113/, "Band Room HTML should reference the current CSS cache marker");
+assert.match(html, /band-room\.js\?v=br-292/, "Band Room HTML should reference the current JS cache marker");
 const swVersion = sw.match(/const VERSION = "(hazama-fm-v\d+)";/)?.[1];
 const latestChangelogVersion = changelog.match(/hazama-fm-v\d+/)?.[0];
 assert.match(swVersion || "", /^hazama-fm-v\d+$/, "Service worker should carry a well-formed cache version");
 assert.equal(swVersion, latestChangelogVersion, "Service worker cache version should match the latest changelog entry");
-assert.match(sw, /band-room\.css\?v=br-112/, "Service worker should precache the current Band Room CSS marker");
-assert.match(sw, /band-room\.js\?v=br-291/, "Service worker should precache the current Band Room JS marker");
+assert.match(sw, /band-room\.css\?v=br-113/, "Service worker should precache the current Band Room CSS marker");
+assert.match(sw, /band-room\.js\?v=br-292/, "Service worker should precache the current Band Room JS marker");
 // v344: AI synth timbre uplift (bass sub / voice 3rd-formant+body / chord fat+filter-LFO / polish-bus body)
 assert.match(source, /sub\.triggerAttackRelease\(f, dur, time/, "AI bass should layer a clean sub-oscillator for body (v344)");
 assert.match(source, /const formant3 = new Tone\.Filter/, "AI vocal should add a 3rd formant for presence (v344)");
@@ -1220,7 +1244,7 @@ assert.deepEqual({ ...windowMock.BandRoomTestHooks.practiceStemToggleState("drum
     state: { songData: { bpm: 120 }, get started() { return started; } }, stemPracticeReady: true,
     get currentMode() { return mode; }, playbackSelectionTransitionInFlight: () => busy,
     playbackDurationSec: () => 212, transcribedPerformanceBpm: data => data.bpm,
-    clearLoopRange() {}, refreshLoopVisuals() {}, cancelLoopReturn: () => calls.push("cancel pending return"),
+    clearLoopRange() {}, refreshLoopVisuals() {}, cancelDrumTurns() {}, cancelLoopReturn: () => calls.push("cancel pending return"),
     playbackStructure: () => [{section:"intro"}, {section:"chorus"}], sectionStartSecond: i => i * 24,
     applyStemPracticePart: p => calls.push(p),
     seekToPlaybackSecond: t => calls.push(t), startPlayback: () => calls.push("start")
@@ -2060,6 +2084,7 @@ assert.equal(durationShortfalls.length, 0,
 
 const linkedPanelBoot = source.match(/  function prepareLinkedPanel\(\) \{[\s\S]*?\n  \}/)?.[0];
 assert.ok(linkedPanelBoot, "Explicit song links should reveal their panel after boot");
+assert.ok(linkedPanelBoot.includes('"#br-drum-rehearsal"'), "The saved section link reveals its practice controls after the song loads");
 assert.doesNotMatch(source.replace(linkedPanelBoot, ""), /scrollIntoView/, "Only an explicit panel link may scroll the page. Lyrics auto-follow must scroll the lyrics panel only.");
 
 // v360 (health-review — close the audio-cost-gate blind spot): check-audio-cost-gates.mjs
@@ -2186,4 +2211,29 @@ assert.doesNotMatch(source.replace(linkedPanelBoot, ""), /scrollIntoView/, "Only
     "v387: the bassline build site must ensure the lazy glue before building");
 }
 
+// A saved rehearsal validates against the loaded score before touching sound or tempo.
+{
+  const state = { started: true, starting: false, loopA: 0, loopB: 0 };
+  const actions = [];
+  const tempo = { min: "50", max: "120", value: "100", dispatchEvent: e => actions.push(e.type) };
+  const fixture = {
+    state, currentMode: "stems", $: () => tempo, Event,
+    playbackSelectionTransitionInFlight: () => false,
+    playbackStructure: () => [{section:"intro"}, {section:"verse"}, {section:"chorus"}],
+    sectionStartSecond: idx => idx * 8, playbackDurationSec: () => 30,
+    stopPlayback() { actions.push("stop"); state.started = false; },
+    clearLoopRange() { actions.push("clear"); state.loopA = state.loopB = null; },
+    seekToPlaybackSecond: seconds => actions.push(seconds), refreshLoopVisuals() {}
+  };
+  vm.runInNewContext(sourceSection("function readPracticeLoop(", "function jumpToSection("), fixture);
+  const saved = { first:"verse", last:"chorus", speed:80 };
+  for (const bad of [{...saved, first:"missing"}, {...saved, last:"intro"}, {...saved, speed:121}, {...saved, speed:"80"}]) {
+    assert.equal(fixture.restorePracticeLoop(bad), false);
+  }
+  assert.deepEqual(actions, []);
+  assert.equal(fixture.restorePracticeLoop(saved), true);
+  assert.deepEqual(actions, ["stop", "clear", "input", 8]);
+  assert.deepEqual({ ...fixture.readPracticeLoop() }, saved);
+  assert.equal(state.started, false);
+}
 console.log("Band Room logic check passed (Tabasco fallback 7 songs; timed lyrics 5 songs)");
