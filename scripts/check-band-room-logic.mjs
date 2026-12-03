@@ -187,6 +187,37 @@ sandbox.globalThis = sandbox;
 
 vm.runInNewContext(source, sandbox, { filename: "band-room.js" });
 
+// A held pad catches the attack once. An independent keyboard activation still works.
+{
+  const start = source.indexOf("  function bindStemEchoPad(");
+  const end = source.indexOf("  async function performStemEcho(", start);
+  assert.ok(start >= 0 && end > start);
+  const hits = [];
+  const scope = { performStemEcho: part => hits.push(part) };
+  vm.runInNewContext(source.slice(start, end), scope);
+  const listeners = new Map();
+  const pad = { dataset: { stemEcho: "drums" }, disabled: false,
+    addEventListener(type, handler) { listeners.set(type, handler); } };
+  scope.bindStemEchoPad(pad);
+  listeners.get("pointerdown")({button: 2});
+  assert.equal(hits.length, 0);
+  listeners.get("pointerdown")({button: 0});
+  assert.deepEqual(hits, ["drums"], "Play before physical release");
+  listeners.get("click")({detail: 0});
+  listeners.get("click")({detail: 1});
+  assert.equal(hits.length, 2, "A keyboard click must not re-arm the pending pointer click");
+  listeners.get("click")({detail: 1});
+  assert.equal(hits.length, 3, "Click-only input still works");
+  listeners.get("pointerdown")({button: 0});
+  listeners.get("pointercancel")({});
+  listeners.get("click")({detail: 1});
+  assert.equal(hits.length, 5, "A cancelled gesture cannot swallow the next activation");
+  pad.disabled = true;
+  listeners.get("pointerdown")({button: 0});
+  listeners.get("click")({detail: 0});
+  assert.equal(hits.length, 5);
+}
+
 // A reply follows the source clock, even at a different tempo. Only an explicit
 // save replaces the last take for that song; failed writes leave the draft usable.
 {
@@ -352,8 +383,8 @@ assert.equal(normalizedDrumFloorSection("verse-1"), "verse");
 
 const migratePrefsForCurrentMix = windowMock.BandRoomTestHooks?.migratePrefsForCurrentMix;
 assert.equal(typeof migratePrefsForCurrentMix, "function", "migratePrefsForCurrentMix should be exposed");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-292-drum-turns", "Band Room should expose the current app version");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v462", "Band Room should expose the current user-facing release version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-293-echo-pads", "Band Room should expose the current app version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v463", "Band Room should expose the current user-facing release version");
 assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_STORAGE_SCHEMA_VERSION, 2, "Band Room should expose the current storage schema version");
 const performanceBpm = windowMock.BandRoomTestHooks.transcribedPerformanceBpm;
 const originalCeiling = windowMock.BandRoomTestHooks.originalOutputCeiling;
@@ -999,13 +1030,13 @@ assert.match(verticalRoomPreset, /loudness:\s*-1/, "vertical-room should not rai
 assert.doesNotMatch(verticalRoomPreset, /synth_profile|chord_instrument|bass_instrument|guitar_instrument|voice_instrument|kit_source|guitar_on/, "vertical-room should be mastering-only and not alter AI instruments");
 assert.match(html, /data-preset="vertical-room">live room<\/button>/, "Band Room should expose the live-room preset button");
 assert.match(html, /band-room\.css\?v=br-113/, "Band Room HTML should reference the current CSS cache marker");
-assert.match(html, /band-room\.js\?v=br-292/, "Band Room HTML should reference the current JS cache marker");
+assert.match(html, /band-room\.js\?v=br-293/, "Band Room HTML should reference the current JS cache marker");
 const swVersion = sw.match(/const VERSION = "(hazama-fm-v\d+)";/)?.[1];
 const latestChangelogVersion = changelog.match(/hazama-fm-v\d+/)?.[0];
 assert.match(swVersion || "", /^hazama-fm-v\d+$/, "Service worker should carry a well-formed cache version");
 assert.equal(swVersion, latestChangelogVersion, "Service worker cache version should match the latest changelog entry");
 assert.match(sw, /band-room\.css\?v=br-113/, "Service worker should precache the current Band Room CSS marker");
-assert.match(sw, /band-room\.js\?v=br-292/, "Service worker should precache the current Band Room JS marker");
+assert.match(sw, /band-room\.js\?v=br-293/, "Service worker should precache the current Band Room JS marker");
 // v344: AI synth timbre uplift (bass sub / voice 3rd-formant+body / chord fat+filter-LFO / polish-bus body)
 assert.match(source, /sub\.triggerAttackRelease\(f, dur, time/, "AI bass should layer a clean sub-oscillator for body (v344)");
 assert.match(source, /const formant3 = new Tone\.Filter/, "AI vocal should add a 3rd formant for presence (v344)");

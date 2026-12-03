@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+Band Room v463。共通PWA hazama-fm-v463、band-room.js?v=br-293、band-room.css?v=br-113、audio/premix-preview.mjs?v=26。ライブエコーはパッドの押下で音を拾い、キーボードは標準ボタンの操作を使う。
+
 Band Room v462の交代練習は録音の区間境界に合わせて既存の4パートを切り替える。共通PWA hazama-fm-v462、band-room.js?v=br-292、band-room.css?v=br-113、audio/premix-preview.mjs?v=25。
 練習リンクの区間を復元してから、表示された交代パネルにフォーカスする。読み込み中に聴き手がスクロールや入力をした場合は、その位置を保つ。
 

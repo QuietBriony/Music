@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+Band Room v463 / hazama-fm-v463 / band-room.js?v=br-293 / band-room.css?v=br-113 / audio/premix-preview.mjs?v=26。Heyのライブエコーで短くタップした時と長押しした時の最初の返りを聴き比べる。指を離しても新しいエコーが掛からず、EnterとSpaceではそれぞれ1回掛かることを確認する。
+
 Band Room v462 / hazama-fm-v462 / band-room.js?v=br-292 / band-room.css?v=br-113 / audio/premix-preview.mjs?v=25。原速と速度変更、2周分の音とパートの交代、手動変更・STOP、保存後の再訪、別曲・別端末のリンク、PWA更新を確認する。
 
 Band Room v461 / hazama-fm-v461 / band-room.js?v=br-291 / band-room.css?v=br-112 / audio/premix-preview.mjs?v=24。反復区間でお手本と伴奏を順に再生し、伴奏の助走は初回のみ、解除後は元の固定位置を使えることを確認する。 助走後の最初と次の周を録音の開始時刻で計測し、速さを変えた場合も拍に戻ることを確認する。
