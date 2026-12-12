@@ -104,9 +104,21 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
 #full-score-line-list button{text-align:left;display:grid;gap:3px;padding:9px 12px;background:#fffdf8;overflow-wrap:anywhere}
 #full-score-line-list button[aria-current=true]{background:#edf3e9;box-shadow:inset 3px 0 #285d47}
 #full-score-line-list small{font-weight:400;color:#485d50}
+#full-score-line-list .line-meaning{font-size:.8rem;line-height:1.45;font-weight:400;color:#514c40}
 #full-score-lyric-status{display:none}#full-score-phrase-state{display:block;font-size:.65rem;color:var(--muted);line-height:1.35}
 #full-score-dialog[data-focus=true] #full-score-lyric-current,#full-score-lyric-current{font-size:1rem;line-height:1.4;margin:2px 0}
 #full-score-lyric-reading{font-size:.8rem;color:#435a45;line-height:1.4;margin:1px 0}
+#full-score-dialog #full-score-lyric-next[data-cue]:not([hidden]){
+ display:flex;align-items:baseline;gap:6px;margin:4px 0 0;
+ font-size:.87rem;line-height:1.35;color:#3d5949
+}
+#full-score-cue-label:not(:empty){flex:none;padding:1px 6px;border-radius:5px;background:#d2e1d1;color:#234d3c;font-size:.72rem;font-weight:650}
+#full-score-cue-text{min-width:0}
+@media(min-width:360px) and (min-height:640px){
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] #full-score-lyric-current{font-size:1.15rem}
+ #full-score-dialog[data-instrument=sanshin] #full-score-lyric-reading{font-size:.9rem}
+ #full-score-dialog[data-instrument=sanshin] #full-score-lyric-next[data-cue]:not([hidden]){font-size:.95rem}
+}
 .sheet-lyric-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px;flex:0 0 auto;min-width:0}.sheet-lyric-actions[hidden]{display:none}
 .sheet-lyric-actions button{min-height:44px;min-width:44px;padding:6px 8px;font-size:.75rem;white-space:nowrap}
 .sheet-lyric-actions [data-score-phrase-inline]:not([hidden]){display:block;background:#fffdf8;border-color:#76966d}
@@ -123,11 +135,24 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
  #full-score-mic-adjust:not([hidden]){padding-block:0}
 }
 @media(max-width:650px){.sheet-lyric-copy{flex-basis:100%}.sheet-lyric-actions{width:100%}.sheet-lyric-actions [data-score-phrase]{flex:1}.sheet-lyric-actions button{font-size:.72rem;padding-inline:6px}}
+@media(min-width:740px) and (min-height:600px){
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-controls{grid-template-columns:minmax(240px,2fr) minmax(360px,3fr);column-gap:16px}
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-input{grid-column:1/-1;grid-template-columns:90px minmax(180px,1fr) minmax(0,2fr)}
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] #full-score-live{grid-column:auto}
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] #full-score-lyrics{padding:10px 18px}
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] #full-score-lyric-current{font-size:1.4rem}
+ #full-score-dialog[data-instrument=sanshin] #full-score-lyric-reading{font-size:1rem}
+ #full-score-dialog[data-instrument=sanshin] #full-score-lyric-next[data-cue]:not([hidden]){font-size:1.08rem}
+ #full-score-dialog[data-instrument=sanshin] :is(#full-score-phrase-state,#full-score-choose-line span,#full-score-cue-label){font-size:.83rem}
+ #full-score-dialog[data-instrument=sanshin] :is(.sheet-buttons button,.sheet-lyric-actions button,#full-score-note-tone){font-size:.87rem;min-height:48px}
+}
 @media(max-height:500px) and (orientation:landscape){
  #full-score-dialog[data-instrument=sanshin] #full-score-lyrics{flex-wrap:nowrap;gap:10px;padding:4px max(10px,var(--practice-safe-right,0px)) 4px max(10px,var(--practice-safe-left,0px))}
  .sheet-lyric-copy{flex:1 1 0}.sheet-lyric-actions{flex:0 0 auto;width:auto}
  #full-score-dialog[data-instrument=sanshin] #full-score-lyric-current{font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
  #full-score-lyric-reading{font-size:.7rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+ #full-score-dialog #full-score-lyric-next[data-cue]:not([hidden]){font-size:.76rem;margin:2px 0 0}
+ #full-score-cue-label:not(:empty){font-size:.66rem;padding:0 4px}
  #full-score-phrase-state{font-size:.6rem}.sheet-lyric-actions button{font-size:.7rem;padding-inline:6px}
  #full-score-accepted{grid-column:auto;font-size:.7rem}
  #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-input{grid-template-columns:80px minmax(140px,190px) minmax(0,1fr)}

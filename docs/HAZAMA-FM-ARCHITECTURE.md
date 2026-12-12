@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+2026-12-12 練習PWA v56。三線の全画面工工四では、譜面に連動する歌詞の下に歌い出しや次の行を表示。「2回ずつ進む」は1回目に反復、2回目に次の歌詞か練習終了を案内します。「行を選ぶ」に既存の対訳を併記。曲や歌詞の追加はありません。
+
 Band Room v463。共通PWA hazama-fm-v463、band-room.js?v=br-293、band-room.css?v=br-113、audio/premix-preview.mjs?v=26。ライブエコーはパッドの押下で音を拾い、キーボードは標準ボタンの操作を使う。
 
 Band Room v462の交代練習は録音の区間境界に合わせて既存の4パートを切り替える。共通PWA hazama-fm-v462、band-room.js?v=br-292、band-room.css?v=br-113、audio/premix-preview.mjs?v=25。

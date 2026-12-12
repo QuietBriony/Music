@@ -1,5 +1,5 @@
 import {lyricManualLine} from '../practice/lyrics.mjs';
-import {scoreSungLines,adjacentSungLine} from '../practice/full-score-support.mjs';
+import {scoreSungLines,adjacentSungLine,sungLineCue} from '../practice/full-score-support.mjs';
 import {packLyricRecord,migratePresetCopy} from '../practice/lyric-storage.mjs';
 import {createHash} from 'node:crypto';
 import {lyricPhraseRange} from '../practice/score-lyrics.mjs';
@@ -98,7 +98,7 @@ await assert.rejects(()=>readLyricFile({size:80001,text:async()=>{throw new Erro
 await assert.rejects(()=>readLyricFile({size:20001,text:async()=> 'x'.repeat(20001)}),/2万字/);
 await assert.rejects(()=>readLyricFile({size:5,text:async()=> '\0binary'}),/UTF-8/);
 await assert.rejects(()=>readLyricFile({size:5,text:async()=> '\uFFFD'}),/UTF-8/);
-const sw=readFileSync('practice/sw.js','utf8');for(const path of ['lyric-notes.mjs?v=55','songs/learning-provenance.json','progress.mjs?v=55','songs/tokiyo-study.json','session.css?v=55','lyrics.mjs?v=55','lyric-presets.mjs?v=55','songs/lyrics-provenance.json','polyphonic.mjs?v=55'])assert.ok(sw.includes(path),path);
+const sw=readFileSync('practice/sw.js','utf8');for(const path of ['lyric-notes.mjs?v=56','songs/learning-provenance.json','progress.mjs?v=56','songs/tokiyo-study.json','session.css?v=56','lyrics.mjs?v=56','lyric-presets.mjs?v=56','songs/lyrics-provenance.json','polyphonic.mjs?v=56'])assert.ok(sw.includes(path),path);
 
 const ahaData=ahaMidi(),ahaModel=parseMidi(ahaData),ahaScore=scoreNotes(ahaModel,ahaModel.groups[0].id,'sanshin').notes,aha=LYRIC_PRESETS['song:aha'];
 assert.deepEqual(Buffer.from(ahaData),readFileSync('practice/songs/aha.mid'),'The generated elementary Aha score is reproducible');
@@ -180,4 +180,17 @@ assert.equal(adjacentSungLine(ahaScore,ahaSheet,sung[1].end,-1).line,1,'Interlud
 assert.equal(adjacentSungLine(ahaScore,ahaSheet,sung[3].start,1),null);
 assert.equal(adjacentSungLine(ahaScore,{...ahaSheet,manualLine:2},0,-1).line,1);
 assert.deepEqual(scoreSungLines(ahaScore,{...ahaSheet,presetTiming:false}),[],'Personal timing is never assigned inferred score positions');
+assert.equal(sungLineCue([],{index:0}),null);
+assert.deepEqual(sungLineCue(sung,{index:0}),{label:'歌い出し',text:sung[0].text});
+assert.equal(sungLineCue(sung,{index:sung[0].start}).text,sung[1].text);
+assert.equal(sungLineCue(sung,{index:sung[1].end}).text,sung[2].text);
+assert.equal(sungLineCue(sung,{index:sung[3].start}),null);
+const oneLine={...sung[0],index:sung[0].start,loop:true,rounds:1};
+assert.equal(sungLineCue(sung,oneLine).text,'この行をもう一度');
+assert.equal(sungLineCue(sung,{...oneLine,previewLine:0}).label,'試聴後');
+assert.equal(sungLineCue(sung,{...oneLine,drilling:true,rounds:0}).text,'この行をもう一度');
+assert.equal(sungLineCue(sung,{...oneLine,drilling:true}).text,sung[1].text);
+assert.equal(sungLineCue(sung,{...oneLine,...sung[3],index:sung[3].start,drilling:true}).text,'練習終了');
+assert.equal(sungLineCue(sung,{...oneLine,end:sung[1].end}),null,'Free loops do not imply a sung-line destination');
+assert.equal(sungLineCue(sung,{...oneLine,done:true}),null);
 console.log('Practice session: lyric parsing, verified sung-line loops, line navigation, compact preset storage/migration, private edits and PWA coverage PASS');

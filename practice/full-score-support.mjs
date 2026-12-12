@@ -1,5 +1,5 @@
-import {centsFrom,noteName} from './music.mjs?v=55';
-import {lyricPhraseRange} from './score-lyrics.mjs?v=55';
+import {centsFrom,noteName} from './music.mjs?v=56';
+import {lyricPhraseRange} from './score-lyrics.mjs?v=56';
 
 // Only verified bundled positions can move the musical playhead. Personal text
 // and custom timing retain their existing manual controls without inferred notes.
@@ -16,6 +16,23 @@ export function adjacentSungLine(notes,sheet,index,delta){
  const current=manual>=0?manual:lines.findIndex(r=>index>=r.start&&index<r.end);
  if(current>=0)return lines[current+delta]||null;
  return delta>0?lines.find(r=>r.start>index)||null:[...lines].reverse().find(r=>r.end<=index)||null;
+}
+
+// Describe the actual destination, not just the next row in the lyric file.
+// Only the microphone drill advances beyond a one-line loop.
+export function sungLineCue(lines,state){
+ if(!lines.length||state.done)return null;
+ if(state.previewLine!=null)return {label:'試聴後',text:'この行の頭へ'};
+ if(state.loop){
+  const row=lines.find(r=>r.start===state.start&&r.end===state.end);
+  if(!row)return null;
+  if(!state.drilling||!state.rounds)return {label:'次',text:'この行をもう一度'};
+  const next=lines[lines.indexOf(row)+1];
+  return next?{label:'次',text:next.text}:{label:'このあと',text:'練習終了'};
+ }
+ const next=lines.find(r=>r.start>state.index);
+ if(!next)return null;
+ return {label:next===lines[0]?'歌い出し':'次',text:next.text};
 }
 
 // A user-initiated range change can keep an already open capture. Rebase the

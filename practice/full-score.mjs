@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=55';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=55';
-import {scoreSungLines,adjacentSungLine,ListeningDisplay} from './full-score-support.mjs?v=55';
+import { noteName } from './music.mjs?v=56';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=56';
+import {scoreSungLines,adjacentSungLine,sungLineCue,ListeningDisplay} from './full-score-support.mjs?v=56';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.
@@ -56,6 +56,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
   const phrase=()=>state?.instrument==='sanshin'?lyricPhraseRange(state.notes,sheet,state.index):null;
   const repeating=range=>!!range&&state.loop===true&&state.start===range.start&&state.end===range.end;
   const picker=$('line-picker'),chooseLine=$('choose-line');
+  let fallbackNext='';
   chooseLine.onclick=()=>{
     const lines=scoreSungLines(state.notes,sheet);
     if(!lines.length)return;
@@ -66,6 +67,11 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
       title.textContent=`${range.line+1}行目　${range.text}`;button.append(title);
       if(range.reading){
         const reading=document.createElement('small');reading.textContent=range.reading;button.append(reading);
+      }
+      const meaning=sheet.notes?.[range.line]?.meaning;
+      if(meaning){
+        const gloss=document.createElement('span');
+        gloss.className='line-meaning';gloss.textContent=meaning;button.append(gloss);
       }
       if(range.line===active)button.setAttribute('aria-current','true');
       button.onclick=()=>{
@@ -95,6 +101,13 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
       if(range)button.setAttribute('aria-label',`${range.line+1}行目「${range.text}」${repeating(range)?'の反復を終える':'を反復する'}`);
     }
     const native=state?.instrument==='sanshin',lines=native?scoreSungLines(state.notes,sheet):[];
+    const cue=sheet.follow===false?null:sungLineCue(lines,state);
+    const upcoming=$('lyric-next');
+    const nextText=cue?.text??(lines.length&&sheet.follow!==false?'':fallbackNext);
+    text($('cue-label'),cue?.label||'');
+    text($('cue-text'),nextText);
+    upcoming.toggleAttribute('data-cue',!!cue);
+    upcoming.hidden=!nextText;
     chooseLine.hidden=!lines.length;
     if(picker.open){
       if(!lines.length)picker.close();
@@ -121,8 +134,13 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
       text($('phrase-state'), `${state.previewLine + 1}行目のお手本 · 1回`);
     } else if (state?.drilling && range) {
       text($('phrase-state'), `${range.line+1}行目 · ${state.rounds+1} / 2回目`);
+    } else if (repeating(range)) {
+      text($('phrase-state'), `${range.line+1}行目を反復 · ${(state.rounds||0)+1}周目`);
+    } else if (current) {
+      text($('phrase-state'), `${current.line+1} / ${sheet.lines.length}行 · ${sheet.follow===false?'手動表示':'譜面に連動'}`);
     } else {
-      text($('phrase-state'),repeating(range)?`${range.line+1}行目を反復 · ${(state.rounds||0)+1}周目`:lines.length&&!current?ahead?(state.index<lines[0].start?'前奏 · 歌い出しを準備':'間奏 · 次の行へ'):'後奏':current?`${current.line+1} / ${sheet.lines.length}行 · ${sheet.follow===false?'手動表示':'譜面に連動'}`:'');
+      const inGap=ahead&&ahead!==lines[0];
+      text($('phrase-state'), !lines.length?'':inGap?'間奏 · 次の行へ':`全${lines.length}行 · 譜面に連動`);
     }
     $('phrase-state').hidden=!$('phrase-state').textContent;
   }
@@ -244,5 +262,23 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     text($('heard'),referenceStatus || (state?.instrument==='sanshin'?result.heard:detection.name?`聴こえたコード ${detection.name}`:detection.frequency?`聴こえた音 ${noteName(Math.round(69+12*Math.log2(detection.frequency/440)))}`:'音を聴いています'));
     text($('accepted'),result.accepted);dialog.dataset.listening=result.state;
   }
-  return{update,reading:showReading,accepted(midi,now){if(state?.instrument!=='sanshin')return;listening.accepted(midi,now);if(dialog.open){text($('accepted'),`○ ${noteName(midi)} OK`);dialog.dataset.listening='matched';}},resetListening(){listening.reset();if(dialog.open){$('accepted').textContent='';dialog.dataset.listening='waiting';}},lyrics(display){if(picker.open&&(sheet.lines!==display.sheet.lines||sheet.cues!==display.sheet.cues))picker.close();sheet=display.sheet;annotate();phraseControls();$('lyrics').hidden=!display.hasLyrics;for(const field of ['status','current','next','reading']){const el=$(`lyric-${field}`);text(el,display[field]||'');el.hidden=!el.textContent;}$('reference').hidden=!sheet.notes?.some(n=>n.reading||n.meaning);if(referenceLines!==sheet.lines||referenceNotes!==sheet.notes){renderLyricReference($('reference-lines'),sheet.lines||[],sheet.notes);referenceLines=sheet.lines;referenceNotes=sheet.notes;}},open(){dialog.showModal();focus(state?.instrument==='sanshin');renderedNotes=null;$('sheet').scrollTop=0;update(state);reveal(true,false);},close(){if(dialog.open)dialog.close();}};
+  return{update,reading:showReading,accepted(midi,now){if(state?.instrument!=='sanshin')return;listening.accepted(midi,now);if(dialog.open){text($('accepted'),`○ ${noteName(midi)} OK`);dialog.dataset.listening='matched';}},resetListening(){listening.reset();if(dialog.open){$('accepted').textContent='';dialog.dataset.listening='waiting';}},lyrics(display){
+    if(picker.open&&(sheet.lines!==display.sheet.lines||sheet.cues!==display.sheet.cues))picker.close();
+    fallbackNext=display.next||'';
+    sheet=display.sheet;
+    annotate();
+    phraseControls();
+    $('lyrics').hidden=!display.hasLyrics;
+    for(const field of ['status','current','reading']){
+      const el=$(`lyric-${field}`);
+      text(el,display[field]||'');
+      el.hidden=!el.textContent;
+    }
+    $('reference').hidden=!sheet.notes?.some(n=>n.reading||n.meaning);
+    if(referenceLines!==sheet.lines||referenceNotes!==sheet.notes){
+      renderLyricReference($('reference-lines'),sheet.lines||[],sheet.notes);
+      referenceLines=sheet.lines;
+      referenceNotes=sheet.notes;
+    }
+  },open(){dialog.showModal();focus(state?.instrument==='sanshin');renderedNotes=null;$('sheet').scrollTop=0;update(state);reveal(true,false);},close(){if(dialog.open)dialog.close();}};
 }
