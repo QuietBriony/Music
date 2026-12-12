@@ -62,6 +62,7 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
 #full-score-dialog[data-focus=true] :is(.sheet-options,#full-score-credit,#full-score-reference,#full-score-status,#full-score-range){display:none}
 #full-score-dialog[data-instrument=sanshin][data-focus=true] :is(#full-score-previous,#full-score-all,#full-score-stop:disabled){display:none}
 #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-buttons{flex-wrap:nowrap;gap:6px}
+#full-score-dialog[data-instrument=sanshin][data-mode=demo] #full-score-guide:not([hidden]){background:#f8e8d9;border-color:#b86d46;color:#78371b}
 #full-score-dialog[data-instrument=sanshin][data-focus=true] #full-score-mic{flex:1;background:#285d47;color:white;border-color:#285d47}
 #full-score-dialog[data-focus=true] #full-score-lyric-status,#full-score-dialog[data-focus=true] #full-score-lyric-next{display:none}
 #full-score-dialog[data-focus=true] #full-score-lyrics{max-height:55px;padding:5px 14px}#full-score-dialog[data-focus=true] #full-score-lyric-current{font-size:.9rem;line-height:1.5;margin:0}

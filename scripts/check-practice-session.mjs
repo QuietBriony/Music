@@ -1,5 +1,5 @@
 import {lyricManualLine} from '../practice/lyrics.mjs';
-import {scoreSungLines,adjacentSungLine,sungLineCue} from '../practice/full-score-support.mjs';
+import {scoreSungLines,adjacentSungLine,sungLineCue,guidePauseIndex,sanshinResumeDetail} from '../practice/full-score-support.mjs';
 import {packLyricRecord,migratePresetCopy} from '../practice/lyric-storage.mjs';
 import {createHash} from 'node:crypto';
 import {lyricPhraseRange} from '../practice/score-lyrics.mjs';
@@ -98,7 +98,7 @@ await assert.rejects(()=>readLyricFile({size:80001,text:async()=>{throw new Erro
 await assert.rejects(()=>readLyricFile({size:20001,text:async()=> 'x'.repeat(20001)}),/2万字/);
 await assert.rejects(()=>readLyricFile({size:5,text:async()=> '\0binary'}),/UTF-8/);
 await assert.rejects(()=>readLyricFile({size:5,text:async()=> '\uFFFD'}),/UTF-8/);
-const sw=readFileSync('practice/sw.js','utf8');for(const path of ['lyric-notes.mjs?v=56','songs/learning-provenance.json','progress.mjs?v=56','songs/tokiyo-study.json','session.css?v=56','lyrics.mjs?v=56','lyric-presets.mjs?v=56','songs/lyrics-provenance.json','polyphonic.mjs?v=56'])assert.ok(sw.includes(path),path);
+const sw=readFileSync('practice/sw.js','utf8');for(const path of ['lyric-notes.mjs?v=57','songs/learning-provenance.json','progress.mjs?v=57','songs/tokiyo-study.json','session.css?v=57','lyrics.mjs?v=57','lyric-presets.mjs?v=57','songs/lyrics-provenance.json','polyphonic.mjs?v=57'])assert.ok(sw.includes(path),path);
 
 const ahaData=ahaMidi(),ahaModel=parseMidi(ahaData),ahaScore=scoreNotes(ahaModel,ahaModel.groups[0].id,'sanshin').notes,aha=LYRIC_PRESETS['song:aha'];
 assert.deepEqual(Buffer.from(ahaData),readFileSync('practice/songs/aha.mid'),'The generated elementary Aha score is reproducible');
@@ -174,6 +174,18 @@ assert.equal(lyricRights.texts.find(t=>t.id==='tancha').refrain_source,'https://
 assert.ok(folkRights.decisions.every(d=>d.sources.every(s=>s.url&&s.use)),'Each cited source has an explicit use');
 assert.ok(!LYRIC_PRESETS['video:sanshin:akata'].credit.includes('文化庁'),'An unavailable source is not credited as an active reference');
 const sung=scoreSungLines(ahaScore,ahaSheet);assert.equal(sung.length,4);
+const guide={instrument:'sanshin',mode:'demo',previewLine:null,loop:false,index:sung[1].start,count:ahaScore.length};
+assert.equal(guidePauseIndex(guide),sung[1].start);
+assert.equal(guidePauseIndex({...guide,index:0}),0);
+for(const change of [{mode:'mic'},{mode:'idle'},{instrument:'guitar'},{previewLine:0},{loop:true},{index:-1},{index:guide.count}]){
+ assert.equal(guidePauseIndex({...guide,...change}),null,'Only continuous sanshin playback can transfer a valid note');
+}
+const savedLine={index:sung[1].start+1,start:sung[1].start,end:sung[1].end,loop:true};
+assert.match(sanshinResumeDetail(ahaScore,savedLine,ahaSheet),/^2行目 · .*音 · 一行反復$/);
+assert.doesNotMatch(sanshinResumeDetail(ahaScore,savedLine,{...ahaSheet,follow:false}),/行/);
+assert.doesNotMatch(sanshinResumeDetail(ahaScore,savedLine,{...ahaSheet,presetTiming:false}),/行/);
+assert.match(sanshinResumeDetail(ahaScore,{index:0},ahaSheet,2),/^2番 · 1 \/ \d+音$/);
+assert.equal(sanshinResumeDetail(ahaScore,{done:true},ahaSheet),'前回の範囲を完了');
 assert.equal(adjacentSungLine(ahaScore,ahaSheet,0,1).line,0,'An introduction advances to the first sung line');
 assert.equal(adjacentSungLine(ahaScore,ahaSheet,sung[0].start,1).line,1);
 assert.equal(adjacentSungLine(ahaScore,ahaSheet,sung[1].end,-1).line,1,'Interlude navigation returns to the preceding sung line');

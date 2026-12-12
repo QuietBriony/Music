@@ -1,5 +1,19 @@
-import {centsFrom,noteName} from './music.mjs?v=56';
-import {lyricPhraseRange} from './score-lyrics.mjs?v=56';
+import {centsFrom,noteName} from './music.mjs?v=57';
+import {lyricPhraseRange} from './score-lyrics.mjs?v=57';
+
+// Single-line examples and loops keep their own practice start.
+export function guidePauseIndex({instrument,mode,previewLine,loop,index,count}){
+ if(instrument!=='sanshin'||mode!=='demo'||previewLine!=null||loop)return null;
+ return Number.isInteger(index)&&index>=0&&index<count?index:null;
+}
+
+export function sanshinResumeDetail(notes,progress,sheet,verse){
+ if(progress.done)return '前回の範囲を完了';
+ const {index,start,end,loop}=progress;
+ const range=sheet?.follow===false?null:lyricPhraseRange(notes,sheet,index);
+ const repeat=loop&&(range?.start===start&&range.end===end?'一行反復':`${start+1}〜${end}音を反復`);
+ return [verse&&`${verse}番`,range&&`${range.line+1}行目`,`${index+1} / ${notes.length}音`,repeat].filter(Boolean).join(' · ');
+}
 
 // Only verified bundled positions can move the musical playhead. Personal text
 // and custom timing retain their existing manual controls without inferred notes.

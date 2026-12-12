@@ -44,3 +44,21 @@ body.focused #beginner-path,body.singalong-mode #beginner-path{display:none}
 @media(max-width:650px){.beginner-path{padding:16px}.beginner-path>div{grid-template-columns:1fr}.beginner-path button{min-height:44px}#session-lyric-meaning{font-size:.84rem}#session-lyric-reading{font-size:.78rem}}
 
 .minyo-verse-choice{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;max-width:100%}.minyo-verse-choice[hidden]{display:none}.minyo-verse-choice select{min-height:44px;min-width:66px;width:auto;padding:6px;font-size:16px}.session-lyrics>.minyo-verse-choice{margin:4px 12px 4px 0}
+
+#resume-card>div{min-width:0;overflow-wrap:anywhere}
+#resume-detail:not([hidden]){display:block;line-height:1.5;font-size:.85rem;color:#284e3c;margin:0 0 4px}
+@media(max-width:430px){
+ body[data-instrument=sanshin] #resume-card{align-items:stretch;flex-direction:column;gap:8px}
+ body[data-instrument=sanshin] #resume-practice{font-size:.9rem;min-height:46px}
+ body[data-instrument=sanshin] #resume-position{font-size:1rem}
+}
+@media(max-height:500px) and (orientation:landscape){
+ body[data-instrument=sanshin][data-view=practice] main:has(>#resume-card:not([hidden]))>.intro{display:none}
+ body[data-instrument=sanshin] #resume-card{padding-block:8px}
+ body[data-instrument=sanshin] #resume-position{margin-block:2px}
+ body[data-instrument=sanshin] #resume-detail{margin-bottom:0}
+}
+@media(min-width:740px){
+ body[data-instrument=sanshin] #resume-position{font-size:1.1rem}
+ body[data-instrument=sanshin] #resume-practice{font-size:.93rem;min-height:48px}
+}

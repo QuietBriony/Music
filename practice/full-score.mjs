@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=56';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=56';
-import {scoreSungLines,adjacentSungLine,sungLineCue,ListeningDisplay} from './full-score-support.mjs?v=56';
+import { noteName } from './music.mjs?v=57';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=57';
+import {scoreSungLines,adjacentSungLine,sungLineCue,ListeningDisplay} from './full-score-support.mjs?v=57';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.
@@ -220,11 +220,15 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     else if(state.guitarDiagram)$('finger').replaceChildren(state.guitarDiagram.cloneNode(true));
     else{const label=document.createElement('strong');label.textContent=`${note.string}弦 ${note.fret===0?'開放':note.fret+'F'}`;$('finger').replaceChildren(label);}
     $('previous').disabled=active<=0;$('next').disabled=active===playable.length-1;
-    const guide = $('guide');
+    const guide = $('guide'),playing=!guitar&&state.mode==='demo';
+    // Keep the play/pause control under the same finger. During a single
+    // example its own lyric button is the stop control.
+    $('stop').hidden=playing;
+    guide.hidden=playing&&state.previewLine!=null;
     if (guitar) guide.textContent = state.mode === 'demo' ? '■ ガイドを止める' : '♪ ガイドで進む';
     else {
-      guide.textContent = state.mode === 'demo' ? 'お手本を止める' : '♪ お手本';
-      guide.setAttribute('aria-label', state.mode === 'demo' ? 'お手本を止める' :
+      guide.textContent = playing ? (state.loop?'停止':'一時停止') : '♪ お手本';
+      guide.setAttribute('aria-label', playing ? (state.loop?'反復のお手本を停止':'お手本を今の音で一時停止') :
         state.loop ? '反復範囲の最初からお手本を聴く' : state.done ? '曲の最初からお手本を聴く' : '今の音からお手本を聴く');
     }
     if (guitar) guide.removeAttribute('aria-label');
