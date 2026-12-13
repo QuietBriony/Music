@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-296-voice";
-  const BANDROOM_RELEASE_VERSION = "v466";
+  const BANDROOM_APP_VERSION = "br-297-lyrics";
+  const BANDROOM_RELEASE_VERSION = "v467";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -1610,6 +1610,73 @@
   // Vocal colour is a listening choice for this visit. It never changes
   // practice preferences, a stem's volume, or the user's actual mute.
   let rebuiltSinger = false, singerSolo = false, singerJob = null, singerWarning = "";
+  let englishClip = null, englishOn = false, englishPanel = null;
+  let englishLines = null, shownPhrase = null, shownSource = null;
+  function showEnglishLines(clip) {
+    const source = state.currentTimedLines;
+    if (clip === shownPhrase && (!clip || source === shownSource)) return;
+    shownPhrase = clip;
+    shownSource = source;
+    // Leave the recorded lyric sheet untouched. Switching back, changing
+    // speed or leaving the arrangement restores it without a reload.
+    englishLines = clip ? [
+      ...(clip.whole ? [] : (source || []).filter(row => row.t < clip.start || row.t >= clip.end)),
+      ...clip.cues,
+      { t: clip.end, x: "" }
+    ].sort((a, b) => a.t - b.t) : null;
+    renderLyricsView();
+  }
+  function englishForSong() {
+    return englishOn && englishClip?.song === state.currentSongId && !isArcbInstrumental()
+      ? englishClip : null;
+  }
+  function selectEnglish() {
+    if (!englishClip || englishClip.song !== state.currentSongId || isArcbInstrumental() ||
+        currentMode !== "synth" || !wantsTake() || playbackRateMultiplier() !== 1) return;
+    cancelSinger();
+    singerWarning = "";
+    rebuiltSinger = false;
+    englishOn = true;
+    physicalArcb?.selectSinger(false, englishClip);
+    syncPhysicalInstrumentUi();
+  }
+  function releaseEnglish() {
+    const restore = englishOn;
+    englishClip = null;
+    englishOn = false;
+    if (restore) physicalArcb?.selectSinger(false);
+    syncPhysicalInstrumentUi();
+  }
+  function applyEnglish(clip) {
+    const duration = Number(state.songData?.performance_duration_s);
+    if (!Number.isFinite(duration) || clip.song !== state.currentSongId ||
+        (clip.whole ? Math.abs(clip.end - duration) > .15 : clip.end > duration)) return null;
+    englishClip = clip;
+    selectEnglish();
+    seekToPlaybackSecond(clip.start);
+    return !$("br-toggle-voice")?.checked ? "合成しました。歌のミュートを解除してください。" :
+      state.started ? "別の歌詞で再生中です。" : "合成しました。STARTで聴けます。";
+  }
+  async function loadEnglish(event) {
+    const input = event.target, file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    input.disabled = true;
+    try {
+      if (!englishPanel) {
+        const { createEnglishPanel } = await import("./audio/physical-band/english-panel.mjs?v=1");
+        englishPanel = createEnglishPanel({
+          use: applyEnglish, clear: releaseEnglish, seek: seekToPlaybackSecond, busy: () => state.starting
+        });
+        syncPhysicalInstrumentUi();
+      }
+      englishPanel.open(file);
+    } catch {
+      $("br-english-status").textContent = "歌い替えの準備ができませんでした。もう一度お試しください。";
+    } finally {
+      input.disabled = false;
+    }
+  }
   function finishSinger() {
     singerJob = null;
     const button = $("br-arcb-revoice");
@@ -1660,6 +1727,7 @@
       }
       if (job.signal.aborted || physicalArcb !== band || !state.started) return;
     }
+    englishOn = false;
     rebuiltSinger = rebuilt;
     band?.selectSinger(rebuilt);
     syncPhysicalInstrumentUi();
@@ -1718,7 +1786,19 @@
     });
     const compare = $("br-arcb-singing");
     if (compare) compare.hidden = !singer;
-    $("br-arcb-recorded")?.setAttribute("aria-pressed", String(!rebuiltSinger));
+    if (englishClip && englishClip.song !== state.currentSongId) {
+      englishClip = null;
+      englishOn = false;
+    }
+    const words = $("br-arcb-words"), english = $("br-english");
+    if (english) english.hidden = !singer;
+    englishPanel?.setSong(state.currentSongId, singer);
+    showEnglishLines(singer ? englishForSong() : null);
+    if (words) {
+      words.hidden = !singer || !englishClip;
+      words.setAttribute("aria-pressed", String(!!englishForSong()));
+    }
+    $("br-arcb-recorded")?.setAttribute("aria-pressed", String(!rebuiltSinger && !englishForSong()));
     $("br-arcb-revoice")?.setAttribute("aria-pressed", String(rebuiltSinger));
     const solo = $("br-arcb-solo");
     if (!singer || !voice?.checked) singerSolo = false;
@@ -1736,6 +1816,8 @@
         else if (singer && singerJob) info.push("再合成中は録音の歌で続けます。");
         else if (singerSolo) info.push("歌だけを試聴中。もう一度押すと合奏に戻ります。");
         else if (singer && !voice?.checked) info.push("歌はミュート中です。");
+        else if (singer && englishForSong()) info.push(englishClip.whole
+          ? "全編を英語で歌い替えています。" : "選んだ区間を英語で歌い替えます。前後は録音の歌です。");
         else if (singer && rebuiltSinger) info.push(guitar
           ? "歌を再合成し、録音のギターとリズム隊の再演を合わせます。"
           : "歌を再合成し、ギター、ドラム、ベースを再演します。");
@@ -1797,7 +1879,7 @@
     physicalArcbAbort?.abort(); physicalArcbAbort = abort;
     const began = bandRoomNowMs();
     try {
-      physicalArcbModule ||= await import("./audio/physical-band/instruments.mjs?v=10");
+      physicalArcbModule ||= await import("./audio/physical-band/instruments.mjs?v=11");
       const context = Tone.getContext().rawContext;
       const instruments = physicalArcbModule.prepareInstrumentBank(context, {
         signal: abort.signal,
@@ -4242,6 +4324,7 @@
       live: wantsTake() && playbackRateMultiplier() === 1,
       originalGuitar: wantsRecordedGuitar() && reconstructStyleFor("guitar") === "off",
       resynth: rebuiltSinger,
+      english: englishForSong(),
       guitar: synthPartEnabled("br-toggle-guitar"),
       voice: !isArcbInstrumental() && synthPartEnabled("br-toggle-voice")
     });
@@ -4829,7 +4912,7 @@
       if (physicalArcbEnabled()) {
         await preparePhysicalArcb(reason);
         if (synthPartEnabled("br-toggle-click") && !clickSynth) clickSynth = makeClick(clickBus);
-        if (kitStatus) kitStatus.textContent = "ARCB · ドラム、ベース、ギター、エレピ";
+        if (kitStatus) kitStatus.textContent = "ARCB · ドラム、ベース、ギター";
         return true;
       }
       if (!quickFirst) await ensureOnlineCatalogForSynth();
@@ -6305,6 +6388,7 @@
       const t = Number(ln.t) || 0;
       const div = document.createElement("div");
       div.className = "br-lyric-line";
+      if (ln.english) div.lang = "en";
       // separate phrases visually when there's a long instrumental gap
       if (prevT != null && t - prevT >= 3.5) div.classList.add("br-lyric-line--gap");
       div.dataset.t = t.toFixed(2);
@@ -6323,13 +6407,14 @@
       if (body) body.textContent = "インスト曲です。歌はありません。";
       return;
     }
-    if (state.currentLyricMarkdown == null && !state.currentTimedLines) return;
+    const lines = englishLines || state.currentTimedLines;
+    if (state.currentLyricMarkdown == null && !lines) return;
     state.activeLyricLineIdx = -1;
     state.focusLyricLineIdx = -1;
     const useKaraoke = (currentMode === "stems" || physicalArcbEnabled())
-      && Array.isArray(state.currentTimedLines) && state.currentTimedLines.length > 0;
+      && Array.isArray(lines) && lines.length > 0;
     if (useKaraoke) {
-      renderTimedLyricLines(state.currentTimedLines);
+      renderTimedLyricLines(lines);
       const pos = state.started
         ? playbackContentElapsedSec()
         : (state.pendingSeekOffsetSec || state.playbackStartOffsetSec || 0);
@@ -6395,7 +6480,7 @@
   const KARAOKE_LEAD_SEC = 0.20;  // light anticipation so the line reads in time
   function updateKaraokeHighlight(posSec) {
     if (currentMode !== "stems" && !physicalArcbEnabled()) return;
-    const lines = state.currentTimedLines;
+    const lines = englishLines || state.currentTimedLines;
     if (!Array.isArray(lines) || lines.length === 0) return;
     const p = (Number(posSec) || 0) + KARAOKE_LEAD_SEC;
     // cur = last line whose time has arrived (the line being sung); -1 in the intro
@@ -7904,8 +7989,6 @@
     // v339: AI 再構築 replaces the strum performance with the style comp.
     const guitarStyle = reconstructStyleFor("guitar");
     if (guitarStyle !== "off") return reconstructGuitarBar(ctx, time, guitarStyle);
-    if (guitarSynth?._physical && physicalGuitarStyle === "rock")
-      physicalArcb?.accompany?.("guitar", state.barCount, time, ctx.subTime, ctx.firstStep);
     const rows = performanceRows("guitar_line", ctx.firstStep);
     if (!guitarSynth) return false;
     if (!rows.length) return !allowsTranscribedFallback("guitar_line");
@@ -7949,14 +8032,14 @@
         const neighbors = transcribedLineCache.guitarNeighbors?.get(row) || {};
         const stroke = transcribedGuitarStroke(row, neighbors.previous, neighbors.next, physicalGuitarStyle);
         const gate = Math.max(0.045, stroke.gateSteps * ctx.subTime * 0.96);
-        const tine = local?.notes.length && local.sixteenth % 4 === 0 && physicalGuitarStyle === "rock";
+
         const score = local && physicalGuitarStyle === "rock";
         const strength = Math.min(1, vel * (local?.pressure || 1));
         const scale = 1 / playbackRateMultiplier();
         const touch = score && local.releaseMs ? { maxDuration: local.releaseMs / 1000 * scale } : {};
         if (score && local.bend.length) { touch.bend = local.bend; touch.scale = scale; }
         try { guitarSynth.triggerAttackRelease(voicing, gate, t, strength, {
-          ...stroke, ...touch, sixteenth: local?.sixteenth, tine, voicingSource: attack ? "attack" : (measured ? "harmonic" : "fallback")
+          ...stroke, ...touch, sixteenth: local?.sixteenth, voicingSource: attack ? "attack" : (measured ? "harmonic" : "fallback")
         }); } catch (e) {}
       } else if (light) {
         try { guitarSynth.triggerAttackRelease(voicing, durSec, t, vel); } catch (e) {}
@@ -9416,7 +9499,7 @@
     if (!btn) return;
     btn.dataset.state = s;
     const arrangement = $("br-arcb-arrangement");
-    for (const control of [arrangement, $("br-arcb-recorded"), $("br-arcb-revoice")]) {
+    for (const control of [arrangement, $("br-arcb-recorded"), $("br-arcb-revoice"), $("br-arcb-words")]) {
       if (control) control.disabled = s === "starting" || s === "preparing-ai";
     }
     syncDrumTurnsControl(s);
@@ -9694,6 +9777,8 @@
     }
     $("br-arcb-recorded")?.addEventListener("click", () => selectSinger(false));
     $("br-arcb-revoice")?.addEventListener("click", () => selectSinger(true));
+    $("br-english-open")?.addEventListener("change", loadEnglish);
+    $("br-arcb-words")?.addEventListener("click", selectEnglish);
     $("br-arcb-solo")?.addEventListener("click", () => {
       singerSolo = !singerSolo;
       syncPhysicalInstrumentUi();

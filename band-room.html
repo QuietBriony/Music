@@ -7,7 +7,7 @@
 <meta name="description" content="Tabasco LIVE revival — drum-floor groove + click + lyrics for solo vocal practice and band jam." />
 
 <script src="audio/premix-entry.js?v=1"></script>
-<link rel="stylesheet" href="band-room.css?v=br-115" />
+<link rel="stylesheet" href="band-room.css?v=br-116" />
 <link rel="manifest" href="manifest-band-room.webmanifest?v=br-icon-1" />
 <link rel="apple-touch-icon" href="icons/band-room-apple-touch-icon.png" />
 <meta name="theme-color" content="#05090b" />
@@ -32,8 +32,8 @@
 <script src="audio/dub-mix.js?v=8" defer></script>
 <link rel="modulepreload" href="audio/acid-live-fx.mjs?v=2" />
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script src="band-room.js?v=br-296" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=29"></script>
+<script src="band-room.js?v=br-297" defer></script>
+<script type="module" src="audio/premix-preview.mjs?v=30"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -260,16 +260,40 @@
       <div id="br-arcb-singing" role="group" aria-label="歌の聴き比べ" hidden>
         <button type="button" id="br-arcb-recorded" aria-pressed="true">録音の歌</button>
         <button type="button" id="br-arcb-revoice" aria-pressed="false">再合成の歌</button>
+        <button type="button" id="br-arcb-words" aria-pressed="false" hidden>別の歌詞</button>
         <button type="button" id="br-arcb-solo" aria-pressed="false">歌だけ</button>
       </div>
       <p id="br-arcb-score-note" class="br-help" aria-live="polite"></p>
+      <details id="br-english" hidden>
+        <summary>英語で歌い替える</summary>
+        <p class="br-help" id="br-english-help">本人用の歌い替えファイルを選びます。声と歌詞はこのタブの中だけで使い、送信も保存もしません。</p>
+        <div class="br-english-files">
+          <label class="br-english-open">ファイルを選ぶ<input type="file" id="br-english-open" accept=".json,application/json" aria-describedby="br-english-help" /></label>
+          <button type="button" id="br-english-clear" hidden>読み込みを解除</button>
+        </div>
+        <div id="br-english-edit" hidden>
+          <div class="br-english-row">
+            <label>歌う位置 <select id="br-english-place"></select></label>
+            <label>歌詞の例 <select id="br-english-example"></select></label>
+          </div>
+          <p class="br-help">前半・後半の音数に合わせると自然です。短い行は母音を伸ばして歌います。</p>
+          <label><span id="br-english-first">前半</span><input id="br-english-line1" type="text" maxlength="160" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
+          <label><span id="br-english-second">後半</span><input id="br-english-line2" type="text" maxlength="160" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
+          <div class="br-english-row br-english-actions">
+            <button type="button" id="br-english-apply">この区間を合成</button>
+            <button type="button" id="br-english-whole" hidden>全編を合成</button>
+            <button type="button" id="br-english-seek">歌い出しへ戻る</button>
+          </div>
+        </div>
+        <p class="br-help" role="status" id="br-english-status"></p>
+      </details>
       <details><summary>歌の聴き比べ・ギターの音・空気感</summary>
       <div class="br-arcb-sound">
       <label>ギターの音 <select id="br-arcb-guitar-tone" aria-label="ARCBギターの音"><option value="acoustic">クリーン</option><option value="crunch" selected>クランチ</option><option value="drive">ディストーション</option></select></label>
       <label>弾き方 <select id="br-arcb-guitar-style" aria-label="ギターの弾き方"><option value="rock" selected>ロック</option><option value="open">響かせる</option><option value="cut">カッティング</option><option value="palm">パームミュート</option></select></label>
       <label>空気感 <input id="br-arcb-room" type="range" min="0" max="100" value="35" step="1" aria-label="合奏の空気感" /><output id="br-arcb-room-value" for="br-arcb-room">35%</output></label>
       </div>
-      <p class="br-help">ギターの音と弾き方は再演する弦に効きます。ロックでは刻みにミュートを混ぜ、アクセントにエレピを添えます。空気感を0%にすると部屋の響きが消えます。</p>
+      <p class="br-help">ギターの音と弾き方は再演する弦に効きます。ロックでは刻みにミュートを混ぜ、強い拍で弦を開きます。空気感を0%にすると部屋の響きが消えます。</p>
       <p class="br-help">100%の速さで、歌のある曲は「録音の歌」と「再合成の歌」を切り替えられます。再合成は元の歌い方を端末で解析し、音の揺れと息づかいを作り直します。録音の歌は重ねません。最初の合成に少し時間がかかります。</p>
       <p class="br-help">「生音＋再演」は録音から分けたギターを使います。「楽器を再演」はギターも弾き直します。どちらもドラムに短い打音を使います。分離した音には他の楽器も少し残ります。「譜面だけ」と速度変更中は歌の旋律を弦で弾きます。</p>
       </details>
@@ -570,7 +594,7 @@
     </details>
 
     <details class="br-details" data-scope="stems">
-      <summary>🥁🎸🎹 external stems (drums / bass / other 差し替え)</summary>
+      <summary>🥁🎸 external stems (drums / bass / other 差し替え)</summary>
       <section id="br-external-stems" aria-label="Per-stem external upload">
         <p class="br-help">自分のパート以外を元 stem で残しつつ、自分の楽器パートだけ録り直して差し替え。file を入れると external を有効化し、同じ original stem は自動で mute する。<br><strong>素材源:</strong> DAW で取り直し、<a href="index.html">Music Core Rig</a> の REC、Suno 等 AI 生成 — どれの wav/mp3 でも OK。</p>
 
@@ -589,7 +613,7 @@
         </div>
 
         <div class="br-ext-stem" data-stem="other">
-          <strong>🎹 other (gtr/keys)</strong>
+          <strong>🎸 other (guitar)</strong>
           <input type="file" id="br-external-other-file" accept="audio/*" />
           <label class="br-toggle"><input type="checkbox" id="br-toggle-external-other" /><span>use external other</span></label>
           <span id="br-external-other-status">no file</span>

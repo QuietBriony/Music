@@ -1,4 +1,10 @@
-# Band Room - Changelog (v65 -> v466 compact)
+# Band Room - Changelog (v65 -> v467 compact)
+
+## v467 — 2026-12-13
+
+Tabascoの編成をボーカル、ベース、ギター、ドラムの4人に揃えました。ギターの強拍とサビに足していた鍵盤を外し、歌の直前はギターの余韻とドラムの強弱を残します。TABASCOとElectric Sheepはインストです。共通PWA hazama-fm-v467。
+
+「英語で歌い替える」から本人用ファイルを選ぶと、歌詞を編集して指定した区間や対応曲の全編を合成できます。録音・再合成・別の歌詞の切り替えと「歌だけ」に対応。音声データと編集した歌詞は端末内で処理し、アプリや共有リンクには含めません。
 
 ## v466 — 2026-12-13
 
@@ -213,7 +219,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v466. Latest Band Room runtime change: v466 (Tabasco voice comparison). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v467. Latest Band Room runtime change: v467 (four-piece arrangement and local English lyrics). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

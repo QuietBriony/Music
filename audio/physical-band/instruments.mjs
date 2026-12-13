@@ -1,9 +1,9 @@
-import { GUITAR_KEYS, BASS_KEYS, TINE_KEYS, nearestKey, MAX_BANK_BYTES } from "./bank.mjs?v=6";
+import { GUITAR_KEYS, BASS_KEYS, nearestKey, MAX_BANK_BYTES } from "./bank.mjs?v=7";
 import { createGuitarAmp } from "./amp.mjs?v=1";
 import { createBandRoom } from "./room.mjs?v=1";
-import { pickStrum } from "./stage-sound.mjs?v=1";
-import { createStage, prepareSinger } from "./live-stage.mjs?v=2";
-export { preparePerformance, prepareSinger, forgetPerformance } from "./live-stage.mjs?v=2";
+import { pickStrum } from "./stage-sound.mjs?v=2";
+import { createStage, prepareSinger } from "./live-stage.mjs?v=3";
+export { preparePerformance, prepareSinger, forgetPerformance } from "./live-stage.mjs?v=3";
 
 // One bank per current audio context. Prepared in a Worker only after START;
 // PCM is transferred once, then discarded after copying into AudioBuffers.
@@ -13,7 +13,7 @@ export async function prepareInstrumentBank(context, { signal, progress = () => 
   if (cached?.context === context) return cached;
   cached = undefined;
   const bank = await new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./bank-worker.mjs?v=6", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./bank-worker.mjs?v=7", import.meta.url), { type: "module" });
     let settled = false;
     const finish = (error, value) => {
       if (settled) return;
@@ -36,7 +36,7 @@ export async function prepareInstrumentBank(context, { signal, progress = () => 
   const buffers = new Map();
   for (const [key, samples] of Object.entries(bank.samples)) {
     const rate = bank.sampleRates?.[key];
-    if (rate !== (/^(bass|tine):/.test(key) ? 16000 : 32000)) throw new Error("Invalid instrument sample rate");
+    if (rate !== (/^bass:/.test(key) ? 16000 : 32000)) throw new Error("Invalid instrument sample rate");
     const buffer = context.createBuffer(1, samples.length, rate);
     buffer.copyToChannel(samples, 0); buffers.set(key, buffer);
   }
@@ -52,7 +52,7 @@ export function createPhysicalBand(context, bank, targets, { connect, disconnect
   const comp = context.createGain();
   amp.output.connect(comp);
   connect(comp, targets.guitar);
-  const destinations = { bass: targets.bass, guitar: amp.input, drums: targets.drums, melody: targets.voice, tine: targets.guitar };
+  const destinations = { bass: targets.bass, guitar: amp.input, drums: targets.drums, melody: targets.voice };
   // Shape the backline before its part faders. A little more shell and
   // stick above the sub-bass helps the beat survive small speakers.
   // Keep the lead, recording playback and shared master untouched.
@@ -66,19 +66,13 @@ export function createPhysicalBand(context, bank, targets, { connect, disconnect
   let bassSpace;
   if (performance?.feel) {
     const head = toneBand(targets.drums, "lowshelf", 68, .7, 1.38);
-    const sheen = toneBand(head, "highshelf", 9340, .7, -2.6);
-    destinations.drums = toneBand(toneBand(sheen, "peaking", 3890, .91, 3.9), "peaking", 189, 1.1, -.63);
+    const sheen = toneBand(head, "highshelf", 9040, .7, -3.7);
+    destinations.drums = toneBand(toneBand(sheen, "peaking", 3890, .91, 3.9), "peaking", 205, .96, .8);
     bassSpace = context.createGain();
-    bassSpace.connect(toneBand(toneBand(targets.bass, "lowshelf", 70, .7, .74), "peaking", 102, 1.06, -3.19));
+    const body = toneBand(targets.bass, "peaking", 237, .92, 2.1);
+    bassSpace.connect(toneBand(toneBand(body, "lowshelf", 70, .7, .74), "peaking", 102, 1.06, -3.97));
     destinations.bass = bassSpace;
     filters.push(bassSpace);
-  }
-  for (const [part, pan] of [["keys", -.41], ["pick", .54]]) {
-    const side = context.createStereoPanner();
-    side.pan.value = pan;
-    connect(side, targets.guitar);
-    destinations[part] = side;
-    filters.push(side);
   }
   const overhead = context.createStereoPanner();
   overhead.pan.value = .28;
@@ -181,14 +175,14 @@ export function createPhysicalBand(context, bank, targets, { connect, disconnect
       bassSpace.gain.setTargetAtTime(1, context.currentTime, .004);
     }
     for (const hit of [...pending]) {
-      if (part && hit.part !== part && !(part === "guitar" && ["keys", "pick", "tine"].includes(hit.part))) continue;
+      if (part && hit.part !== part) continue;
       try { hit.source.stop(); } catch {} hit.cleanup();
     }
   }
   function string(part, keys) {
     return {
       _physical: true,
-      triggerAttackRelease(notes, duration, time, velocity = 0.7, { technique = "open", upstroke = false, sweep = 0.007, voicingSource = "fallback", maxDuration = Infinity, sixteenth, tine = false, bend, scale } = {}) {
+      triggerAttackRelease(notes, duration, time, velocity = 0.7, { technique = "open", upstroke = false, sweep = 0.007, voicingSource = "fallback", maxDuration = Infinity, sixteenth, bend, scale } = {}) {
         if (disposed || !Number.isFinite(velocity) || velocity <= 0) return;
         if (!(maxDuration >= 0.035)) return;
         const gate = Math.max(0.02, Number(seconds(duration)) || 0.2);
@@ -229,15 +223,6 @@ export function createPhysicalBand(context, bank, targets, { connect, disconnect
           const source = ["attack", "harmonic"].includes(voicingSource) ? voicingSource : "fallback";
           stats.guitarVoicings[source]++;
           stats.lastStrum = { at, notes: pitches.slice(), source, technique, upstroke };
-          // A low, short answer from the electric piano follows open accents.
-          // Its dry and room returns share the guitar fader and mute.
-          if (tine && !articulated) {
-            const n = Math.min(...pitches);
-            const pitch = n < 47 ? n + 12 : (n > 64 ? n - 12 : n);
-            const root = nearestKey(pitch, TINE_KEYS);
-            damp("tine", at, .045);
-            fire("tine", "tine:" + root, at + .013, velocity * (stage.guitar ? .39 : .52), 2 ** ((pitch-root)/12), Math.min(.47, gate), "open", false, maxDuration - .013);
-          }
         }
       },
       releaseAll() { release(part); }, dispose() { release(part); }
@@ -283,19 +268,10 @@ export function createPhysicalBand(context, bank, targets, { connect, disconnect
       comp.gain.value = stage.guitar ? .15 : stage.live ? .69 : performance?.feel ? .81 : 1;
     },
     accompany(part, bar, time, subTime, firstStep = 0) {
-      if (!stage.live) return;
-      const rows = performance.feel.phrases?.[part]?.get(bar);
-      if (!rows) return;
-      for (const { step, key, level, pitch, duration } of rows) {
+      if (!stage.live || part !== "drums") return;
+      for (const { step, key, level, pitch, duration } of performance.feel.phrases?.drums?.get(bar) || []) {
         if (step + 1e-7 < firstStep) continue;
-        const at = time + step*subTime;
-        if (part === "drums") {
-          fire(part, "drums:"+key, at, level, pitch, duration);
-        } else {
-          const piano = key === "keys";
-          const root = nearestKey(pitch, piano ? TINE_KEYS : GUITAR_KEYS);
-          fire(key, (piano ? "tine:" : "guitar:")+root, at, level, 2 ** ((pitch-root)/12), duration);
-        }
+        fire("drums", "drums:" + key, time + step*subTime, level, pitch, duration);
       }
     },
     setPart: stage.setPart,

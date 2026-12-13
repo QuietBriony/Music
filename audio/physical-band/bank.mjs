@@ -1,4 +1,4 @@
-import { renderCymbal, renderKick, renderPocketSnare, renderTinePiano, addStringBody } from "./stage-sound.mjs?v=1";
+import { renderCymbal, renderKick, renderPocketSnare, addStringBody } from "./stage-sound.mjs?v=2";
 import { renderDrum } from "./dsp.mjs?v=4";
 import { renderElectricString } from "./electric-string.mjs?v=1";
 import { renderElectricBass, renderAcousticDrum } from "./rhythm-synthesis.mjs?v=2";
@@ -12,7 +12,6 @@ export const BASS_BANK_SECONDS = 8;
 export const MAX_BANK_BYTES = 15_400_000;
 export const GUITAR_KEYS = [...Array.from({ length: 15 }, (_, i) => 40 + i * 3), 84];
 export const BASS_KEYS = Array.from({ length: 13 }, (_, i) => 24 + i * 3);
-export const TINE_KEYS = [45, 51, 57, 63, 69, 75];
 export const DRUM_KEYS = ["kick", "snare", "hat", "ride", "crash", "tom", "cowbell"];
 
 function finish(data, target, sampleRate = BANK_SAMPLE_RATE) {
@@ -38,15 +37,11 @@ export function renderInstrumentBank(progress = () => {}) {
       [`guitar:${note}`, () => addStringBody(
         renderElectricString({ note, duration: 3, velocity: 1, technique: "open" }, BANK_SAMPLE_RATE),
         note, BANK_SAMPLE_RATE), .124],
-      // Explicitly damped strings have already decayed by 390 ms. Spend the
-      // freed memory on six short, pitched electric-piano samples.
       [`palm:${note}`, () => renderElectricString({ note, duration: .39, velocity: 1, technique: "palm" }, BANK_SAMPLE_RATE), .139]
     ]),
     ...BASS_KEYS.map(note => [`bass:${note}`, () => addStringBody(
       renderElectricBass({ note, duration: BASS_BANK_SECONDS, velocity: 1 }, BASS_SAMPLE_RATE),
       note, BASS_SAMPLE_RATE, true), .30, BASS_SAMPLE_RATE]),
-    ...TINE_KEYS.map(note => [`tine:${note}`, () =>
-      renderTinePiano({ note, duration: .95, velocity: .67 }, 16000, 109+note), .153, 16000]),
     ...DRUM_KEYS.map((drum, i) => [`drums:${drum}`, () => {
       if (drum === "kick") return renderKick(BANK_SAMPLE_RATE);
       if (drum === "snare") return renderPocketSnare({ note: 38, velocity: .96 }, BANK_SAMPLE_RATE, 3309);

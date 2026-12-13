@@ -2927,7 +2927,46 @@ body.br-bg-audio #br-audio-route-status {
 #br-arcb-singing #br-arcb-solo { border-color: var(--panel-border); }
 #br-arcb-singing #br-arcb-solo[aria-pressed=true] { background: #ffba91; }
 #br-arcb-singing button:focus-visible { outline: 2px solid var(--air); outline-offset: 2px; }
-#br-arcb-instruments details { flex-basis: 100%; }
+#br-arcb-singing:has(#br-arcb-words:not([hidden])) { grid-template-columns: 1fr 1.13fr 1fr .83fr; }
+#br-arcb-instruments details { flex-basis: 100%; min-width: 0; }
+#br-english { padding: 0 12px; border: 1px solid var(--panel-border); border-radius: 12px; background: var(--bg-2); }
+#br-english[open] { padding-bottom: 12px; }
+#br-english .br-english-files, #br-english .br-english-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0;
+}
+#br-english .br-english-open, #br-english button:not([hidden]) {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--air-soft); background: transparent; border: 1px solid var(--panel-border); border-radius: 10px;
+  font: inherit; font-size: 13px; padding: 6px 12px; min-height: 44px; box-sizing: border-box; cursor: pointer;
+}
+#br-english .br-english-open { overflow: hidden; }
+#br-english .br-english-actions {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0;
+}
+#br-english-whole:not([hidden]) + #br-english-seek { grid-column: 1 / -1; }
+#br-english .br-english-actions button:not([hidden]) { padding-inline: 5px; }
+#br-english .br-english-files > * { flex: 1 1 auto; }
+#br-english-open { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#br-english #br-english-apply:not([hidden]) { background: var(--air); color: #082323; font-weight: 650; }
+#br-english button:disabled { opacity: .52; cursor: default; }
+#br-arcb-instruments #br-english-edit > label { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+#br-english-edit input {
+  min-height: 44px; width: 100%; min-width: 0; padding: 6px 10px; border-radius: 9px;
+  font: inherit; font-size: 16px; background: var(--bg-1, #102026); color: var(--text);
+  border: 1px solid var(--panel-border); box-sizing: border-box;
+}
+#br-english summary, #br-english-edit > label > span { color: var(--air-soft); }
+#br-english select { max-width: 100%; min-height: 44px; }
+#br-english .br-english-open:focus-within, #br-english button:focus-visible, #br-english input:focus-visible { outline: 2px solid var(--air); outline-offset: 2px; }
+#br-english .br-help { font-size: 13px; line-height: 1.6; color: var(--text-sub); }
+#br-english-edit > label > span { font-size: 12px; white-space: nowrap; }
+#br-english-status { overflow-wrap: anywhere; }
+@media (max-width: 374px) {
+  #br-arcb-singing button { font-size: 12px; letter-spacing: -.02em; }
+  #br-english .br-english-files, #br-english .br-english-row { gap: 6px; }
+  #br-english .br-english-open, #br-english button:not([hidden]) { padding: 5px 8px; }
+  #br-arcb-instruments #br-english-edit > label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
 #br-arcb-instruments summary { padding: 10px 0; cursor: pointer; font-size: 13px; }
 #br-arcb-instruments .br-arcb-sound { display: flex; gap: 8px 16px; flex-wrap: wrap; padding: 4px 0 12px; }
 #br-arcb-instruments details p + p { margin-top: 6px; }

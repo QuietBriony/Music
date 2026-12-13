@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createStage, preparePerformance, prepareSinger} from '../audio/physical-band/live-stage.mjs';
 import {createVoiceModel, BLOCK, OVERLAP, VOICE_RATE} from '../audio/physical-band/voice-model.mjs';
-import {pickStrum, renderPocketSnare, renderTinePiano} from '../audio/physical-band/stage-sound.mjs';
+import {pickStrum, renderPocketSnare} from '../audio/physical-band/stage-sound.mjs';
 import { renderInstrumentBank, nearestKey, GUITAR_KEYS, BASS_KEYS, MAX_BANK_BYTES } from '../audio/physical-band/bank.mjs';
 import { midiFrequency } from '../audio/physical-band/dsp.mjs';
 import { createPhysicalBand, prepareInstrumentBank } from '../audio/physical-band/instruments.mjs';
+import {readSinger, countSyllables, singEnglish, singSong} from '../audio/physical-band/english-singer.mjs';
 const bank=renderInstrumentBank();
-assert.ok(bank.bytes<MAX_BANK_BYTES); assert.equal(Object.keys(bank.samples).length,59);
+assert.ok(bank.bytes<MAX_BANK_BYTES); assert.equal(Object.keys(bank.samples).length,53);
 function pitch(data,note,rate=32000){
  const period=rate/midiFrequency(note), from=Math.round(rate*.06), to=Math.min(data.length-Math.ceil(period*1.2),Math.round(rate*.24)), s=new Map();
  for(let lag=Math.floor(period*.9);lag<=Math.ceil(period*1.1);lag++){let dot=0,a=0,b=0;for(let i=from;i<to;i++){dot+=data[i]*data[i+lag];a+=data[i]**2;b+=data[i+lag]**2;}s.set(lag,dot/Math.sqrt(a*b));}
@@ -17,7 +18,7 @@ function pitch(data,note,rate=32000){
 for(const [key,data] of Object.entries(bank.samples)){
  assert.ok(data.every(Number.isFinite),key);assert.ok(data.at(-1)===0);assert.ok(data.some(x=>Math.abs(x)>.02));
  const mean=data.reduce((sum,x)=>sum+x,0)/data.length;assert.ok(Math.abs(mean)<.0001,`${key} DC ${mean}`);
- assert.equal(bank.sampleRates[key],/^(bass|tine):/.test(key)?16000:32000);
+ assert.equal(bank.sampleRates[key],/^bass:/.test(key)?16000:32000);
  if(!key.startsWith('drums')&&!key.startsWith('palm')){const n=+key.split(':')[1],cents=1200*Math.log2(pitch(data,n,bank.sampleRates[key])/midiFrequency(n));assert.ok(Math.abs(cents)<20,`${key}: ${cents}`);}
 }
 for(let n=24;n<=84;n++){const keys=n<40?BASS_KEYS:GUITAR_KEYS; assert.ok(Math.abs(nearestKey(n,keys)-n)<=1);}
@@ -99,7 +100,7 @@ const withRoom=createPhysicalBand(context,{buffers,bytes:bank.bytes},{guitar:{},
 assert.equal(withRoom.snapshot().roomNodes,26);withRoom.setRoom(0);assert.equal(withRoom.snapshot().roomWet,0);
 withRoom.releaseAll();assert.equal(sendsRemoved.length,4);assert.equal(withRoom.snapshot().pending,0);
 withRoom.dispose();assert.equal(sendsRemoved.length,8);assert.ok(made.every(n=>n.disconnected),'STOP disconnects every owned room node and send');
-console.log(`Physical instruments PASS: 59 finite/DC-free buffers, measured tuning, fractional playback rates, ${bank.bytes} bytes, natural sustain, chord grouping, bass damping, future-note cancellation and owned-room disposal`);
+console.log(`Physical instruments PASS: 53 finite/DC-free buffers, measured tuning, fractional playback rates, ${bank.bytes} bytes, natural sustain, chord grouping, bass damping, future-note cancellation and owned-room disposal`);
 
 
 let workers=0, terminated=0;
@@ -124,7 +125,8 @@ for (const notes of [ups,downs]) {
 assert.throws(()=>pickStrum([47,47],.8,1));
 assert.throws(()=>pickStrum([45],.9,-1));
 assert.throws(()=>renderPocketSnare({note:47,velocity:.8}));
-assert.ok(renderTinePiano({note:61,duration:.18,velocity:0},16000).every(v=>v===0));
+assert.deepEqual([...new Set(Object.keys(bank.samples).map(key=>key.split(":")[0]))].sort(),
+  ["bass","drums","guitar","palm"],"The live bank has no independent chord or keyboard part");
 
 const graph = {guitar:{},voice:{},bass:{},drums:{}};
 const take = {duration:200,length:200*22050};
@@ -180,20 +182,105 @@ assert.ok(stage.voice && !stage.guitar);
 stage.start(5,0,{...options,live:false});
 assert.ok(!stage.voice&&!stage.guitar);
 assert.equal(stage.expression(5.1,"drums"),1);
+// Synthetic sine and impulse units only. No artist samples, dictionary
+// download, application state, or text from a real project is needed.
+{
+  const hz = 22050, n = 2200;
+  const pcm = Buffer.alloc(2*n);
+  for (let i = 0; i < n; i++) pcm.writeInt16LE(Math.round(4200*Math.sin(i*2*Math.PI/100)), i*2);
+  const vowel = {
+    pcm:pcm.toString("base64"),pad:200,r:.09,f:220.5,
+    m:Array.from({length:21},(_,i)=>50+i*100),e:Array(11).fill(.09)
+  };
+  const burst = {pcm:Buffer.alloc(240,6).toString("base64"),r:.03,pad:0};
+  const note = start=>({start,end:start+.35,pitch:Array(37).fill(220.5),level:Array(37).fill(-21)});
+  const song = performance.song;
+  const region = start=>({start,end:start+1,song,examples:[["A","A"]],lines:[[note(start+.05)],[note(start+.52)]]});
+  const local = {format:"band-room-english/1",rate:hz,units:{u:vowel,x:burst},
+    dictionary:{a:"AH1",ax:"AH1 K S",taxi:"T AE1 K S IY0",star:"S T AH1 R"},
+    vowels:{AH:[["u"]],AE:[["u"],["u"]],IY:[["u"]]},
+    consonants:{K:["x",36,0],S:["x",34,0],T:["x",34,0],R:["u",55,0]},
+    words:{aa:{duration:.35,parts:[["u",0,.35,0,.01,.04]]}},
+    regions:[region(6),region(1)],full:{[song]:8}};
+  const en=readSinger(JSON.stringify(local));
+  const changed=["Taxi","A!"];
+  assert.deepEqual(countSyllables(en,0,changed),[2,1]);
+  assert.throws(()=>countSyllables(en,0,["a a a","a"]));
+  assert.throws(()=>countSyllables(en,0,["missing","a"]));
+  assert.throws(()=>countSyllables(en,0,["a<>","a"]));
+  assert.throws(()=>singSong(en,"tabasco",[]));
+  for (const corrupt of [
+    d=>{d.rate=1}, d=>{d.units.u.m[2]=0}, d=>{d.units.u.r=0},
+    d=>{d.regions[0].lines[0][0].pitch[5]=0},d=>{d.regions[1].start=6},
+    d=>{d.full[song]=5000},d=>{d.units.u.belt="absent"},
+    d=>{d.words.aa.parts[0][2]=10000},d=>{d.regions[1].air=[["x",-1,-34]]}
+  ]) {
+    const d=structuredClone(local);corrupt(d);assert.throws(()=>readSinger(JSON.stringify(d)));
+  }
+  const original=singEnglish(en,0,["A","A"]);
+  const english=singEnglish(en,0,changed);
+  const custom=singEnglish(en,1,["aa","star"]);
+  assert.ok(english.samples.every(Number.isFinite) && english.samples.some(v=>Math.abs(v)>.02));
+  assert.notDeepEqual(english.samples,original.samples);
+  assert.deepEqual(en.regions[0].examples[0],["A","A"]);
+  assert.equal(english.cues[0].x,"Taxi");
+  assert.ok(Math.abs(pitch(original.samples,57,hz)-220.5)<.6);
+  const whole=singSong(en,song,[changed,["aa","star"]]);
+  assert.ok(whole.whole && whole.samples.length===8*hz);
+  assert.deepEqual(whole.samples.slice(hz,2*hz),custom.samples);
+  assert.deepEqual(whole.samples.slice(6*hz,7*hz),english.samples);
+  assert.ok(whole.samples.subarray(2*hz,6*hz).every(x=>x===0));
+  assert.deepEqual(whole.cues.map(c=>c.t),[1.05,1.52,2,6.05,6.52,7]);
+  const testStage=createStage(context,graph,route,{...performance,tracks:{vocals:{duration:8,length:8*hz}}});
+  function layers(offset,clip) {
+    const from=made.length;
+    testStage.start(3,offset,{...options,english:clip});
+    return made.slice(from).filter(n=>n.buffer);
+  }
+  const [raw,part]=layers(5,english);
+  assert.equal(part.startAt,4);
+  assert.equal(part.offset,0);
+  assert.deepEqual(raw.target.gain.events,[[1,3],[1,3.982],[0,5]]);
+  assert.deepEqual(raw.target.gain.ramp,[1,5.018]);
+  const [mid,reused]=layers(6.25,english);
+  assert.equal(reused.offset,.25);
+  assert.equal(reused.buffer,part.buffer);
+  assert.equal(mid.target.gain.events[0][0],0);
+  assert.ok(part.stopped && part.disconnected);
+  assert.ok(testStage.status().english);
+  testStage.selectSinger(false);
+  assert.equal(testStage.status().english,false);
+  const [silent,all]=layers(2.5,whole);
+  assert.ok(reused.stopped && reused.disconnected);
+  assert.equal(all.offset,2.5);
+  assert.ok(silent.target.gain.events.every(([value])=>value===0) && !silent.target.gain.ramp);
+  // Decoder rounding can leave a short silent tail on either side of the
+  // measured duration. Never reveal the old vocal in that padding.
+  for (const padding of [-.04, .04]) {
+    const clip = {...whole,end:8+padding,samples:new Float32Array(Math.round((8+padding)*hz))};
+    const [muted,lead]=layers(7.98,clip);
+    assert.ok(lead && muted.target.gain.events.every(([v])=>v===0) && !muted.target.gain.ramp);
+  }
+  assert.equal(layers(7.25,english).length,1);
+  assert.equal(layers(1,{...english,song:"other"}).length,1);
+  assert.equal(layers(1,{...english,samples:new Float32Array(1)}).length,1);
+  testStage.stop();
+  console.log("English singing PASS: private file, text changes, timed silence, whole song, seek and dry lead exclusion");
+}
 for (const song of ["tabasco","electric-sheep"]) {
   const instrumental = createStage(context,graph,route,{...performance,song});
-  instrumental.start(3,0,{...options,resynth:true});
+  instrumental.start(3,0,{...options,resynth:true,english:{song}});
   assert.equal(await prepareSinger({...performance,song},new AbortController().signal),false);
   assert.ok(!instrumental.voice && instrumental.guitar,"A stray stem cannot enable an instrumental singer");
   instrumental.stop();
 }
 const part = createPhysicalBand(context,{buffers,bytes:bank.bytes},graph,{connect:route,seconds:Number,midi:Number,performance});
 first = made.length;
-part.guitar.triggerAttackRelease(61,.5,3,.8,{sixteenth:4,bend:[2,-12,30],scale:2,maxDuration:.16,tine:true});
+part.guitar.triggerAttackRelease(61,.5,3,.8,{sixteenth:4,bend:[2,-12,30],scale:2,maxDuration:.16});
 const pick = made.slice(first).find(n=>n.buffer===buffers.get("guitar:61"));
 assert.ok(Math.abs(pick.playbackRate.ramp[0] - 2**(30/1200))<1e-7);
 assert.equal(pick.stopAt,3.16);
-assert.ok(part.snapshot().last.tine);
+assert.equal(made.slice(first).filter(n=>n.buffer).length,1,"One open note fires exactly one string");
 part.guitar.releaseAll();
 assert.equal(part.snapshot().pending,0);
 part.drums.hat.triggerAttackRelease("16n",4,.8,3);
@@ -226,32 +313,34 @@ try {
     const phrases=fallback.feel.phrases;
     assert.ok(phrases.drums.size && fallback.air.has("drums:brush"));
     assert.equal(fallback.air.has("drums:lift"),song==="under-the-moon");
-    assert.equal(phrases.guitar.size>0,song==="under-the-moon");
+    assert.deepEqual(Object.keys(phrases),["drums"],"No synthetic chord backing behind a single guitarist");
     for(const [,buf] of fallback.air)assert.ok(buf.getChannelData(0).every(x=>Number.isFinite(x)&&Math.abs(x)<1));
     if (song==="under-the-moon") {
       const sec=15/data.drum_line.bpm_fit;
-      const chord=[...phrases.guitar.entries()][0];
-      const barAt=3+chord[0]*16*sec-172,barIndex=chord[0];
+      const [barIndex, accents] = [...phrases.drums].find(([,rows])=>rows.some(hit=>hit.key==="lift"));
+      const barAt=3+barIndex*16*sec-172;
       const initial=made.length;
       const live=createPhysicalBand(context,{buffers,bytes:bank.bytes},graph,
         {connect:route,seconds:Number,midi:Number,performance:fallback});
       live.startTake(3,172,options);
-      live.accompany("guitar",barIndex,barAt,sec,16);
-      assert.equal(live.snapshot().pending,0,"Do not replay earlier answers after a seek");
       live.accompany("guitar",barIndex,barAt,sec,0);
-      assert.ok(live.snapshot().pending>=3 && live.snapshot().last.keys);
-      live.guitar.releaseAll();
-      assert.equal(live.snapshot().pending,0,"The keys and the picked answer belong to the guitar switch");
+      assert.equal(live.snapshot().pending,0,"No extra guitar track");
+      live.accompany("drums",barIndex,barAt,sec,16);
+      assert.equal(live.snapshot().pending,0,"Do not replay previous drum swells after a seek");
+      live.accompany("drums",barIndex,barAt,sec,0);
+      assert.ok(accents.length && live.snapshot().pending>=1 && live.snapshot().last.drums);
+      live.drums.dispose();
+      assert.equal(live.snapshot().pending,0,"Only the drummer owns the swell");
       live.drums.kick.triggerAttackRelease("C1","16n",5.887,.97);
       live.drums.kick.triggerAttackRelease("C1","16n",6.067,.98);
       const bassGate=made.slice(initial).find(n=>n.gain.targets?.some(([,,tau])=>tau===.003));
-      const dips=bassGate.gain.targets;
+      const dips=bassGate.gain.targets.slice(-4); // Two kick/recovery pairs after the swell was muted.
       assert.ok(dips[0][0]<.6 && dips[2][0]>dips[0][0] && dips[2][0]<1);
       assert.ok(dips[1][0]===1 && dips[1][1]>5.887 && dips[3][0]===1);
       live.drums.dispose();
-      assert.equal(dips.at(-1)[0],1);
+      assert.equal(bassGate.gain.targets.at(-1)[0],1);
       live.startTake(3,172,{...options,live:false});
-      live.accompany("guitar",barIndex,barAt,sec,0);
+      live.accompany("drums",barIndex,barAt,sec,0);
       assert.equal(live.snapshot().pending,0,"No backing touches in the bare score");
       live.dispose();
     }

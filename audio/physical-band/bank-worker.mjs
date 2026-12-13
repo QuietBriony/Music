@@ -1,4 +1,4 @@
-import { renderInstrumentBank } from "./bank.mjs?v=6";
+import { renderInstrumentBank } from "./bank.mjs?v=7";
 self.onmessage = () => {
   try {
     const bank = renderInstrumentBank((progress) => self.postMessage({ progress }));

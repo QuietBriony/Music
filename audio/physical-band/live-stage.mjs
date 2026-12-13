@@ -1,4 +1,4 @@
-import { livePhrases, makeAir } from "./live-phrasing.mjs?v=1";
+import { livePhrases, makeAir } from "./live-phrasing.mjs?v=2";
 
 // Optional existing take layers for the Tabasco score. No full mix, bass
 // recording or drum track is played here. The two time bases meet once at
@@ -120,7 +120,7 @@ export function readPerformance(sheet, data, song) {
     last = ms; strength = v;
   }
   return { song, drums, bass, touches, clicks, strokes, trims, pickup, rebounds,
-    beats: beats.length, phrases: livePhrases(sheet, data, pickup) };
+    beats: beats.length, phrases: livePhrases(sheet, pickup) };
 }
 
 async function request(path, signal) {
@@ -425,25 +425,96 @@ export function createStage(context, targets, connect, performance, wet = .35) {
   // Keep the exact same playhead and downstream fader when switching the
   // singer. The outgoing source is retired after a 24 ms crossfade.
   const retiring = new Set();
+  // A seek, STOP/START or A/B switch should not reallocate a whole song.
+  const wordBuffers = new WeakMap();
+  // The normal ride follows the entire recorded song. A replacement phrase
+  // moves its consonants, so give just its softer syllables their own trim.
+  // Work ahead of the audio thread, leaving the source samples intact.
+  function setDiction(buffer, samples) {
+    const blocks = Math.ceil(samples.length / HOP);
+    const curve = new Float32Array(blocks);
+    for (let i = 0; i < blocks; i++) {
+      let energy = 0;
+      const from = i * HOP, to = Math.min(samples.length, from + HOP);
+      for (let j = from; j < to; j++) energy += samples[j] * samples[j];
+      const rms = Math.sqrt(energy / (to - from));
+      curve[i] = 1 + Math.min(.52, Math.max(0, (.105 - rms) * 7.5)) * Math.min(1, rms / .029);
+    }
+    for (let i = blocks - 2; i >= 0; i--) curve[i] += (curve[i + 1] - curve[i]) * .57;
+    for (let i = 1; i < blocks; i++) curve[i] += (curve[i - 1] - curve[i]) * .58;
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < blocks; i++) {
+      const next = curve[i + 1] ?? curve[i];
+      const from = i * HOP, to = Math.min(samples.length, from + HOP);
+      for (let j = from; j < to; j++) {
+        data[j] = samples[j] * (curve[i] + (next - curve[i]) * (j - from) / HOP);
+      }
+    }
+  }
+  // Only the new phrase needs a buffer. Keep the recording silent for its
+  // entire span, including the rests, then reopen it on the same clock.
+  function singOver(source, blend, words, at, offset) {
+    if (!words || words.song !== performance.song || !SINGING.has(words.song) ||
+        words.rate !== RATE || !(words.samples instanceof Float32Array) ||
+        !(words.samples.length > 0 && words.samples.length <= (words.whole ? 420 : 45) * RATE) ||
+        !(words.start >= 0 && words.end > words.start) ||
+        (words.whole
+          ? words.start !== 0 || Math.abs(words.end - source.buffer.duration) > .25
+          : words.end > source.buffer.duration || offset >= words.end) ||
+        Math.abs((words.end - words.start) * RATE - words.samples.length) > 1) {
+      source.connect(blend);
+      return null;
+    }
+    const { start, end, samples } = words;
+    const gate = context.createGain(), phrase = context.createBufferSource();
+    if (!wordBuffers.has(words)) {
+      const buffer = context.createBuffer(1, samples.length, RATE);
+      setDiction(buffer, samples);
+      wordBuffers.set(words, buffer);
+    }
+    phrase.buffer = wordBuffers.get(words);
+    const diction = context.createBiquadFilter();
+    diction.type = "peaking"; diction.frequency.value = 2320;
+    diction.Q.value = .78; diction.gain.value = 2.15;
+    const from = at + Math.max(0, start - offset), to = at + end - offset;
+    gate.gain.setValueAtTime(offset < start ? 1 : 0, at);
+    if (offset < start) {
+      gate.gain.setValueAtTime(1, Math.max(at, from - .018));
+      gate.gain.linearRampToValueAtTime(0, from);
+    }
+    gate.gain.setValueAtTime(0, to);
+    if (!words.whole) gate.gain.linearRampToValueAtTime(1, to + .018);
+    source.connect(gate); gate.connect(blend);
+    phrase.connect(diction); diction.connect(blend);
+    phrase.start(from, Math.max(0, offset - start));
+    return { gate, phrase, diction };
+  }
   function detach(layer) {
+    if (layer.extra) {
+      try { layer.extra.phrase.stop(); } catch {}
+      layer.extra.phrase.disconnect(); layer.extra.gate.disconnect(); layer.extra.diction.disconnect();
+      layer.extra = null;
+    }
     layer.source.onended = null;
     layer.source.disconnect(); layer.blend.disconnect();
     retiring.delete(layer);
   }
-  function selectSinger(rebuilt) {
+  function selectSinger(rebuilt, words = null) {
     const voice = channels.get("voice");
-    if (!voice || voice.rebuilt === rebuilt) return;
+    if (rebuilt) words = null;
+    if (!voice || (voice.rebuilt === rebuilt && voice.words === words)) return;
     const buffer = rebuilt ? performance.singer : performance.tracks.vocals;
     const at = Math.max(context.currentTime + .012, voice.at);
     const offset = at - origin;
     if (!buffer || offset < 0 || offset >= buffer.duration) return;
     const source = context.createBufferSource(), blend = context.createGain();
     source.buffer = buffer;
-    source.connect(blend); blend.connect(voice.cut);
+    const extra = singOver(source, blend, words, at, offset);
+    blend.connect(voice.cut);
     blend.gain.setValueAtTime(0, at);
     blend.gain.linearRampToValueAtTime(1, at + .024);
     source.start(at, offset);
-    const old = { source: voice.source, blend: voice.blend };
+    const old = { source: voice.source, blend: voice.blend, extra: voice.extra };
     const level = voice.fadeIn == null ? 1 : Math.min(1, Math.max(0, (at-voice.fadeIn)/.024));
     old.blend.gain.cancelScheduledValues(at);
     old.blend.gain.linearRampToValueAtTime(level, at);
@@ -451,7 +522,7 @@ export function createStage(context, targets, connect, performance, wet = .35) {
     retiring.add(old);
     old.source.onended = () => detach(old);
     old.source.stop(at+.025);
-    Object.assign(voice, { source, blend, rebuilt, fadeIn: at });
+    Object.assign(voice, { source, blend, rebuilt, words, extra, fadeIn: at });
   }
   function stop() {
     for (const layer of retiring) {
@@ -487,7 +558,7 @@ export function createStage(context, targets, connect, performance, wet = .35) {
     gain.cancelScheduledValues(at);
     gain.setTargetAtTime(enabled ? channel.level : 0, at, .004);
   }
-  function start(at, offset, { live, guitar, voice, originalGuitar, resynth = false }) {
+  function start(at, offset, { live, guitar, voice, originalGuitar, resynth = false, english = null }) {
     stop();
     active = !!(live && performance?.feel);
     origin = at - offset;
@@ -504,16 +575,18 @@ export function createStage(context, targets, connect, performance, wet = .35) {
       cut.type = "highpass"; cut.frequency.value = isVoice ? 104 : 131; cut.Q.value = .7;
       const box = context.createBiquadFilter();
       box.type = "peaking"; box.frequency.value = isVoice ? 316 : 487;
-      box.Q.value = .84; box.gain.value = isVoice ? -1.4 : -1.8;
+      box.Q.value = .84; box.gain.value = isVoice ? -1.4 : -.45;
       clarity.type = "peaking"; clarity.frequency.value = isVoice ? 2700 : 2100;
-      clarity.Q.value = .72; clarity.gain.value = isVoice ? 1.2 : -.9;
+      clarity.Q.value = .72; clarity.gain.value = isVoice ? 1.2 : -1.45;
       const air = context.createBiquadFilter();
       air.type = "highshelf"; air.frequency.value = 3400; air.gain.value = isVoice ? 2.6 : 1.75;
       const curve = isVoice ? performance.balance?.gain : performance.balance?.space;
       const ride = curve ? envelope(context, curve, at, offset) : context.createGain();
       const fader = context.createGain(), level = ratio(feel.trims[name]) * (isVoice ? 1.94 : .313);
       const blend = context.createGain();
-      source.connect(blend); blend.connect(cut);
+      const words = isVoice && !rebuilt ? english : null;
+      const extra = singOver(source, blend, words, at, offset);
+      blend.connect(cut);
       const phrase = !isVoice && performance.breakCurve ? envelope(context, performance.breakCurve, at, offset) : fader;
       if (phrase !== fader) phrase.connect(fader);
       cut.connect(box); box.connect(clarity); clarity.connect(air); air.connect(ride); ride.connect(phrase);
@@ -560,7 +633,7 @@ export function createStage(context, targets, connect, performance, wet = .35) {
         filter.connect(delay); delay.connect(pan); pan.connect(level); connect(level, targets[part]);
         nodes.push(delay, pan, level); reflections.push(level);
       }
-      channels.set(part, { at, fader, level, source, blend, cut, rebuilt, nodes, restore, reflections, width });
+      channels.set(part, { at, fader, level, source, blend, cut, rebuilt, words, extra, nodes, restore, reflections, width });
       setPart(part, enabled);
       source.start(at, offset);
     }
@@ -584,7 +657,7 @@ export function createStage(context, targets, connect, performance, wet = .35) {
       const pickup = performance?.feel?.pickup;
       if (!pickup || !active) return 1;
       const pos = time - origin;
-      if (part === "lift" || part === "keys" || part === "pick") return 1;
+      if (part === "lift") return 1;
       // Let the rhythm section recede during the short drum fill before
       // the singer's pickup. Keep the guitar answering the previous line.
       if ((part === "drums" || part === "bass") && pos > pickup.breakAt - .12 && pos < pickup.from)
@@ -594,6 +667,7 @@ export function createStage(context, targets, connect, performance, wet = .35) {
     status() {
       const tracks = performance?.tracks || {};
       return { beats: performance?.feel?.beats || 0, readyGuitar: !!tracks.other,
+        english: !!channels.get("voice")?.extra,
         singerReady: !!performance?.singer, resynth: !!channels.get("voice")?.rebuilt,
         voiceFrames: performance?.voiceAnalysis?.frames || 0, singerBytes: (performance?.singer?.length || 0) * 4,
         readyVoice: !!tracks.vocals, takeGuitar: channels.has("guitar"), takeVoice: channels.has("voice"),

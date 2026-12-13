@@ -60,49 +60,6 @@ export function pickStrum(notes, velocity, beatIndex) {
   return stroke;
 }
 
-export function renderTinePiano(event, sampleRate, seed = 1) {
-  const { note, duration, velocity } = event;
-  bounded(sampleRate, 16000, 48000, "sample rate");
-  bounded(note, 36, 84, "note");
-  bounded(duration, 0.02, 8, "note duration");
-  bounded(velocity, 0, 1, "velocity");
-  const frames = Math.ceil((duration + 0.35) * sampleRate);
-  const output = new Float32Array(frames);
-  if (velocity === 0) return output;
-
-  const frequency = midiFrequency(note);
-  const omega = 2 * Math.PI * frequency / sampleRate;
-  const rand = random(seed);
-  const hardness = velocity * velocity;
-  const register = (note - 36) / 48;
-  const sustain = 3.8 - 1.8 * register;
-  const hammerLP = 1 - Math.exp(-2 * Math.PI * 1800 / sampleRate);
-  let hammer = 0;
-  for (let i = 0; i < frames; i++) {
-    const t = i / sampleRate, phase = omega * i;
-    const attack = 1 - Math.exp(-t / (0.0035 - 0.002 * velocity));
-    const released = Math.max(0, t - duration);
-    const fade = Math.min(1, (frames - 1 - i) / (sampleRate * 0.025));
-    const damper = Math.exp(-released / 0.065) * fade;
-
-    // The fundamental outlasts the brighter pickup harmonics.
-    const body = Math.sin(phase) * Math.exp(-t / sustain);
-    const octave = (0.12 + 0.15 * hardness) * Math.sin(2 * phase + 0.18)
-      * Math.exp(-t / (sustain * 0.48));
-    const bark = hardness * (0.19 * Math.sin(3 * phase) + 0.065 * Math.sin(5 * phase))
-      * Math.exp(-t / 0.32);
-    // Slightly stretched tine modes settle quickly into the pitched body.
-    const tine = (0.055 + 0.15 * hardness) * (1 - 0.35 * register)
-      * (Math.sin(3.014 * phase) + 0.42 * Math.sin(6.19 * phase))
-      * Math.exp(-t / 0.14);
-    hammer += hammerLP * (rand() * 2 - 1 - hammer);
-    const felt = hammer * (0.035 + 0.055 * hardness) * Math.exp(-t / 0.009);
-    const pickup = Math.tanh((0.85 + 0.38 * hardness) * (body + octave + bark));
-    output[i] = 0.68 * velocity * attack * damper * (pickup + tine + felt);
-  }
-  return output;
-}
-
 export function renderPocketSnare({ note, velocity }, rate = 48000, seed = 1) {
   bounded(rate, 16000, 48000, "sample rate");
   bounded(velocity, 0, 1, "velocity");
