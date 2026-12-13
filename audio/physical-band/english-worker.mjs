@@ -1,4 +1,4 @@
-import { MAX_VOICE_BYTES, readSinger, countSyllables, singEnglish, singSong } from "./english-singer.mjs?v=1";
+import { MAX_VOICE_BYTES, readSinger, countSyllables, singEnglish, singSong, balanceDiction } from "./english-singer.mjs?v=2";
 
 // No storage or network I/O. The caller owns this worker and can discard the
 // dictionary and all recording-derived information by terminating it.
@@ -16,6 +16,7 @@ self.onmessage = async ({ data }) => {
       const clip = action === "whole"
         ? singSong(bank, data.song, data.drafts)
         : singEnglish(bank, id, lyrics);
+      balanceDiction(clip.samples);
       self.postMessage({ job, clip }, [clip.samples.buffer]);
     }
   } catch (error) {

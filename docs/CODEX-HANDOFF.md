@@ -1,6 +1,6 @@
 # Codex CLI Handoff — Music Stack
 
-Band Room v467。共通PWA hazama-fm-v467、band-room.js?v=br-297、band-room.css?v=br-116、audio/premix-preview.mjs?v=30。Tabascoの5曲は等速で録音と再合成の歌を選べる。4人編成で鍵盤は使わない。本人用ファイルで別の英詞も歌える。歌なしのTABASCOとElectric Sheepは再合成を起動しない。Under the Moonの2:52でギター、歌、サビ前の間を比較。[合奏の測定と再検査](ARCB-MIX-MEASUREMENT.md)。
+Band Room v468。共通PWA hazama-fm-v468、band-room.js?v=br-298、band-room.css?v=br-116、audio/premix-preview.mjs?v=31。Tabascoの5曲は等速で録音と再合成の歌を選べる。4人編成で鍵盤は使わない。本人用ファイルで別の英詞も歌える。歌なしのTABASCOとElectric Sheepは再合成を起動しない。Under the Moonの2:52でギター、歌、サビ前の間を比較。[合奏の測定と再検査](ARCB-MIX-MEASUREMENT.md)。
 
 2026-12-12 練習PWA v57。三線の通し練習ではお手本の一時停止やマイクへの切り替えで、表示中の音から練習できます。「前回の練習」には対応する番・行・反復範囲を表示し「工工四の続きへ」で全画面に戻れます。1行の試聴と反復は行頭を維持。自動で音声やマイクを開始せず、曲や歌詞の追加もありません。
 

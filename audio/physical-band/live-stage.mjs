@@ -427,52 +427,34 @@ export function createStage(context, targets, connect, performance, wet = .35) {
   const retiring = new Set();
   // A seek, STOP/START or A/B switch should not reallocate a whole song.
   const wordBuffers = new WeakMap();
-  // The normal ride follows the entire recorded song. A replacement phrase
-  // moves its consonants, so give just its softer syllables their own trim.
-  // Work ahead of the audio thread, leaving the source samples intact.
-  function setDiction(buffer, samples) {
-    const blocks = Math.ceil(samples.length / HOP);
-    const curve = new Float32Array(blocks);
-    for (let i = 0; i < blocks; i++) {
-      let energy = 0;
-      const from = i * HOP, to = Math.min(samples.length, from + HOP);
-      for (let j = from; j < to; j++) energy += samples[j] * samples[j];
-      const rms = Math.sqrt(energy / (to - from));
-      curve[i] = 1 + Math.min(.52, Math.max(0, (.105 - rms) * 7.5)) * Math.min(1, rms / .029);
+  // The worker has already balanced the consonants. Allocate and copy the
+  // samples before taking a timestamp, even for the very first full take.
+  function prepareEnglish(words) {
+    if (!words || words.song !== performance?.song || !SINGING.has(words.song) ||
+        words.rate !== RATE || !(words.samples instanceof Float32Array) ||
+        !(words.samples.length > 0 && words.samples.length <= (words.whole ? 420 : 45) * RATE) ||
+        !(words.start >= 0 && words.end > words.start) ||
+        Math.abs((words.end - words.start) * RATE - words.samples.length) > 1) return null;
+    if (!wordBuffers.has(words)) {
+      const buffer = context.createBuffer(1, words.samples.length, RATE);
+      buffer.getChannelData(0).set(words.samples);
+      wordBuffers.set(words, buffer);
     }
-    for (let i = blocks - 2; i >= 0; i--) curve[i] += (curve[i + 1] - curve[i]) * .57;
-    for (let i = 1; i < blocks; i++) curve[i] += (curve[i - 1] - curve[i]) * .58;
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < blocks; i++) {
-      const next = curve[i + 1] ?? curve[i];
-      const from = i * HOP, to = Math.min(samples.length, from + HOP);
-      for (let j = from; j < to; j++) {
-        data[j] = samples[j] * (curve[i] + (next - curve[i]) * (j - from) / HOP);
-      }
-    }
+    return wordBuffers.get(words);
   }
   // Only the new phrase needs a buffer. Keep the recording silent for its
   // entire span, including the rests, then reopen it on the same clock.
   function singOver(source, blend, words, at, offset) {
-    if (!words || words.song !== performance.song || !SINGING.has(words.song) ||
-        words.rate !== RATE || !(words.samples instanceof Float32Array) ||
-        !(words.samples.length > 0 && words.samples.length <= (words.whole ? 420 : 45) * RATE) ||
-        !(words.start >= 0 && words.end > words.start) ||
-        (words.whole
-          ? words.start !== 0 || Math.abs(words.end - source.buffer.duration) > .25
-          : words.end > source.buffer.duration || offset >= words.end) ||
-        Math.abs((words.end - words.start) * RATE - words.samples.length) > 1) {
+    const buffer = prepareEnglish(words);
+    if (!buffer || (words.whole
+      ? words.start !== 0 || Math.abs(words.end - source.buffer.duration) > .25
+      : words.end > source.buffer.duration || offset >= words.end)) {
       source.connect(blend);
       return null;
     }
-    const { start, end, samples } = words;
+    const { start, end } = words;
     const gate = context.createGain(), phrase = context.createBufferSource();
-    if (!wordBuffers.has(words)) {
-      const buffer = context.createBuffer(1, samples.length, RATE);
-      setDiction(buffer, samples);
-      wordBuffers.set(words, buffer);
-    }
-    phrase.buffer = wordBuffers.get(words);
+    phrase.buffer = buffer;
     const diction = context.createBiquadFilter();
     diction.type = "peaking"; diction.frequency.value = 2320;
     diction.Q.value = .78; diction.gain.value = 2.15;
@@ -504,7 +486,9 @@ export function createStage(context, targets, connect, performance, wet = .35) {
     if (rebuilt) words = null;
     if (!voice || (voice.rebuilt === rebuilt && voice.words === words)) return;
     const buffer = rebuilt ? performance.singer : performance.tracks.vocals;
-    const at = Math.max(context.currentTime + .012, voice.at);
+    if (words) prepareEnglish(words);
+    const leadTime = words?.whole || voice.words?.whole ? .08 : .012;
+    const at = Math.max(context.currentTime + leadTime, voice.at);
     const offset = at - origin;
     if (!buffer || offset < 0 || offset >= buffer.duration) return;
     const source = context.createBufferSource(), blend = context.createGain();
@@ -641,7 +625,7 @@ export function createStage(context, targets, connect, performance, wet = .35) {
     if (SINGING.has(song)) startChannel("vocals", "voice", voice);
   }
   return {
-    start, stop, setPart, setWet, selectSinger,
+    start, stop, setPart, setWet, selectSinger, prepareEnglish,
     get voice() { return channels.has("voice"); },
     get guitar() { return channels.has("guitar"); },
     get live() { return active; },

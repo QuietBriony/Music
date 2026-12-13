@@ -7,7 +7,7 @@
    - Bypasses Range requests (audio streams) and non-GET.
 ========================================================= */
 
-const VERSION = "hazama-fm-v467";
+const VERSION = "hazama-fm-v468";
 const CACHE_PREFIX = "hazama-fm-";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
@@ -31,7 +31,7 @@ const PRECACHE_URLS = [
   "lyric-notebook-model.js?v=notebook-3",
   "band-room.html",
   "band-room.css?v=br-116",
-  "band-room.js?v=br-297",
+  "band-room.js?v=br-298",
   "audio/acid-live-state.mjs?v=4",
   "audio/acid-live.mjs?v=4",
   "audio/acid-live-panel.mjs?v=5",
@@ -47,7 +47,7 @@ const PRECACHE_URLS = [
   "audio/dub-mix.js?v=8",
   "audio/stem-live-mix.js?v=10",
   "audio/premix-entry.js?v=1",
-  "audio/premix-preview.mjs?v=30",
+  "audio/premix-preview.mjs?v=31",
   "audio/premix-player.mjs?v=3",
   "audio/premix-mastering.mjs?v=1",
   "presets/tabasco-premix/provenance.json",
@@ -66,15 +66,15 @@ const PRECACHE_URLS = [
   "audio/physical-band/amp.mjs?v=1",
   "audio/physical-band/bank.mjs?v=7",
   "audio/physical-band/bank-worker.mjs?v=7",
-  "audio/physical-band/instruments.mjs?v=11",
+  "audio/physical-band/instruments.mjs?v=12",
   "audio/physical-band/stage-sound.mjs?v=2",
-  "audio/physical-band/live-stage.mjs?v=3",
+  "audio/physical-band/live-stage.mjs?v=4",
   "audio/physical-band/live-phrasing.mjs?v=2",
   "audio/physical-band/voice-model.mjs?v=1",
   "audio/physical-band/voice-worker.mjs?v=1",
-  "audio/physical-band/english-singer.mjs?v=1",
-  "audio/physical-band/english-worker.mjs?v=1",
-  "audio/physical-band/english-panel.mjs?v=1",
+  "audio/physical-band/english-singer.mjs?v=2",
+  "audio/physical-band/english-worker.mjs?v=2",
+  "audio/physical-band/english-panel.mjs?v=2",
   "presets/arcb-groove/electric-sheep.json",
   "presets/arcb-groove/hey.json",
   "presets/arcb-groove/human-fly.json",

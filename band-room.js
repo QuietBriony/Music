@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-297-lyrics";
-  const BANDROOM_RELEASE_VERSION = "v467";
+  const BANDROOM_APP_VERSION = "br-298-voice-clock";
+  const BANDROOM_RELEASE_VERSION = "v468";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -1664,7 +1664,7 @@
     input.disabled = true;
     try {
       if (!englishPanel) {
-        const { createEnglishPanel } = await import("./audio/physical-band/english-panel.mjs?v=1");
+        const { createEnglishPanel } = await import("./audio/physical-band/english-panel.mjs?v=2");
         englishPanel = createEnglishPanel({
           use: applyEnglish, clear: releaseEnglish, seek: seekToPlaybackSecond, busy: () => state.starting
         });
@@ -1879,7 +1879,7 @@
     physicalArcbAbort?.abort(); physicalArcbAbort = abort;
     const began = bandRoomNowMs();
     try {
-      physicalArcbModule ||= await import("./audio/physical-band/instruments.mjs?v=11");
+      physicalArcbModule ||= await import("./audio/physical-band/instruments.mjs?v=12");
       const context = Tone.getContext().rawContext;
       const instruments = physicalArcbModule.prepareInstrumentBank(context, {
         signal: abort.signal,
@@ -4317,14 +4317,21 @@
   function startNativeTransportClock(contentSec, resumeBar = null) {
     // Tone's relative start includes its look-ahead. Share the exact absolute
     // start with the content clock, so seek/REC do not run ahead of the music.
-    const scheduledStart = Tone.now() + 0.03;
+    const live = wantsTake() && playbackRateMultiplier() === 1;
+    const english = live ? englishForSong() : null;
+    // A full take can require a 26 MiB copy. Resolve that work before the
+    // clock read so no voice can start a buffer's worth behind the guitar.
+    if (english) physicalArcb?.prepareEnglish(english);
+    // Long takes may also copy PCM into the browser's audio process on
+    // start(). Leave time for all three sources to be scheduled together.
+    const scheduledStart = Tone.now() + (english?.whole ? .15 : .03);
     Tone.Transport.start(scheduledStart, transportSecondForContent(contentSec));
     resetPlaybackClock(contentSec, scheduledStart);
     physicalArcb?.startTake(scheduledStart, contentSec, {
-      live: wantsTake() && playbackRateMultiplier() === 1,
+      live,
       originalGuitar: wantsRecordedGuitar() && reconstructStyleFor("guitar") === "off",
       resynth: rebuiltSinger,
-      english: englishForSong(),
+      english,
       guitar: synthPartEnabled("br-toggle-guitar"),
       voice: !isArcbInstrumental() && synthPartEnabled("br-toggle-voice")
     });

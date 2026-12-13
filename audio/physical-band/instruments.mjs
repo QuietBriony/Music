@@ -2,8 +2,8 @@ import { GUITAR_KEYS, BASS_KEYS, nearestKey, MAX_BANK_BYTES } from "./bank.mjs?v
 import { createGuitarAmp } from "./amp.mjs?v=1";
 import { createBandRoom } from "./room.mjs?v=1";
 import { pickStrum } from "./stage-sound.mjs?v=2";
-import { createStage, prepareSinger } from "./live-stage.mjs?v=3";
-export { preparePerformance, prepareSinger, forgetPerformance } from "./live-stage.mjs?v=3";
+import { createStage, prepareSinger } from "./live-stage.mjs?v=4";
+export { preparePerformance, prepareSinger, forgetPerformance } from "./live-stage.mjs?v=4";
 
 // One bank per current audio context. Prepared in a Worker only after START;
 // PCM is transferred once, then discarded after copying into AudioBuffers.
@@ -275,6 +275,7 @@ export function createPhysicalBand(context, bank, targets, { connect, disconnect
       }
     },
     setPart: stage.setPart,
+    prepareEnglish: stage.prepareEnglish,
     selectSinger: stage.selectSinger,
     renderSinger: (signal, progress) => prepareSinger(performance, signal, progress),
     get usingVocal() { return stage.voice; },

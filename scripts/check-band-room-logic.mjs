@@ -350,8 +350,22 @@ vm.runInNewContext(source, sandbox, { filename: "band-room.js" });
   const english = { song: 'test', start: 3, end: 4 };
   ctx.rebuiltSinger = false;
   ctx.englishForSong = () => english;
+  let prepared = 0;
+  ctx.physicalArcb.prepareEnglish = clip => {
+    assert.equal(clip, english);
+    prepared++;
+    audioNow += .31; // deliberately longer than the complete look-ahead
+  };
   ctx.startNativeTransportClock(3);
+  assert.equal(prepared, 1);
+  assert.ok(Math.abs(starts.at(-1)[0] - (audioNow + .13)) < 1e-9, 'Allocate the lead before scheduling');
+  assert.equal(takes.at(-1)[0], starts.at(-1)[0], 'The lead and the instruments share a future start');
   assert.equal(takes.at(-1)[2].english, english, 'Selected English phrase follows the take clock');
+  english.whole = true;
+  ctx.startNativeTransportClock(0);
+  assert.equal(prepared, 2);
+  assert.ok(Math.abs(starts.at(-1)[0] - (audioNow + .25)) < 1e-9);
+  assert.equal(takes.at(-1)[0], starts.at(-1)[0]);
   ctx.resetPlaybackClock(4);
   assert.equal(ctx.playbackContentElapsedSec(), 4, 'Original/legacy clock still starts immediately');
   assert.match(source, /startNativeTransportClock\(stemOffsetSec, resumeBar\)/);
@@ -453,8 +467,8 @@ assert.equal(normalizedDrumFloorSection("verse-1"), "verse");
 
 const migratePrefsForCurrentMix = windowMock.BandRoomTestHooks?.migratePrefsForCurrentMix;
 assert.equal(typeof migratePrefsForCurrentMix, "function", "migratePrefsForCurrentMix should be exposed");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-297-lyrics", "Band Room should expose the current app version");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v467", "Band Room should expose the current user-facing release version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-298-voice-clock", "Band Room should expose the current app version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v468", "Band Room should expose the current user-facing release version");
 assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_STORAGE_SCHEMA_VERSION, 2, "Band Room should expose the current storage schema version");
 const performanceBpm = windowMock.BandRoomTestHooks.transcribedPerformanceBpm;
 const originalCeiling = windowMock.BandRoomTestHooks.originalOutputCeiling;
@@ -1100,13 +1114,13 @@ assert.match(verticalRoomPreset, /loudness:\s*-1/, "vertical-room should not rai
 assert.doesNotMatch(verticalRoomPreset, /synth_profile|chord_instrument|bass_instrument|guitar_instrument|voice_instrument|kit_source|guitar_on/, "vertical-room should be mastering-only and not alter AI instruments");
 assert.match(html, /data-preset="vertical-room">live room<\/button>/, "Band Room should expose the live-room preset button");
 assert.match(html, /band-room\.css\?v=br-116/, "Band Room HTML should reference the current CSS cache marker");
-assert.match(html, /band-room\.js\?v=br-297/, "Band Room HTML should reference the current JS cache marker");
+assert.match(html, /band-room\.js\?v=br-298/, "Band Room HTML should reference the current JS cache marker");
 const swVersion = sw.match(/const VERSION = "(hazama-fm-v\d+)";/)?.[1];
 const latestChangelogVersion = changelog.match(/hazama-fm-v\d+/)?.[0];
 assert.match(swVersion || "", /^hazama-fm-v\d+$/, "Service worker should carry a well-formed cache version");
 assert.equal(swVersion, latestChangelogVersion, "Service worker cache version should match the latest changelog entry");
 assert.match(sw, /band-room\.css\?v=br-116/, "Service worker should precache the current Band Room CSS marker");
-assert.match(sw, /band-room\.js\?v=br-297/, "Service worker should precache the current Band Room JS marker");
+assert.match(sw, /band-room\.js\?v=br-298/, "Service worker should precache the current Band Room JS marker");
 // v344: AI synth timbre uplift (bass sub / voice 3rd-formant+body / chord fat+filter-LFO / polish-bus body)
 assert.match(source, /sub\.triggerAttackRelease\(f, dur, time/, "AI bass should layer a clean sub-oscillator for body (v344)");
 assert.match(source, /const formant3 = new Tone\.Filter/, "AI vocal should add a 3rd formant for presence (v344)");
@@ -1132,11 +1146,13 @@ assert.match(source, /function checkPolyVoicePressure\(/, "Health watchdog shoul
 assert.match(source, /checkPolyVoicePressure\("watchdog"\)/, "Voice-pressure check should run on the playback health watchdog (v343)");
 assert.match(source, /for \(let st = 0; st < 16; st \+= 2\)/, "Sakanaction arp should stay at 8ths — inside the maxPolyphony budget (v343)");
 // v342: AI vocal — default ON + sung expression
-for (const asset of ["audio/physical-band/stage-sound.mjs?v=2", "audio/physical-band/live-stage.mjs?v=3",
+for (const asset of ["audio/physical-band/stage-sound.mjs?v=2", "audio/physical-band/live-stage.mjs?v=4",
   "audio/physical-band/live-phrasing.mjs?v=2",
   "audio/physical-band/voice-model.mjs?v=1",
   "audio/physical-band/voice-worker.mjs?v=1",
-    "audio/physical-band/bank.mjs?v=7", "audio/physical-band/bank-worker.mjs?v=7", "audio/physical-band/instruments.mjs?v=11"]) {
+  "audio/physical-band/english-worker.mjs?v=2", "audio/physical-band/english-singer.mjs?v=2",
+  "audio/physical-band/english-panel.mjs?v=2",
+    "audio/physical-band/bank.mjs?v=7", "audio/physical-band/bank-worker.mjs?v=7", "audio/physical-band/instruments.mjs?v=12"]) {
   assert.ok(sw.includes('"' + asset + '"'), asset + " should be available offline");
 }
 assert.match(html, /id="br-arcb-arrangement"[^>]*><option value="live" selected>/);

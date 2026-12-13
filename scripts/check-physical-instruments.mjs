@@ -6,7 +6,7 @@ import {pickStrum, renderPocketSnare} from '../audio/physical-band/stage-sound.m
 import { renderInstrumentBank, nearestKey, GUITAR_KEYS, BASS_KEYS, MAX_BANK_BYTES } from '../audio/physical-band/bank.mjs';
 import { midiFrequency } from '../audio/physical-band/dsp.mjs';
 import { createPhysicalBand, prepareInstrumentBank } from '../audio/physical-band/instruments.mjs';
-import {readSinger, countSyllables, singEnglish, singSong} from '../audio/physical-band/english-singer.mjs';
+import {readSinger, countSyllables, singEnglish, singSong, balanceDiction} from '../audio/physical-band/english-singer.mjs';
 const bank=renderInstrumentBank();
 assert.ok(bank.bytes<MAX_BANK_BYTES); assert.equal(Object.keys(bank.samples).length,53);
 function pitch(data,note,rate=32000){
@@ -250,7 +250,17 @@ assert.equal(stage.expression(5.1,"drums"),1);
   assert.ok(testStage.status().english);
   testStage.selectSinger(false);
   assert.equal(testStage.status().english,false);
-  const [silent,all]=layers(2.5,whole);
+  const voiced = new Float32Array(17 * 441 + 18).fill(.046);
+  balanceDiction(voiced);
+  assert.ok(voiced.every(x=>x>.05 && x<.08));
+  const copy = {...whole,samples:whole.samples.slice()};
+  balanceDiction(copy.samples);
+  assert.ok(copy.samples.subarray(2*hz,6*hz).every(x=>x===0));
+  const prepared=testStage.prepareEnglish(copy);
+  assert.equal(testStage.prepareEnglish(copy),prepared);
+  assert.deepEqual(prepared.getChannelData(0),copy.samples);
+  const [silent,all]=layers(2.5,copy);
+  assert.equal(all.buffer,prepared);
   assert.ok(reused.stopped && reused.disconnected);
   assert.equal(all.offset,2.5);
   assert.ok(silent.target.gain.events.every(([value])=>value===0) && !silent.target.gain.ramp);

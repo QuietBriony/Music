@@ -116,7 +116,7 @@ export function createEnglishPanel({ use, clear, seek, busy }) {
     note("発音と歌う位置を確認しています。");
     const failed = () => reset("歌い替えを準備できませんでした。もう一度ファイルを選んでください。");
     try {
-      worker = new Worker(new URL("./english-worker.mjs?v=1", import.meta.url), { type: "module" });
+      worker = new Worker(new URL("./english-worker.mjs?v=2", import.meta.url), { type: "module" });
       worker.onerror = worker.onmessageerror = failed;
       enquire("open", { file }, data => {
         regions = data.regions;

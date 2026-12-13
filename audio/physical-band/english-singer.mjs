@@ -363,3 +363,28 @@ export function singSong(bank, song, drafts) {
   cues.sort((a, b) => a.t - b.t);
   return { samples, rate: RATE, start: 0, end, song, cues, whole: true };
 }
+
+// Adjust only the finished working copy in the worker, after assembling all
+// phrases. Do not change the input recordings or process samples a second
+// time on a seek. Use the same 20 ms blocks as the vocal level envelope.
+export function balanceDiction(samples) {
+  const HOP = RATE / 50;
+  const blocks = Math.ceil(samples.length / HOP);
+  const curve = new Float32Array(blocks);
+  for (let i = 0; i < blocks; i++) {
+    let energy = 0;
+    const from = i * HOP, to = Math.min(samples.length, from + HOP);
+    for (let j = from; j < to; j++) energy += samples[j] * samples[j];
+    const rms = Math.sqrt(energy / (to - from));
+    curve[i] = 1 + Math.min(.52, Math.max(0, (.105 - rms) * 7.5)) * Math.min(1, rms / .029);
+  }
+  for (let i = blocks - 2; i >= 0; i--) curve[i] += (curve[i + 1] - curve[i]) * .57;
+  for (let i = 1; i < blocks; i++) curve[i] += (curve[i - 1] - curve[i]) * .58;
+  for (let i = 0; i < blocks; i++) {
+    const next = curve[i + 1] ?? curve[i];
+    const from = i * HOP, to = Math.min(samples.length, from + HOP);
+    for (let j = from; j < to; j++) {
+      samples[j] *= (curve[i] + (next - curve[i]) * (j - from) / HOP);
+    }
+  }
+}
