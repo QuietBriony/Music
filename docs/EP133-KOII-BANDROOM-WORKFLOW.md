@@ -148,6 +148,88 @@ private route.
 
 ## What repo automation may do
 
+### オリジナル素材を育てる、小さなキットの運用
+
+PCは元データと再現条件の保管庫、EP-133は今遊ぶ音を選ぶ演奏場所。
+完成曲を全部詰め込むのではなく、1〜2小節のループ、打音の断片、短い音色を
+4〜8個から始める。生成した曲が気に入ったかと、手で演奏しやすいかは別に判断する。
+サンプル化はMIDI化でも303音源の移植でもない。
+
+新しいアプリ・公開一覧は作らず、既存の制作ノートの作品IDと、以下の保管構造を使う。
+実パス・個別作品・現在の本体配置はprivateノート／repo外packetだけに記録する。
+
+| 場所（worker rootからの相対位置） | 役割 | 変えてよいもの |
+|---|---|---|
+| 元の制作packet | 元WAV、生成設定、seed、元コードの版 | 原本は保持。再生成は別版 |
+| `hardware-jam/ep133-inbox/<family>/<work-id>/<kit-version>/` | EP用WAV、recipe、照合manifest、試聴 | 音を変える時は新しいkit ID／folder |
+| 同じkit内の `device-record.json` | 実転送、配置、本人試聴、録音との対応 | 人の実操作が確認できた事実だけ追記 |
+| `hardware-jam/ep133-backups/<date>/` | 転送前の本体backup | 削除・復元は別の人の判断 |
+| `hardware-jam/captures/<kit-id>/` | 人が録った演奏take、DAW受渡し | takeごとに別名。kit IDと録音条件を残す |
+
+#### 作成と検証
+
+`scripts/ep133-kit.py` は任意のローカルPCM WAVから短いmono素材を作る、
+既存worker工程の追加の準備道具。旧 `worker-gaming-pipeline.py ep133-pack` の
+Tabasco向けpacketを置換しない。旧manifestを転送済みとして自動移行もしない。
+
+```powershell
+python -X utf8 scripts/ep133-kit.py build --recipe C:/outside-git/kit.recipe.json --output C:/outside-git/kit-v1
+python -X utf8 scripts/ep133-kit.py verify --pack C:/outside-git/kit-v1
+```
+
+`build` は既存machine identityと `hardware.prepare` capabilityを要求。
+`verify` は移動先でも実行でき、元WAVがそのPCに無くてもpacket内のhashを照合できる。
+どちらもデバイスへの接続、MIDI送信、再生、録音、アップロードはしない。
+Python標準ライブラリと既に導入されたFFmpegを使い、依存を自動インストールしない。
+出力先はGit外・未作成folderに限定。失敗したfolderはそのまま残し、新しい版名でやり直す。
+
+recipeは `schema_version: 1`、`kit_id`、既存の `parent_work_id`、`intent`、
+`bpm`、`beats_per_bar`、`sources`、`entries` を持つJSON。
+`sources` は音源名ごとにローカル `path` と `sha256` を記録する。
+各entryは `sample_id`、`source`、`kind`（loop/chop/one-shot/phrase）、
+`start_seconds`、`seconds`、必要なら `gain_db`、`fade_ms`、説明 `note`。
+loopだけは `bars` 必須で、BPM・拍子から計算した尺と照合する。
+端fade・mono化・PCM16/46,875 Hz変換の条件を残し、自動音量正規化はしない。
+用途に応じてgainを指定した場合も元mixとの差を明記する。
+
+生成物:
+
+- `transfer/`: 本体へ渡す候補WAVのみ。試聴リールを一緒に取り込まない。
+- `recipe.json`: 元のhashと切り出し条件。元のWAVがなければ再切り出しはできない。
+- `preparation-source.py`: 作成処理のソース控え。hashで照合する監査資料で、単独実行用ではない。
+- `ep133-transfer-manifest.json`: 完成時のhash・尺・peak/RMS・候補配置・ツール版。
+- `review/audition.m4a` / `.wav`: 素材を順番に並べた試聴。EP-133の演奏録音ではない。
+- `ep133-transfer-pack.md`: 聴く順、用途、手動転送・録音チェックリスト。
+- `device-record.json`: 本体と演奏への対応記録。初期値は全て `prepared`。
+
+#### 「ファイル」「sample番号」「projectのpad」は別
+
+manifestの `A01` などは**仮の配置案**。既存group Aに上書きする指示ではない。
+本体のsample library番号と、project/group/padを別々に記録する。
+`prepared` → `transferred` → `heard_on_device` の順で、人の操作後だけ進める。
+転送した事実にはbackup、OS、operator、日付、実際の配置を要求する。
+`verify` は記録の整合だけを検査し、実物を見た・音を聴いたという証明にはならない。
+
+本体の枠を推測して自動予約しない。古いbackupの存在だけで次の上書きを承認しない。
+転送直前に現在の本体を保存し、空き番号／空きproject・groupを人が選ぶ。
+何を転送したか不明なら `prepared` のまま残す。
+`captures` は `{take_id, path, kit_id, recorded_at, route_note, verdict}` の私的な記録を
+追加する配列。音声はcaptures側、Sonar projectもGit外に置く。
+実機の配線やendpointが確認できた場合の正本は引き続きprivate music-ops。
+
+#### 一周目の練習
+
+1. 試聴を聴き、使う音を3つまで選ぶ。
+2. 手動gate後、ループ1つでノリを確認。別ループと重ねず交互にする。
+3. 短い断片で一部を置き換える。低音か上物を1つだけ足す。
+4. 人が30〜60秒録音し、「残したい瞬間」の秒数を制作ノートに戻す。
+5. 次の版は一箇所だけ変える。音数を足すより、間・打点・強弱を先に試す。
+
+folderを別PCへコピーしたこと、Drive同期、iPhone再生、公開はそれぞれ別の確認。
+共有するなら既存のprivate納品先を使い、別の公開サンプル一覧を作らない。
+
+### Allowed preparation operations
+
 - inspect device and endpoint visibility read-only;
 - prepare transfer files and reports outside Git;
 - generate a suggested pad map;

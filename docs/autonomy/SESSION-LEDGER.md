@@ -365,6 +365,22 @@ currency対象のhandoff / architecture / 本記録も同期。音源・曲一�
 
 28区間の原音照合で深め案は打感包絡の変化が大きく不採用。控えめ案は声の距離と語尾を作る制作判断であり、原音再現率の向上ではない。直接音の音量・EQ・原音bytes・採譜／AI bank・Dubの展開とechoは保持。新roomは24nodes、Dub選択後44nodes、IRは48k stereo276480bytes。CPU/nativeのみ。全長測定と操作検証の証跡は対応PRと`output/playwright/coherent-vocal-space-20261026`。本人耳と実iPhoneは未確認。
 
+## 2026-10-25 — オリジナル素材からEP-133キットへ戻れる制作工程
+
+既存のEP-133 workflowとworker runbookへ、小さなオリジナル・キットの作成／手動転送／録音帰還を統合。
+`scripts/ep133-kit.py`はローカルPCM WAVをhash照合し、区間・BPM・小節数・gain・fadeを保存して、
+Git外の未作成folderにだけ転送候補WAV、順番試聴M4A/WAV、recipe、manifest、配置記録を作る。
+machine identityと`hardware.prepare`を既存workerから再利用。別PCでは元音源なしでpackのhashを検証できる。
+
+候補padと実sample番号／project／group／pad、ファイル準備と本人試聴を分離した。
+旧Tabasco packは保持し、転送済みへの自動移行はしない。実例はrepo外、既存private制作ノートの親作品へ接続。
+個別作品名・音源・ローカルpath・機材状態は公開repoへ転記しない。
+新しい公開一覧・hosting・runtime・既定再生・DAW・機材・GPU・公開承認は変更しない。
+
+専用fixture検査を`check-ep133-kit.mjs`で全体gateに参加させた。端のfade、尺、無音／clip、hashは機械検証で、
+ループのノリや本人採用の保証ではない。残る人の工程は、現在のbackup／空き場所確認、手動転送、本人試聴、演奏録音。
+BL-047の音声素材を別の演奏レーンにする準備であり、Sonar実取込や実機演奏の完了とは扱わない。
+
 ## 2026-10-24 — Human Fly Dubのリズムと反響を再構成（v435）
 
 2026-10-24 v435: Human Fly Dubを、リズムを保つversionへ組み直す。全体停止と1〜2拍の断片をやめ、ベース／ドラムを土台に声の語尾・ギター・選んだスネアが暗くなるfeedback echoへ応答する。ギターとドラムの帯域、反響の長さ・左右をフレーズで動かし、中盤は2小節のベース＋ドラムを8小節回す。声21・ギター54・スネア45のsource cueをCPUで選定。音源ファイルと曲の長さ・比較位置は保持。cache `hazama-fm-v435` / client `band-room.js?v=br-268` / CSS `band-room.css?v=br-99` / adapter v8。

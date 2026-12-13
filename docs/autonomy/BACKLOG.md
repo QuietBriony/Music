@@ -328,6 +328,10 @@ Claude と Codex が同時に回す前提。item の取り合いと shared file 
   fader値と親packetを残し、元音源・master処理・採用判定を上書きしない。
   比較toolの27 tests（元exporterと合わせ61 tests）PASS。4版のフルWAVと同区間reel、
   任意のM4A・fader表・plan / hashを出力。全版でpatternは不変、聴感の採用は判定しない。
+  2026-10-25: 本人は比較と長尺版を試聴済み、最終採用は未確定。音源素材をEP-133で組み替える
+  追加レーンをMusicの既存workflowへ整備。repo外の小キット、source hash、切り出しrecipe、
+  候補配置と実機配置の分離、録音takeから親作品へ戻る手順を追加。Sonar実取込・今回のkitの
+  本体転送・実演奏は引き続きhuman gate。旧packetや作品の採用判定は上書きしない。
 
 ### BL-048 — Listening Loopの3案試聴とRSI向けの比較材料
 - priority : P1

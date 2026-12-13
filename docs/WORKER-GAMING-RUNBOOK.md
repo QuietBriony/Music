@@ -225,6 +225,21 @@ folder for the first physical transfer. Use the EP sample tool and the
 [EP133-KOII-BANDROOM-WORKFLOW.md](EP133-KOII-BANDROOM-WORKFLOW.md) manual for
 the transfer step.
 
+For an original work's local WAV stems, use the versioned, offline kit path:
+
+```powershell
+python -X utf8 scripts/ep133-kit.py build --recipe C:/outside-git/kit.recipe.json --output C:/outside-git/kit-v1
+python -X utf8 scripts/ep133-kit.py verify --pack C:/outside-git/kit-v1
+```
+
+This reuses the same inbox and `hardware.prepare` identity gate, without running
+the operator loop or a MIDI probe. It records source hashes/crop settings,
+prepares a small WAV pack plus an M4A audition reel, and separates suggested
+pads from actual device placement. Existing directories cannot be overwritten.
+See the original-kit section in the existing EP-133 workflow above. Copy the
+whole packet to the hardware PC and verify there; transfer/backup/playback are
+still manual. The v2 kit manifest does not silently upgrade legacy packs.
+
 Write the Sonar / EP-133 / Band Room operator checklist:
 
 ```powershell
