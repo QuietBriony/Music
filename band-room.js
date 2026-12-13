@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-294-ensemble";
-  const BANDROOM_RELEASE_VERSION = "v464";
+  const BANDROOM_APP_VERSION = "br-295-live";
+  const BANDROOM_RELEASE_VERSION = "v465";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -219,7 +219,7 @@
   // unaffected because stems route through stemBus.* → masterGain directly,
   // bypassing instrumentBus.
   let instrumentBus = null;
-  let instrumentMakeup = null;
+  let instrumentMakeup = null, bandLevel = null;
 
   // Synth (AI 再現) layers
   let drumKit = null;
@@ -624,7 +624,7 @@
     hey: {start:50, phrase:"歌の語尾 → ギター", hits:[["vocals",52.54],["other",53.74]],
       turn:56.5, prompt:"歌が途切れたら、ギターかドラムを一度。", closing:["drums",74.78], end:78},
     "electric-sheep": {start:59, phrase:"ギターのリフ → ドラム", hits:[["other",61.24],["drums",64.04]],
-      turn:66.5, prompt:"リフの切れ目で、ドラムを一度。", closing:["vocals",83.64], end:87}
+      turn:66.5, prompt:"リフの切れ目で、ドラムを一度。", closing:["other",83.64], end:87}
   };
   const stemEchoNames = {vocals:"歌", other:"ギター", drums:"ドラム"};
   const echoDrafts = new Map();
@@ -801,7 +801,8 @@
       if (part) {
         const at = audioClockSeconds() + .012;
         throwRecordedEcho(part, settings, createLiveEffects, at);
-        status.textContent = stemEchoNames[part] + "にエコー" + captureEchoReply(part, at);
+        const name = part === "vocals" && isArcbInstrumental() ? "分離の残り" : stemEchoNames[part];
+        status.textContent = name + "にエコー" + captureEchoReply(part, at);
         return;
       }
       if (!cue || !state.songData) return;
@@ -1184,9 +1185,12 @@
     masterTapeSat.connect(masterTapeSatWet);
     masterReverb.connect(masterWetGain);
     masterTapeSatDry.connect(masterDryGain);
-    masterDryGain.connect(masterSilenceGate);
-    masterTapeSatWet.connect(masterSilenceGate);
-    masterWetGain.connect(masterSilenceGate);
+    // Match the quieter native performance to the other listening modes
+    // before the existing mute, limiter, recorder and background-audio taps.
+    bandLevel = new Tone.Gain(1).connect(masterSilenceGate);
+    masterDryGain.connect(bandLevel);
+    masterTapeSatWet.connect(bandLevel);
+    masterWetGain.connect(bandLevel);
 
     // Per-stem EQ chains — created once, connected when players load
     stemEQs.drums = makeStemEQChain("drums");
@@ -1495,6 +1499,10 @@
     return true;
   }
 
+  function isArcbInstrumental(band = state.currentBandId, song = state.currentSongId) {
+    return band === "tabasco" && (song === "tabasco" || song === "electric-sheep");
+  }
+
   function physicalArcbEnabled(bandId = state.currentBandId) {
     return bandId === "tabasco" && runtimeQueryFlag("physical") !== false;
   }
@@ -1540,36 +1548,74 @@
     return { phase, nextBoundary: (bar + 1) * barSeconds };
   }
 
+  function wantsTake() {
+    return $("br-arcb-arrangement")?.value !== "score";
+  }
+
+  // An instrumental has no singer switch. Preserve the listener's choice
+  // for the next sung track, including when a direct link boots into an instrumental.
+  let savedSinger = null;
   function syncPhysicalInstrumentUi() {
     const enabled = currentMode === "synth" && physicalArcbEnabled();
     try { instrumentMakeup?.gain.rampTo(physicalInstrumentMakeup(), 0.04); } catch (e) {}
+    try { bandLevel?.gain.rampTo(enabled && wantsTake() && playbackRateMultiplier() === 1 ? 1.38 : 1, .04); } catch (e) {}
     const controls = $("br-arcb-instruments");
     if (controls) controls.hidden = !enabled;
+    if (document.body) document.body.dataset.arcb = enabled ? "true" : "false";
+    const title = $("br-arcb-title");
+    if (title && enabled) title.textContent = currentBandSongMeta()?.title || "ARCB";
     ["br-bass-instrument-select", "br-guitar-instrument-select", "br-kit-source-select", "br-voice-instrument-select", "br-kit-profile-select", "br-chord-instrument-select", "br-voice-overrides-clear"].forEach((id) => {
       const control = $(id);
       if (control) { control.disabled = enabled; control.title = enabled ? "ARCBは新しい弦・ドラム音源。ギターの音は上の選択で変えられます。" : ""; }
     });
     document.querySelectorAll("#br-voice-overrides-grid select, #br-voice-overrides-grid button, .br-kit-preview").forEach((control) => { control.disabled = enabled; });
-    const missingMelody = enabled && !hasTranscribedLine("vocal_melody");
-    const partialMelody = enabled && !missingMelody && state.songData?.vocal_melody?.partial;
-    const melodyLabel = missingMelody ? "melody（未採譜）" : partialMelody ? "melody（一部）" : "melody";
-    const voiceLabel = $("br-toggle-voice")?.parentElement?.querySelector("span");
-    if (voiceLabel) voiceLabel.textContent = enabled ? melodyLabel : "vocal";
-    const voiceVolumeLabel = $("br-vol-voice")?.parentElement?.querySelector("span");
-    if (voiceVolumeLabel) voiceVolumeLabel.textContent = enabled ? melodyLabel : "vocal";
+    const instrumental = isArcbInstrumental();
+    const voice = $("br-toggle-voice");
+    if (voice && instrumental) {
+      savedSinger ??= voice.checked;
+      voice.checked = false;
+    } else if (voice && savedSinger != null) {
+      voice.checked = savedSinger;
+      savedSinger = null;
+    }
+    // The residual fourth stem is still part of the original practice mix.
+    for (const [id, label] of [["br-toggle-stem-vocals","vocals"], ["br-live-vocals","ボーカル"], ["br-vol-stem-vocals","vocal"]]) {
+      const text = $(id)?.parentElement?.querySelector("span");
+      if (text) text.textContent = instrumental ? "分離の残り" : label;
+    }
+    const echo = document.querySelector('[data-stem-echo="vocals"]');
+    if (echo) echo.textContent = instrumental ? "分離の残り" : "歌";
+    const mute = document.querySelector('[data-toggle-all="stems-karaoke"]');
+    if (mute) mute.textContent = instrumental ? "分離の残りを消す" : "歌う（声を消す）";
+    const status = physicalArcb?.song === state.currentSongId && physicalArcb.requestedLive ? physicalArcb.snapshot() : null;
+    const fullSpeed = playbackRateMultiplier() === 1;
+    const live = enabled && wantsTake() && fullSpeed;
+    const singer = live && !instrumental && (!status || status.readyVoice);
+    const guitar = live && reconstructStyleFor("guitar") === "off" && (!status || status.readyGuitar);
+    const unavailable = instrumental || (enabled && !singer && !hasTranscribedLine("vocal_melody"));
+    const voiceName = instrumental ? "歌なし" : enabled && !singer ? "メロディ" : "vocal";
     ["br-toggle-voice", "br-vol-voice"].forEach((id) => {
       const control = $(id);
-      if (control) {
-        control.disabled = missingMelody;
-        control.title = missingMelody ? "歌の音程が未採譜のため、この曲のmelodyは鳴りません。" : "";
-      }
+      if (!control) return;
+      const label = control.parentElement?.querySelector("span");
+      if (label) label.textContent = voiceName;
+      control.disabled = unavailable || (id === "br-vol-voice" && !$("br-toggle-voice")?.checked);
+      control.title = instrumental ? "この曲はインストです。" : "";
     });
     const scoreNote = $("br-arcb-score-note");
-    if (scoreNote) {
-      scoreNote.hidden = !missingMelody && !partialMelody;
-      scoreNote.textContent = missingMelody
-        ? "この曲は歌の音程が未採譜です。melodyは鳴りません。"
-        : partialMelody ? "掛け声の音程を拾えた部分だけ、弦でなぞります。2:10からの繰り返しで聴けます。" : "";
+    if (scoreNote && enabled) {
+      const info = [];
+      if (instrumental) info.push("インスト曲です。");
+      if (live && (guitar || singer)) {
+        info.push("録音の" + (singer && guitar ? "歌とギター" : singer ? "歌" : "ギター") + "に、ドラムとベースを合わせます。");
+      }
+      if (live && status && (!status.readyGuitar || (!instrumental && !status.readyVoice))) {
+        info.push("読み込めなかったパートは譜面で再演します。「譜面だけ」から戻すと再試行します。");
+      }
+      if (!fullSpeed && wantsTake()) info.push("速度を変えている間は譜面で再演。100%で生音に戻ります。");
+      if (!singer && !unavailable) info.push("歌のメロディは弦で弾きます。");
+      scoreNote.hidden = !info.length;
+      scoreNote.textContent = info.join("");
     }
     ["chords", "arp"].forEach((part) => {
       const toggle = $("br-toggle-" + part);
@@ -1578,20 +1624,38 @@
     if ($("br-vol-chords")) $("br-vol-chords").disabled = enabled;
   }
 
-  async function preparePhysicalArcb() {
-    if (physicalArcb) return;
-    const stopSeq = playbackLifecycleStopSeq;
+  async function preparePhysicalArcb(reason) {
+    const song = state.currentSongId, data = state.songData, live = wantsTake();
+    // A mute/unmute during a switch must never cancel the switch and then
+    // install a replacement band without its transport. Explicitly choosing
+    // live again is also the retry path after a partial network failure.
+    if (physicalArcb?.song === song) {
+      if (!live || reason === "toggle") return;
+      const ready = physicalArcb.snapshot();
+      if (ready.readyGuitar && (isArcbInstrumental() || ready.readyVoice)) return;
+    }
+    const stopSeq = playbackLifecycleStopSeq, modeSeq = modeSwitchSeq;
+    const switching = reason === "mode-switch" && playbackModeSwitchInFlight;
     const abort = new AbortController();
     physicalArcbAbort?.abort(); physicalArcbAbort = abort;
     const began = bandRoomNowMs();
     try {
-      physicalArcbModule ||= await import("./audio/physical-band/instruments.mjs?v=8");
+      physicalArcbModule ||= await import("./audio/physical-band/instruments.mjs?v=9");
       const context = Tone.getContext().rawContext;
-      const bank = await physicalArcbModule.prepareInstrumentBank(context, {
+      const instruments = physicalArcbModule.prepareInstrumentBank(context, {
         signal: abort.signal,
         progress(value) { if (!abort.signal.aborted && $("br-kit-status")) $("br-kit-status").textContent = `弦・ドラムを準備中… ${Math.round(value * 100)}%`; }
       });
-      if (abort.signal.aborted || stopSeq !== playbackLifecycleStopSeq || !physicalArcbEnabled()) throw new Error("Instrument preparation cancelled");
+      if (live && $("br-kit-status")) $("br-kit-status").textContent = isArcbInstrumental() ? "ギターを準備中…" : "歌とギターを準備中…";
+      const [bank, performance] = await Promise.all([
+        instruments, physicalArcbModule.preparePerformance(context, instruments, { song, data, live, signal: abort.signal })
+      ]);
+      if (abort.signal.aborted || stopSeq !== playbackLifecycleStopSeq || !physicalArcbEnabled() ||
+          modeSeq !== modeSwitchSeq || (currentMode !== "synth" && !switching) ||
+          song !== state.currentSongId || data !== state.songData) throw new Error("Instrument preparation cancelled");
+      physicalArcb?.dispose();
+      // Match the fader both on a first visit and after saved settings load.
+      voiceBus.gain.value = Number($("br-vol-voice")?.value || 48) / 100;
       [drumKit, synthBass, guitarSynth, voiceSynth, chordSynth, arpSynth, bassSeqSynth].forEach(disposeSynthLayer);
       chordSynth = arpSynth = bassSeqSynth = null;
       physicalArcb = physicalArcbModule.createPhysicalBand(context, bank,
@@ -1599,11 +1663,16 @@
           connect: (source, target) => Tone.connect(source, target),
           disconnect: (source, target) => Tone.disconnect(source, target),
           seconds: (duration) => Tone.Time(duration).toSeconds(),
-          midi: (note) => Tone.Frequency(note).toMidi(), tone: physicalGuitarTone, roomWet: physicalRoomWet
+          midi: (note) => Tone.Frequency(note).toMidi(), tone: physicalGuitarTone, roomWet: physicalRoomWet, performance
         });
       drumKit = physicalArcb.drums; synthBass = physicalArcb.bass;
       guitarSynth = physicalArcb.guitar; voiceSynth = physicalArcb.melody;
+      physicalArcb.requestedLive = live;
+      syncPhysicalInstrumentUi();
       physicalArcb.prepareMs = Math.round(bandRoomNowMs() - began);
+    } catch (error) {
+      abort.abort();
+      throw error;
     } finally {
       if (physicalArcbAbort === abort) physicalArcbAbort = null;
     }
@@ -3558,7 +3627,7 @@
       document.querySelector(`[data-toggle-all="${action}"]`)?.setAttribute("aria-pressed", String(part === value));
     }
     const status = $("br-practice-status");
-    if (status) status.textContent = ({ all: "全パートを再生", "drums-only": "録音のドラムだけを聴けます", off: "全パートを消音", vocals: "歌の練習：声を消しています", other: "ギターの練習：ギターほか（other）を消しています", bass: "ベースの練習：ベースを消しています", drums: "ドラムの練習：ドラムを消しています", custom: "パートの組み合わせを個別に選択中" })[part];
+    if (status) status.textContent = ({ all: "全パートを再生", "drums-only": "録音のドラムだけを聴けます", off: "全パートを消音", vocals: isArcbInstrumental() ? "分離の残りを消しています" : "歌の練習：声を消しています", other: "ギターの練習：ギターほか（other）を消しています", bass: "ベースの練習：ベースを消しています", drums: "ドラムの練習：ドラムを消しています", custom: "パートの組み合わせを個別に選択中" })[part];
   }
 
   function stemKaraokeActiveFromState(mode, stems = {}) {
@@ -3615,7 +3684,8 @@
     const selectionNote = playbackSelectionNote(band, state.currentSongId, currentMode);
     const provisional = currentMode === "synth" && !!song?.ai_recreation_source_song;
     let message = stemKaraokeActive()
-      ? "KARAOKE: 原音4 stemsのvocalsだけOFF。drums / bass / otherで自分の声を重ねられます。"
+      ? (isArcbInstrumental() ? "インスト曲です。分離の残りを消して、ドラム、ベース、ギターほかを再生します。"
+        : "KARAOKE: 原音4 stemsのvocalsだけOFF。drums / bass / otherで自分の声を重ねられます。")
       : selectionNote;
     if (!message && constrained) {
       const modeLabel = modes[0] === "synth" ? "🎛 AI 再現" : "📻 原音";
@@ -3992,6 +4062,12 @@
     const scheduledStart = Tone.now() + 0.03;
     Tone.Transport.start(scheduledStart, transportSecondForContent(contentSec));
     resetPlaybackClock(contentSec, scheduledStart);
+    physicalArcb?.startTake(scheduledStart, contentSec, {
+      live: wantsTake() && playbackRateMultiplier() === 1,
+      originalGuitar: reconstructStyleFor("guitar") === "off",
+      guitar: synthPartEnabled("br-toggle-guitar"),
+      voice: !isArcbInstrumental() && synthPartEnabled("br-toggle-voice")
+    });
     if (resumeBar) resumeBar(scheduledStart);
   }
 
@@ -4142,7 +4218,7 @@
       }
       // v306: karaoke line follow (stems mode). Guarded + idx-cached, so it's
       // cheap to run every frame and stays tight to the audio clock.
-      if (currentMode === "stems") updateKaraokeHighlight(playbackContentElapsedSec());
+      if (currentMode === "stems" || physicalArcbEnabled()) updateKaraokeHighlight(playbackContentElapsedSec());
       const duration = playbackDurationSec();
       if (state.started && !followRecordedLoop(duration) && duration && playbackContentElapsedSec() >= duration - 0.15) {
         queueAutoAdvanceToNextSong();
@@ -4573,9 +4649,9 @@
       const quickFirst = shouldStageSynthPlaybackFirst(reason);
       syncPhysicalInstrumentUi();
       if (physicalArcbEnabled()) {
-        await preparePhysicalArcb();
+        await preparePhysicalArcb(reason);
         if (synthPartEnabled("br-toggle-click") && !clickSynth) clickSynth = makeClick(clickBus);
-        if (kitStatus) kitStatus.textContent = "ARCB · 新しい弦 / ドラム音源";
+        if (kitStatus) kitStatus.textContent = "ARCB · ドラム、ベース、ギター、エレピ";
         return true;
       }
       if (!quickFirst) await ensureOnlineCatalogForSynth();
@@ -4632,7 +4708,7 @@
       if (quickFirst) queueSynthSamplerUpgrade(reason);
       return true;
     } catch (e) {
-      if (e.message === "Instrument preparation cancelled") return false;
+      if (e.message === "Instrument preparation cancelled" || e.message === "Cancelled") return false;
       if (kitStatus) kitStatus.textContent = "AI prep failed: " + (e.message || e);
       console.warn("[Band Room] AI prep failed:", e);
       return false;
@@ -5627,6 +5703,7 @@
       if (!res.ok) throw new Error(`fetch ${res.status}`);
       const data = await res.json();
       if (switchSeq != null && switchSeq !== songSwitchSeq) return null;
+      if (data !== state.songData) physicalArcbModule?.forgetPerformance();
       state.songData = data;
       transcribedLineCache = { songId: null, lines: {} };
       state.currentSongId = songId;
@@ -5670,6 +5747,10 @@
       const lyricsDoc = band.lyrics_doc;
       state.currentTimedLines = null;
       state.currentLyricMarkdown = null;
+      if (isArcbInstrumental()) {
+        renderLyricsView();
+        return data;
+      }
       try { await ensureTimedLyricsLoaded(); } catch (e) {}
       if (switchSeq != null && switchSeq !== songSwitchSeq) return null;
       state.currentTimedLines = timedLinesForSong(songId);
@@ -6055,13 +6136,19 @@
     });
   }
 
-  // Pick karaoke (timed lines, stems mode) vs section blocks. Re-runnable on
+  // Both the recorded tracks and the native score use source seconds. Re-run on
   // song load and mode switch; no-ops until a song's lyrics have been loaded.
   function renderLyricsView() {
+    if (isArcbInstrumental()) {
+      state.activeLyricLineIdx = state.focusLyricLineIdx = -1;
+      const body = $("br-lyrics-body");
+      if (body) body.textContent = "インスト曲です。歌はありません。";
+      return;
+    }
     if (state.currentLyricMarkdown == null && !state.currentTimedLines) return;
     state.activeLyricLineIdx = -1;
     state.focusLyricLineIdx = -1;
-    const useKaraoke = currentMode === "stems"
+    const useKaraoke = (currentMode === "stems" || physicalArcbEnabled())
       && Array.isArray(state.currentTimedLines) && state.currentTimedLines.length > 0;
     if (useKaraoke) {
       renderTimedLyricLines(state.currentTimedLines);
@@ -6129,7 +6216,7 @@
   // and reads as "not following".) Cheap every frame — DOM only touched on change.
   const KARAOKE_LEAD_SEC = 0.20;  // light anticipation so the line reads in time
   function updateKaraokeHighlight(posSec) {
-    if (currentMode !== "stems") return;
+    if (currentMode !== "stems" && !physicalArcbEnabled()) return;
     const lines = state.currentTimedLines;
     if (!Array.isArray(lines) || lines.length === 0) return;
     const p = (Number(posSec) || 0) + KARAOKE_LEAD_SEC;
@@ -7206,8 +7293,11 @@
     }
     const score = transcribedLineCache.ensemble;
     if (!score && state.songData?.[lineKey]?.partial) return [];
-    const hats = lineKey === "drum_line" && score?.hats.get(state.barCount);
-    const rows = hats ? [...(raw || []), ...hats].sort((a, b) => a[1] - b[1]) : (raw || []);
+    const feel = physicalArcb.feel;
+    const added = lineKey === "bass_line" ? feel?.bass.get(state.barCount)
+      : lineKey === "drum_line" && score?.hats.get(state.barCount);
+    const rows = feel && lineKey === "drum_line" ? (feel.drums.get(state.barCount) || [])
+      : added ? [...(raw || []), ...added].sort((a, b) => a[1] - b[1]) : (raw || []);
     // The transport starts ahead of the audio clock. On a seek, discard
     // earlier hits against the requested position, including that look-ahead.
     return rowsForLightTranscribedPlayback(lineKey, rows.filter(row =>
@@ -7464,10 +7554,13 @@
         : rawDurSteps;
       const durSec = Math.max(0.05, durSteps * ctx.subTime);
       const note = Tone.Frequency(Number(row[3]) || 36, "midi").toNote();
-      const options = synth._physical && lineKey === "bass_line"
-        ? { maxDuration: Math.min(releaseLimit(row, ctx.subTime, .06),
-            transcribedBassLimit(row, state.songData, ctx.subTime, transcribedLineCache.bassReleases)) } : undefined;
-      try { synth.triggerAttackRelease(note, durSec, t, Number(row[4]) || 0.6, options); } catch (e) {}
+      const bass = synth._physical && lineKey === "bass_line";
+      const touch = bass && physicalArcb?.feel?.touches.get(row);
+      const options = bass ? { maxDuration: Math.min(releaseLimit(row, ctx.subTime, .06),
+        transcribedBassLimit(row, state.songData, ctx.subTime, transcribedLineCache.bassReleases),
+        touch ? durSec + touch[1]/1000 / playbackRateMultiplier() : Infinity) } : undefined;
+      const strength = (Number(row[4]) || .6) * (touch ? touch[0]/100 : 1);
+      try { synth.triggerAttackRelease(note, durSec, t, Math.min(1, strength), options); } catch (e) {}
     });
     return true;
   }
@@ -7621,6 +7714,7 @@
       try {
         if (cls === "kick") inst.triggerAttackRelease("C1", "16n", t, vel);
         else if (cls === "crash") inst.triggerAttackRelease("2n", t, vel);
+        else if (drumKit._physical && row[5]) inst.triggerAttackRelease("16n", t, vel, row[5]);
         else inst.triggerAttackRelease("16n", t, vel);
       } catch (e) {}
     });
@@ -7658,7 +7752,8 @@
       const durSteps = light ? Math.min(rawDurSteps, 1.6) : rawDurSteps;
       const durSec = Math.max(0.045, durSteps * ctx.subTime * 0.96);
       const vel = clamp(((Number(row[4]) || 0.55) * 0.96 + 0.02) * (!guitarSynth._physical && isUpstroke ? 0.88 : 1), 0.16, 0.98);
-      const attack = guitarSynth._physical ? (transcribedLineCache.guitarSingleNotes?.get(row)
+      const local = guitarSynth._physical ? physicalArcb?.feel?.strokes.get(row) : null;
+      const attack = guitarSynth._physical ? (local?.notes.length ? local.notes : transcribedLineCache.guitarSingleNotes?.get(row)
         || transcribedLineCache.guitarAttackVoicings?.get(row)) : null;
       const measured = attack || (guitarSynth._physical ? transcribedLineCache.guitarVoicings?.get(row[0])
         || transcribedLineCache.ensemble?.roots.get(row) : null);
@@ -7673,7 +7768,15 @@
         const neighbors = transcribedLineCache.guitarNeighbors?.get(row) || {};
         const stroke = transcribedGuitarStroke(row, neighbors.previous, neighbors.next, physicalGuitarStyle);
         const gate = Math.max(0.045, stroke.gateSteps * ctx.subTime * 0.96);
-        try { guitarSynth.triggerAttackRelease(voicing, gate, t, vel, { ...stroke, voicingSource: attack ? "attack" : (measured ? "harmonic" : "fallback") }); } catch (e) {}
+        const tine = local?.notes.length && local.sixteenth % 4 === 0 && physicalGuitarStyle === "rock";
+        const score = local && physicalGuitarStyle === "rock";
+        const strength = Math.min(1, vel * (local?.pressure || 1));
+        const scale = 1 / playbackRateMultiplier();
+        const touch = score && local.releaseMs ? { maxDuration: local.releaseMs / 1000 * scale } : {};
+        if (score && local.bend.length) { touch.bend = local.bend; touch.scale = scale; }
+        try { guitarSynth.triggerAttackRelease(voicing, gate, t, strength, {
+          ...stroke, ...touch, sixteenth: local?.sixteenth, tine, voicingSource: attack ? "attack" : (measured ? "harmonic" : "fallback")
+        }); } catch (e) {}
       } else if (light) {
         try { guitarSynth.triggerAttackRelease(voicing, durSec, t, vel); } catch (e) {}
       } else {
@@ -8381,11 +8484,14 @@
         }
       }
 
-      // Click (4 quarter notes per bar)
+      // Follow the player's pulse, including pickups and long breaks.
       if (isSynthMode && $("br-toggle-click").checked && clickSynth) {
-        for (let b = 0; b < 4; b++) {
-          const t = time + b * beatTime;
-          const accent = (b === 0);
+        const feel = physicalArcb?.feel;
+        const clicks = feel && reconstructStyleFor("drums") === "off"
+          ? feel.clicks.get(state.barCount) || [] : [[0, true], [4, false], [8, false], [12, false]];
+        for (const [step, accent] of clicks) {
+          if (step + 1e-7 < firstStep) continue;
+          const t = time + step * subTime;
           clickSynth.triggerAttackRelease(accent ? "C6" : "G5", "32n", t, accent ? 0.7 : 0.4);
         }
       }
@@ -8416,7 +8522,7 @@
         triggerGuitarAgent(partAgentCtx, time);
       }
 
-      if (isSynthMode && SYNTH_REBUILD_PARTS.voice && $("br-toggle-voice").checked && voiceSynth && (chord || hasTranscribedLine("vocal_melody")) && frame) {
+      if (isSynthMode && !isArcbInstrumental() && !physicalArcb?.usingVocal && SYNTH_REBUILD_PARTS.voice && $("br-toggle-voice").checked && voiceSynth && (chord || hasTranscribedLine("vocal_melody")) && frame) {
         triggerVoiceAgent(partAgentCtx, time);
       }
 
@@ -9106,7 +9212,14 @@
   }
 
   function togglePlay() {
-    if (state.starting) return;
+    if (state.starting) {
+      if (physicalArcbAbort) {
+        playbackLifecycleStopSeq++;
+        physicalArcbAbort.abort();
+        setStartStatus("準備を中止しました。");
+      }
+      return;
+    }
     if (state.started) stopPlayback();
     else startPlayback();
   }
@@ -9121,6 +9234,8 @@
     const btn = $("br-play");
     if (!btn) return;
     btn.dataset.state = s;
+    const arrangement = $("br-arcb-arrangement");
+    if (arrangement) arrangement.disabled = s === "starting" || s === "preparing-ai";
     syncDrumTurnsControl(s);
     syncStemEchoControls(s);
     const context = playbackStartContext();
@@ -9128,8 +9243,9 @@
       btn.textContent = "STOP";
       btn.setAttribute("aria-label", `${context}を停止`);
     } else if (s === "preparing-ai") {
-      btn.textContent = "PREPARING AI";
-      btn.setAttribute("aria-label", `${context}を準備中`);
+      const cancellable = state.starting && physicalArcbEnabled();
+      btn.textContent = cancellable ? "準備中 · 中止" : "PREPARING AI";
+      btn.setAttribute("aria-label", `${context}を準備中` + (cancellable ? "、タップで中止" : ""));
     } else if (s === "starting") {
       btn.textContent = "WARMING UP";
       btn.setAttribute("aria-label", `${context}を開始中`);
@@ -9155,7 +9271,7 @@
     if (currentMode === "stems") {
       const size = Number(song?.stems_total_mib);
       const sizeLabel = Number.isFinite(size) && size > 0 ? ` · 約${size.toFixed(1)} MiB` : "";
-      const mixLabel = stemKaraokeActive() ? "原音 KARAOKE（vocal off）" : "原音 4 stems";
+      const mixLabel = stemKaraokeActive() ? (isArcbInstrumental() ? "インスト · 分離の残りオフ" : "原音 KARAOKE（vocal off）") : "原音 4 stems";
       return `${songLabel} · ${mixLabel}${sizeLabel}`;
     }
     const provisionalContext = provisionalAiContext(song);
@@ -9179,10 +9295,11 @@
   }
 
   function setBodyPlaybackMode(mode = currentMode) {
+    if (mode !== "synth") physicalArcbModule?.forgetPerformance();
     window.dispatchEvent(new CustomEvent("band-room:selection", { detail: { band: state.currentBandId, song: state.currentSongId, mode } }));
     if (document.body) document.body.dataset.mode = mode;
     syncPhysicalInstrumentUi();
-    // v306: karaoke (stems) vs section-block (synth) lyric view differs by mode
+    // Only bands without a matching score clock need section-block lyrics.
     renderLyricsView();
     updatePlaybackModeStatus();
     updateStartContext();
@@ -9281,7 +9398,10 @@
         currentMode = "synth";
         playbackModeForcedByBandId = null;
         setBodyPlaybackMode(currentMode);
-        resetPlaybackClock(offsetSec);
+        if (physicalArcbEnabled()) {
+          Tone.Transport.bpm.value = playbackBaseBpm() * playbackRateMultiplier();
+          restartSynthTransportSchedule("timeline-seek", offsetSec);
+        } else resetPlaybackClock(offsetSec);
       } else {
         const ready = await prepareStemPlaybackAssets(state.currentSongId);
         if (switchSeq !== modeSwitchSeq) return false;
@@ -9383,6 +9503,20 @@
     $("br-echo-replay")?.addEventListener("click", () => performStemEcho(null, "saved"));
     $("br-echo-demo")?.addEventListener("click", () => performStemEcho());
     document.querySelectorAll("[data-stem-echo]").forEach(bindStemEchoPad);
+    $("br-arcb-arrangement")?.addEventListener("change", async () => {
+      syncPhysicalInstrumentUi();
+      if (currentMode !== "synth" || !physicalArcbEnabled() || !state.started) return;
+      const song = state.currentSongId;
+      if (wantsTake()) {
+        if (!await prepareSynthPlaybackAssets("arrangement")) return;
+      } else {
+        physicalArcbAbort?.abort();
+      }
+      if (state.started && currentMode === "synth" && song === state.currentSongId && physicalArcb) {
+        restartSynthTransportSchedule("timeline-seek");
+        syncPhysicalInstrumentUi();
+      }
+    });
     $("br-arcb-guitar-style")?.addEventListener("change", (event) => {
       physicalGuitarStyle = event.target.value;
     });
@@ -9526,7 +9660,7 @@
     const voiceToggleEl = $("br-toggle-voice");
     const voiceVolEl = $("br-vol-voice");
     const syncVoiceVolEnabled = () => {
-      if (voiceVolEl && voiceToggleEl) voiceVolEl.disabled = !voiceToggleEl.checked;
+      if (voiceVolEl && voiceToggleEl) voiceVolEl.disabled = voiceToggleEl.disabled || !voiceToggleEl.checked;
     };
     if (voiceToggleEl) {
       voiceToggleEl.addEventListener("change", syncVoiceVolEnabled);
@@ -9542,6 +9676,7 @@
       if (!el) return;
       el.addEventListener("change", async () => {
         if (synthBulkToggleDepth > 0) return;
+        physicalArcb?.setPart(part, el.checked && !el.disabled);
         if (!el.checked && physicalArcb) {
           const layer = part === "drums" ? drumKit : part === "bass" ? synthBass : part === "guitar" ? guitarSynth : part === "voice" ? voiceSynth : null;
           if (part === "drums") layer?.dispose(); else layer?.releaseAll();
@@ -9686,7 +9821,18 @@
         acidLiveEffects?.stop();
         const baseBpm = playbackBaseBpm();
         const targetBpm = baseBpm * mult;
-        try { Tone.Transport.bpm.rampTo(targetBpm, 0.4); } catch (e) {}
+        if (currentMode === "synth" && physicalArcbEnabled()) {
+          // A ramp would leave the old unwarped tracks and the already
+          // scheduled partial bar running against the new clock.
+          if (state.started && physicalArcb) {
+            const position = playbackContentElapsedSec();
+            Tone.Transport.bpm.value = targetBpm;
+            restartSynthTransportSchedule("timeline-seek", position);
+          }
+          syncPhysicalInstrumentUi();
+        } else {
+          try { Tone.Transport.bpm.rampTo(targetBpm, 0.4); } catch (e) {}
+        }
         // Also adjust stem playback rate (acknowledged: pitch shifts)
         const players = [...Object.values(stemPlayers), ...Object.values(externalStemPlayers), externalVocalPlayer];
         players.forEach((p) => {
@@ -9912,8 +10058,11 @@
             synthBulkToggleDepth--;
           }
           syncPhysicalInstrumentUi();
-          if (action !== "synth-off" && currentMode === "synth" && state.started) {
-            await prepareSynthPlaybackAssets("toggle");
+          if (currentMode === "synth" && state.started) {
+            if (action !== "synth-off") await prepareSynthPlaybackAssets("toggle");
+            // Even after all-off, keep muted take playheads in sync. Enabling
+            // just the singer later must not substitute the guide melody.
+            if (physicalArcb) restartSynthTransportSchedule("timeline-seek");
           }
           schedulePrefsSave();
         } else if (action === "stems-karaoke") {
@@ -10838,6 +10987,10 @@
       sel.addEventListener("change", () => {
         reconstructParts[part] = normalizeReconstructValue(sel.value);
         if (part === "drums") applyDrumStyleKitProfile();
+        if (part === "guitar" && currentMode === "synth" && physicalArcbEnabled()) {
+          if (state.started && physicalArcb) restartSynthTransportSchedule("timeline-seek");
+          syncPhysicalInstrumentUi();
+        }
       });
     });
     const reconstructSel = $("br-reconstruct-style");
@@ -10850,6 +11003,10 @@
           if (sel) sel.value = style;
         });
         applyDrumStyleKitProfile();
+        if (currentMode === "synth" && physicalArcbEnabled()) {
+          if (state.started && physicalArcb) restartSynthTransportSchedule("timeline-seek");
+          syncPhysicalInstrumentUi();
+        }
       });
     }
 
@@ -11444,7 +11601,7 @@
       document.querySelectorAll('#br-main input[type="checkbox"]').forEach((el) => {
         if (el.id && !togglePreferenceIsSessionOnly(el.id)) {
           const stem = el.id.startsWith("br-toggle-stem-") ? el.id.slice("br-toggle-stem-".length) : null;
-          prefs.toggles[el.id] = drumTurnsSession?.mix[stem] ?? el.checked;
+          prefs.toggles[el.id] = el.id === "br-toggle-voice" ? savedSinger ?? el.checked : drumTurnsSession?.mix[stem] ?? el.checked;
         }
       });
       // Don't let a band with a fixed palette (HAZAMA) leak its palette-driven
@@ -11493,6 +11650,7 @@
         if (togglePreferenceIsSessionOnly(id)) return;
         const el = document.getElementById(id);
         if (el && el.type === "checkbox") {
+          if (id === "br-toggle-voice" && savedSinger != null) { savedSinger = !!v; return; }
           el.checked = !!v;
           el.dispatchEvent(new Event("change"));
         }

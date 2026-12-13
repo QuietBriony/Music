@@ -1,6 +1,6 @@
 # Codex CLI Handoff — Music Stack
 
-Band Room v464。共通PWA hazama-fm-v464、band-room.js?v=br-294、band-room.css?v=br-113、audio/premix-preview.mjs?v=27。Tabascoの通常AI再現にだけ譜面の補正を適用。採譜時刻は共通のbpm_fitを保持。元の録音や音源バンクは変更しない。 測定手順は[合奏の測定](ARCB-MIX-MEASUREMENT.md)へ。
+Band Room v465。共通PWA hazama-fm-v465、band-room.js?v=br-295、band-room.css?v=br-114、audio/premix-preview.mjs?v=28。TabascoのAI再現で「生音＋再演」と「譜面だけ」を選べる。100%では既存のotherと歌のある5曲のvocalsを使用。TABASCOとElectric Sheepはインスト。打点・譜面・切り替えの[測定と再検査](ARCB-MIX-MEASUREMENT.md)。
 
 2026-12-12 練習PWA v57。三線の通し練習ではお手本の一時停止やマイクへの切り替えで、表示中の音から練習できます。「前回の練習」には対応する番・行・反復範囲を表示し「工工四の続きへ」で全画面に戻れます。1行の試聴と反復は行頭を維持。自動で音声やマイクを開始せず、曲や歌詞の追加もありません。
 
@@ -51,7 +51,7 @@ Band Room v460。スマホでは「区間を反復」で最初と最後のセク
 
 2026-11-28　Band Room v450。「Hey」と「Electric Sheep」の掛け合いで、自分の返しを曲別に保存・再演できます。保存するのはパッドと曲中のタイミングです。
 
-2026-11-19　Band Room v449。「Hey」と「Electric Sheep」のパート別で「掛け合いで遊ぶ」を押すと、お手本、あなたの番、締めの順に演奏できます。Heyは0:50からドラムの締めまで、Electric Sheepは0:59から歌の締めまで。標準速度では各28秒。終わると曲は続きます。 既存のステムと曲の音声時計を使う。
+2026-11-19　Band Room v449。「Hey」と「Electric Sheep」のパート別で「掛け合いで遊ぶ」を押すと、お手本、あなたの番、締めの順に演奏できます。Heyは0:50からドラムの締めまで、Electric Sheepは0:59から締めまで。標準速度では各28秒。終わると曲は続きます。 既存のステムと曲の音声時計を使う。
 
 2026-11-19　Lyric Labの行ごとの追記は私用ノートに保存する。使い方は [Lyric Lab](LYRIC-LAB-USAGE.md)。共通PWA hazama-fm-v448。
 

@@ -7,7 +7,7 @@
 <meta name="description" content="Tabasco LIVE revival — drum-floor groove + click + lyrics for solo vocal practice and band jam." />
 
 <script src="audio/premix-entry.js?v=1"></script>
-<link rel="stylesheet" href="band-room.css?v=br-113" />
+<link rel="stylesheet" href="band-room.css?v=br-114" />
 <link rel="manifest" href="manifest-band-room.webmanifest?v=br-icon-1" />
 <link rel="apple-touch-icon" href="icons/band-room-apple-touch-icon.png" />
 <meta name="theme-color" content="#05090b" />
@@ -32,8 +32,8 @@
 <script src="audio/dub-mix.js?v=8" defer></script>
 <link rel="modulepreload" href="audio/acid-live-fx.mjs?v=2" />
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script src="band-room.js?v=br-294" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=27"></script>
+<script src="band-room.js?v=br-295" defer></script>
+<script type="module" src="audio/premix-preview.mjs?v=28"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -148,7 +148,7 @@
         <li><strong>まず遊ぶ</strong> — 曲を選んで START。HAZAMA は 01 / 02 とも 📻 原音（基準）と 🎛 AI 再現を切り替えられます</li>
         <li><strong>HAZAMA 02</strong> — AI 再現は02固有ではなく、暫定で 01 の frames を共有。比較基準は02の 📻 原音です</li>
         <li><strong>KARAOKE</strong> — 📻 原音で「KARAOKE（vocal off）」を押すと、既存4 stemsの声だけを消して自分のtakeを重ねられます</li>
-        <li><strong>モード切替</strong> — 📻 原音 (4 stems) / 🎛 AI 再現 (打ち込み再現)</li>
+        <li><strong>モード切替</strong> — 📻 原音 (4 stems) / 🎛 AI 再現。Tabascoは「生音＋再演」と「譜面だけ」を同じ位置で聴き比べられます</li>
         <li><strong>ARCB / Tabascoのドラム</strong> — Human Flyで📻 原音の「all off → drums ON」を聴き、同じ区間を🎛 AI 再現へ切替。自分で叩く時は原音の「all on → drums OFF」</li>
         <li><strong>section nav</strong> — セクションで頭出し。「区間を反復」で最初と最後を選ぶ</li>
         <li><strong>phrase trigger</strong> — q-p / a-l のキーで発火 (即発火 / 次小節 / ループ)</li>
@@ -236,8 +236,8 @@
       </label>
       <label class="br-reconstruct" title="AI 再構築 — 実曲の素材(実メロ・実ベース音程・コード)を保ったままグルーヴを別スタイルに組み替え。AI 再現モードで有効">
         <span>🧪 再構築</span>
-        <select id="br-reconstruct-style">
-          <option value="off">off</option>
+        <select id="br-reconstruct-style" aria-label="AI 再構築のスタイル">
+          <option value="off">再構築なし</option>
           <option value="lcd">LCD風</option>
           <option value="sakanaction">サカナ風</option>
         </select>
@@ -255,13 +255,18 @@
     </section>
 
     <section id="br-arcb-instruments" hidden aria-label="ARCBの新しい楽器音">
-      <strong>ARCB · 弦の響きと生ドラムの合奏</strong>
+      <strong id="br-arcb-title">ARCB · バンドの音</strong>
+      <label><select id="br-arcb-arrangement" aria-label="演奏の聴き比べ"><option value="live" selected>生音＋再演</option><option value="score">譜面だけ</option></select></label>
+      <p id="br-arcb-score-note" class="br-help" aria-live="polite"></p>
+      <details><summary>ギターの音・弾き方・空気感</summary>
+      <div class="br-arcb-sound">
       <label>ギターの音 <select id="br-arcb-guitar-tone" aria-label="ARCBギターの音"><option value="acoustic">クリーン</option><option value="crunch" selected>クランチ</option><option value="drive">ディストーション</option></select></label>
       <label>弾き方 <select id="br-arcb-guitar-style" aria-label="ギターの弾き方"><option value="rock" selected>ロック</option><option value="open">響かせる</option><option value="cut">カッティング</option><option value="palm">パームミュート</option></select></label>
       <label>空気感 <input id="br-arcb-room" type="range" min="0" max="100" value="35" step="1" aria-label="合奏の空気感" /><output id="br-arcb-room-value" for="br-arcb-room">35%</output></label>
-      <p class="br-help">弦の響きとドラムの余韻を残し、同じ部屋で合奏する空気感を加えます。0%で部屋の響きを消せます。melodyは採譜できた歌の音程を弦でなぞります。原音と切り替え、パートを消して練習できます。</p>
-      <p id="br-arcb-score-note" class="br-help" hidden aria-live="polite">この曲は歌の音程が未採譜です。melodyは鳴りません。</p>
-      <p class="br-help">ロックはストロークを上下に弾き分け、速い刻みの一部をミュートします。響かせる／カッティング／パームミュートで伸ばす音と切る音を選べます。奏法は音符からの推定です。和音と音域は原音を再分析し、小節内のストロークごとにも補正します。曖昧な区間は既存の採譜を保ちます。</p>
+      </div>
+      <p class="br-help">ギターの音と弾き方は再演する弦に効きます。ロックでは刻みにミュートを混ぜ、アクセントにエレピを添えます。空気感を0%にすると部屋の響きが消えます。</p>
+      <p class="br-help">等速の「生音＋再演」は録音から分けた音と短い打音を使います。ほかの楽器が少し混ざることがあります。パートを消して練習するときは「譜面だけ」も試せます。</p>
+      </details>
     </section>
 
     <section id="br-fm-suggestion" hidden aria-live="polite">

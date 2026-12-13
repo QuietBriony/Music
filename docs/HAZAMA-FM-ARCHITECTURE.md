@@ -1,6 +1,6 @@
 # Hazama FM — システム全体像
 
-Band Room v464。共通PWA hazama-fm-v464、band-room.js?v=br-294、band-room.css?v=br-113、audio/premix-preview.mjs?v=27。Tabascoの通常AI再現にだけ譜面の補正を適用。採譜時刻は共通のbpm_fitを保持。元の録音や音源バンクは変更しない。
+Band Room v465。共通PWA hazama-fm-v465、band-room.js?v=br-295、band-room.css?v=br-114、audio/premix-preview.mjs?v=28。TabascoのAI再現で手動開始後に曲別の拍と奏法を読み込む。既存の分離パートは同じ開始時刻と曲中位置で再生。停止、移動、速さの変更で前の発音を解除。HAZAMAの譜面・再生経路は従来どおり。
 
 2026-12-12 練習PWA v57。三線の通し練習ではお手本の一時停止やマイクへの切り替えで、表示中の音から練習できます。「前回の練習」には対応する番・行・反復範囲を表示し「工工四の続きへ」で全画面に戻れます。1行の試聴と反復は行頭を維持。自動で音声やマイクを開始せず、曲や歌詞の追加もありません。
 

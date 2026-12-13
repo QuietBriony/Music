@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild the Tabasco native ensemble annotations from the shipped recordings.
 
-CPU only. Needs ffmpeg, NumPy, SciPy and librosa. No audio export. Without
+CPU only. Needs ffmpeg, NumPy and SciPy. No audio export. Without
 --write this only prints diagnostics. Use --baseline-ref with the original
 commit after publication. Index-based decisions also store the original row.
 """
@@ -64,61 +64,6 @@ def quiet_notes(line, x, step, limit):
 
 def spectrum(x):
     return np.linalg.norm(np.fft.rfft(x * np.hanning(len(x))[:, None], 8192, axis=0), axis=1)
-
-
-def cosine(a, b):
-    return float(a @ b / (np.linalg.norm(a)*np.linalg.norm(b) + 1e-12))
-
-
-def partial_melody(song, paths, sources, step, offset):
-    # Chants can be unpitched for most of a song. Require stable pYIN runs
-    # with audible harmonics in the original. Do not fill unvoiced beats.
-    import librosa
-    rate, hop = SR // 2, 160
-    x = np.frombuffer(subprocess.check_output(['ffmpeg', '-v', 'error', '-i', str(paths['vocals']),
-                     '-ac', '1', '-ar', str(rate), '-f', 'f32le', '-']), '<f4')
-    f0, _, prob = librosa.pyin(x, sr=rate, fmin=85, fmax=700, frame_length=1024,
-                              hop_length=hop, resolution=.2)
-    midi = librosa.hz_to_midi(f0)
-    level = 20*np.log10(librosa.feature.rms(y=x, frame_length=512, hop_length=hop)[0]+1e-10)
-    peak = float(np.percentile(level, 98))
-    usable = np.isfinite(midi) & (level > max(-40, peak-20)) & (prob >= .045)
-    bins = np.fft.rfftfreq(8192, 1/SR)
-    events = []
-    i = 0
-    while i < len(f0):
-        if not usable[i]:
-            i += 1
-            continue
-        note = round(float(midi[i]))
-        j = i + 1
-        while j < len(f0) and usable[j] and abs(midi[j] - note) <= .62:
-            j += 1
-        start, duration = i * hop / rate, (j-i) * hop / rate
-        prob_peak = np.max(prob[i:j])
-        loud = float(np.percentile(level[i:j], 75))
-        i = j
-        if duration < .072 or prob_peak < .15 or loud < -37:
-            continue
-        centre = round((start + duration*.5)*SR)
-        half = round(min(.075, duration*.5)*SR)
-        if centre-half < offset:
-            continue
-        v, other, mix = [spectrum(sources[key][centre-half-d:centre+half-d])
-                         for key, d in [('vocals', 0), ('other', 0), ('premix', offset)]]
-        harmonic = bins / (440*2**((note-69)/12))
-        mask = (abs(harmonic - np.round(harmonic)) < .12) & (harmonic > .8) & (harmonic < 7.5)
-        if cosine(v[mask], mix[mask]) < .68 or np.linalg.norm(v[mask]) < .4*np.linalg.norm(other[mask]):
-            continue
-        vel = np.clip(.8 + (loud-peak)*.03, .24, .92)
-        events.append(make_row(start, step, duration, note, vel))
-    if events:
-        # An isolated two-octave excursion in a narrow chant is often an
-        # overtone. Withhold it rather than transposing it into the phrase.
-        middle = np.median([r[3] for r in events])
-        events = [row for row in events if abs(row[3] - middle) <= 9]
-    print(song, 'supported chant notes', len(events), events[:2])
-    return events
 
 
 def envelope(x, low, high):
@@ -269,14 +214,14 @@ def render_metadata(data, song):
                               if entry[0] not in WITHHELD.get(song, ())],
                 melody_rests=[])
     added = {}
-    if 'vocal_melody' in data:
+    # A separated 'vocals' channel can contain an instrument. Only the five
+    # known singing tracks have a guide. Never infer a voice from leakage.
+    if song in ('tabasco', 'electric-sheep'):
+        if 'vocal_melody' in data:
+            raise ValueError('Instrumental score must not contain a vocal guide')
+    elif 'vocal_melody' in data:
         meta['melody_rests'] = quiet_notes(data['vocal_melody'], x['vocals'], step, -46)
-    else:
-        notes = partial_melody(song, paths, x, step, offset)
-        if len(notes) >= 30 and np.median([r[4] for r in notes]) >= .3:
-            added['vocal_melody'] = dict(granularity=16, bpm_fit=bpm, partial=True,
-                source='pYIN on vocals.mp3 with premix and other harmonic checks', events=notes)
-    meta['event_counts'] = {k: len(added.get(k, data.get(k, {})).get('events', []))
+    meta['event_counts'] = {k: len(data.get(k, {}).get('events', []))
                             for k in ('drum_line', 'guitar_line', 'bass_line', 'vocal_melody')}
     added['ensemble_refinement'] = meta
     print(song, {k: len(v) for k, v in meta.items() if isinstance(v, list)}, flush=True)

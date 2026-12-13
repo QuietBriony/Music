@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createStage, preparePerformance} from '../audio/physical-band/live-stage.mjs';
+import {pickStrum, renderPocketSnare, renderTinePiano} from '../audio/physical-band/stage-sound.mjs';
 import { renderInstrumentBank, nearestKey, GUITAR_KEYS, BASS_KEYS, MAX_BANK_BYTES } from '../audio/physical-band/bank.mjs';
 import { midiFrequency } from '../audio/physical-band/dsp.mjs';
 import { createPhysicalBand, prepareInstrumentBank } from '../audio/physical-band/instruments.mjs';
 const bank=renderInstrumentBank();
-assert.ok(bank.bytes<MAX_BANK_BYTES); assert.equal(Object.keys(bank.samples).length,53);
+assert.ok(bank.bytes<MAX_BANK_BYTES); assert.equal(Object.keys(bank.samples).length,59);
 function pitch(data,note,rate=32000){
  const period=rate/midiFrequency(note), from=Math.round(rate*.06), to=Math.min(data.length-Math.ceil(period*1.2),Math.round(rate*.24)), s=new Map();
  for(let lag=Math.floor(period*.9);lag<=Math.ceil(period*1.1);lag++){let dot=0,a=0,b=0;for(let i=from;i<to;i++){dot+=data[i]*data[i+lag];a+=data[i]**2;b+=data[i+lag]**2;}s.set(lag,dot/Math.sqrt(a*b));}
@@ -13,7 +16,7 @@ function pitch(data,note,rate=32000){
 for(const [key,data] of Object.entries(bank.samples)){
  assert.ok(data.every(Number.isFinite),key);assert.ok(data.at(-1)===0);assert.ok(data.some(x=>Math.abs(x)>.02));
  const mean=data.reduce((sum,x)=>sum+x,0)/data.length;assert.ok(Math.abs(mean)<.0001,`${key} DC ${mean}`);
- assert.equal(bank.sampleRates[key],key.startsWith('bass:')?16000:32000);
+ assert.equal(bank.sampleRates[key],/^(bass|tine):/.test(key)?16000:32000);
  if(!key.startsWith('drums')&&!key.startsWith('palm')){const n=+key.split(':')[1],cents=1200*Math.log2(pitch(data,n,bank.sampleRates[key])/midiFrequency(n));assert.ok(Math.abs(cents)<20,`${key}: ${cents}`);}
 }
 for(let n=24;n<=84;n++){const keys=n<40?BASS_KEYS:GUITAR_KEYS; assert.ok(Math.abs(nearestKey(n,keys)-n)<=1);}
@@ -30,8 +33,10 @@ assert.ok(bank.samples['drums:crash'].length===96000 && rms(bank.samples['drums:
 assert.notDeepEqual(bank.samples['drums:snare'],bank.samples['drums:snare-soft'],'Quiet snare has its own wire/body balance');
 // Exercise the actual adapter: fractional pitches, scheduling, hard STOP of
 // future notes, capacity bound, and disconnect of every source and amp node.
-const made=[];const param=()=>({value:0,events:[],setValueAtTime(value,time){this.events.push([value,time]);},linearRampToValueAtTime(){},setTargetAtTime(){},cancelScheduledValues(){}});
-function node(){const n={gain:param(),frequency:param(),Q:param(),pan:param(),delayTime:param(),playbackRate:param(),connect(target){this.target=target;},disconnect(){this.disconnected=true;},start(t){this.startAt=t;},stop(t){this.stopAt=t;}};made.push(n);return n;}
+const made=[];const param=()=>({value:0,events:[],setValueAtTime(value,time){this.events.push([value,time]);},linearRampToValueAtTime(v,t){this.ramp=[v,t];},
+ setTargetAtTime(v,t,tau){this.target=[v,t,tau];},setValueCurveAtTime(a,t,d){this.curve=[a[0],a.length,t,d];},
+ cancelScheduledValues(){}});
+function node(){const n={gain:param(),frequency:param(),Q:param(),pan:param(),delayTime:param(),playbackRate:param(),connect(target){this.target=target;},disconnect(){this.disconnected=true;},start(t,offset){this.startAt=t;this.offset=offset;},stop(t){this.stopped=true;this.stopAt=t;}};made.push(n);return n;}
 const context={currentTime:2,createGain:node,createBiquadFilter:node,createWaveShaper:node,createBufferSource:node,createDelay:node,createStereoPanner:node};
 const buffers=new Map(Object.entries(bank.samples).map(([k,s])=>[k,{duration:s.length/bank.sampleRates[k]}]));
 const band=createPhysicalBand(context,{buffers,bytes:bank.bytes},{},{connect:(s,t)=>s.connect(t),seconds:Number,midi:Number});
@@ -87,7 +92,7 @@ const withRoom=createPhysicalBand(context,{buffers,bytes:bank.bytes},{guitar:{},
 assert.equal(withRoom.snapshot().roomNodes,26);withRoom.setRoom(0);assert.equal(withRoom.snapshot().roomWet,0);
 withRoom.releaseAll();assert.equal(sendsRemoved.length,4);assert.equal(withRoom.snapshot().pending,0);
 withRoom.dispose();assert.equal(sendsRemoved.length,8);assert.ok(made.every(n=>n.disconnected),'STOP disconnects every owned room node and send');
-console.log(`Physical instruments PASS: 53 finite/DC-free buffers, measured tuning, fractional playback rates, ${bank.bytes} bytes, natural sustain, chord grouping, bass damping, future-note cancellation and owned-room disposal`);
+console.log(`Physical instruments PASS: 59 finite/DC-free buffers, measured tuning, fractional playback rates, ${bank.bytes} bytes, natural sustain, chord grouping, bass damping, future-note cancellation and owned-room disposal`);
 
 
 let workers=0, terminated=0;
@@ -99,3 +104,102 @@ abort.abort();await assert.rejects(preparing,/cancelled/);assert.equal(workers,1
 await assert.rejects(prepareInstrumentBank({}, {signal:abort.signal}),/cancelled/);assert.equal(workers,1);
 delete globalThis.Worker;
 console.log('Physical bank cancellation PASS: terminate in-flight Worker and reject pre-aborted preparation without allocation');
+
+// The hand, bell and drum are deterministic across seeks.
+const ups = pickStrum([41,48,53], .8, 3), downs = pickStrum([41,48,53], .8, 4);
+assert.deepEqual(ups.map(n=>n.note),[53,48,41]);
+assert.deepEqual(downs.map(n=>n.note),[41,48,53]);
+for (const notes of [ups,downs]) {
+  assert.equal(notes[0].offsetMs,0);
+  assert.ok(notes[2].offsetMs > notes[1].offsetMs && notes[2].offsetMs < 8);
+  assert.ok(notes[1].velocity < notes[0].velocity);
+}
+assert.throws(()=>pickStrum([47,47],.8,1));
+assert.throws(()=>pickStrum([45],.9,-1));
+assert.throws(()=>renderPocketSnare({note:47,velocity:.8}));
+assert.ok(renderTinePiano({note:61,duration:.18,velocity:0},16000).every(v=>v===0));
+
+const graph = {guitar:{},voice:{},bass:{},drums:{}};
+const take = {duration:200,length:200*22050};
+const series = new Float32Array(10000).fill(.78);
+const performance = {
+  song:"under-the-moon", tracks:{other:{...take},vocals:{...take}}, contacts:new Map(),
+  feel:{beats:797, trims:{other:0,vocals:0},pickup:{breakAt:172,from:174.071,down:174.887}},
+  balance:{gain:series,space:series,depth:series.map(x=>1-x)}
+};
+const route = (a,b)=>a.connect(b);
+const stage = createStage(context,graph,route,performance);
+const options = {live:true,guitar:true,voice:true,originalGuitar:true};
+let first = made.length;
+stage.start(3,172,options);
+let pair = made.slice(first).filter(n=>n.buffer);
+assert.equal(pair.length,2);
+for (const src of pair) {
+  assert.equal(src.startAt,3);
+  assert.equal(src.offset,172);
+  assert.equal(src.stopped,undefined);
+}
+assert.ok(stage.expression(3.5,"bass")<.25 && stage.expression(5.1,"drums")<.2);
+assert.equal(stage.expression(5.89,"drums"),1);
+stage.setPart("voice",false);
+assert.equal(stage.expression(5.1,"drums"),1);
+assert.ok(pair.every(n=>!n.stopped),"Muting the lead must preserve both playheads");
+stage.setPart("guitar",false);
+stage.setWet(.82);
+const channelNodes=made.slice(first);
+assert.equal(channelNodes.filter(n=>n.gain.target?.[2]===.022).length,4);
+assert.equal(channelNodes.filter(n=>n.gain.target?.[0]===0 && n.gain.target[2]===.004).length,2);
+assert.equal(channelNodes.filter(n=>n.gain.curve?.[1]===1400).length,3);
+stage.start(4,19,{...options,originalGuitar:false});
+assert.ok(pair.every(n=>n.stopped)&&channelNodes.every(n=>n.disconnected));
+assert.ok(stage.voice && !stage.guitar);
+stage.start(5,0,{...options,live:false});
+assert.ok(!stage.voice&&!stage.guitar);
+for (const song of ["tabasco","electric-sheep"]) {
+  const instrumental = createStage(context,graph,route,{...performance,song});
+  instrumental.start(3,0,options);
+  assert.ok(!instrumental.voice && instrumental.guitar,"A stray stem cannot enable an instrumental singer");
+  instrumental.stop();
+}
+const part = createPhysicalBand(context,{buffers,bytes:bank.bytes},graph,{connect:route,seconds:Number,midi:Number,performance});
+first = made.length;
+part.guitar.triggerAttackRelease(61,.5,3,.8,{sixteenth:4,bend:[2,-12,30],scale:2,maxDuration:.16,tine:true});
+const pick = made.slice(first).find(n=>n.buffer===buffers.get("guitar:61"));
+assert.ok(Math.abs(pick.playbackRate.ramp[0] - 2**(30/1200))<1e-7);
+assert.equal(pick.stopAt,3.16);
+assert.ok(part.snapshot().last.tine);
+part.guitar.releaseAll();
+assert.equal(part.snapshot().pending,0);
+part.drums.hat.triggerAttackRelease("16n",4,.8,3);
+const hat=made.findLast(n=>n.buffer===buffers.get("drums:ride"));
+part.drums.hat.triggerAttackRelease("16n",4.15,.58,0);
+assert.ok(hat.stopAt<4.19,"Closing the hat damps the open plates");
+part.drums.snare.triggerAttackRelease("16n",4.3,.9,2);
+assert.equal(part.snapshot().last.drums.key,"drums:tom");
+part.dispose();
+assert.ok(made.every(n=>n.disconnected));
+
+const previousFetch = globalThis.fetch, urls = [];
+try {
+  globalThis.fetch = async url=>{
+    urls.push(url.pathname);
+    if(url.pathname.endsWith(".json")) return {ok:true,json:async()=>JSON.parse(readFileSync(url,"utf8"))};
+    return {ok:false,status:404};
+  };
+  for(const song of ["electric-sheep","tabasco","under-the-moon"]) {
+    const data=JSON.parse(readFileSync(new URL("../presets/drum-frames-tabasco-"+song+".json",import.meta.url),"utf8"));
+    const controller=new AbortController(), signal=controller.signal;
+    urls.length=0;
+    await preparePerformance(context,{buffers},{song,data,live:false,signal});
+    assert.equal(urls.length,1);assert.ok(urls[0].endsWith(".json"));
+    const fallback = await preparePerformance(context,{buffers},{song,data,live:true,signal});
+    assert.ok(fallback.feel && !fallback.tracks.other && !fallback.tracks.vocals);
+    assert.equal(urls.filter(url=>url.endsWith("vocals.mp3")).length,song==="under-the-moon"?1:0);
+    assert.ok(urls.every(url=>!/(?:bass|drums)\.mp3$|\.m4a$/.test(url)));
+    const count=urls.length;
+    controller.abort();
+    await assert.rejects(preparePerformance(context,{buffers},{song,data,live:true,signal}),/cancel/i);
+    assert.equal(urls.length,count);
+  }
+} finally { globalThis.fetch=previousFetch; }
+console.log("Live arrangement PASS: common clock, lead space and mute, beat accents, pitch, damping, seek, score fallback, instrumental and abort.");

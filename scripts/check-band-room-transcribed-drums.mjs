@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { readPerformance } from '../audio/physical-band/live-stage.mjs';
 
 const source = readFileSync('band-room.js', 'utf8');
 const end = source.lastIndexOf('\n})();');
@@ -19,7 +20,7 @@ const hook = `
     start(data, mode, native, offset) {
       state.songData = data;
       state.currentBandId = 'tabasco';
-      state.currentSongId = 'scheduler-fixture-' + Math.random();
+      state.currentSongId = data.song_id?.replace(/^tabasco-/, '') || 'scheduler-fixture-' + Math.random();
       state.barCount = 0; state.sectionIdx = 0; state.sectionBarStart = 0;
       state.loopA = null; state.loopB = null; state.pendingSeekOffsetSec = offset;
       currentMode = mode;
@@ -27,7 +28,8 @@ const hook = `
       synthBass = window.__strings.bass;
       guitarSynth = window.__strings.guitar;
       voiceSynth = window.__strings.melody;
-      physicalArcb = native ? { drums: drumKit } : null;
+      physicalArcb = native ? { drums: drumKit, feel: window.__feel, usingVocal: window.__usingVocal } : null;
+      clickSynth = window.__click;
       // UI and bus ramps are outside this test's trigger contract.
       updateChordDisplay = () => null;
       updateSectionDisplay = () => {};
@@ -42,7 +44,7 @@ const hook = `
 const BAR_SECONDS = 2;  // 120 BPM, 4/4
 const SUB_SECONDS = 0.125;
 
-function boot({ light, native, muted = false, ensemble = false, bpm = 120 }) {
+function boot({ light, native, muted = false, ensemble = false, bpm = 120, feel, usingVocal = false, click = false }) {
   const barSeconds = 240 / bpm;
   const hits = [];
   const repeats = [];
@@ -61,7 +63,7 @@ function boot({ light, native, muted = false, ensemble = false, bpm = 120 }) {
     getElementById(id) {
       if (!elements.has(id)) elements.set(id, inert());
       const el = elements.get(id);
-      el.checked = !muted && (id === 'br-toggle-drums' ||
+      el.checked = !muted && (id === 'br-toggle-drums' || (click && id === 'br-toggle-click') ||
         (ensemble && ['br-toggle-bass', 'br-toggle-guitar', 'br-toggle-voice'].includes(id)));
       return el;
     }
@@ -74,14 +76,18 @@ function boot({ light, native, muted = false, ensemble = false, bpm = 120 }) {
   };
   const search = `?aiLight=${light ? 1 : 0}&physical=${native ? 1 : 0}`;
   const silentKit = Object.fromEntries(['kick', 'snare', 'hat', 'crash', 'ghost', 'fill'].map(cls => [cls, {
-    triggerAttackRelease(...args) { hits.push({ cls, bar, time: args.at(-2), velocity: args.at(-1) }); }
+    triggerAttackRelease(...args) {
+      const touch = cls !== 'kick' && args.length === 4 ? args.pop() : 0;
+      hits.push({ cls, bar, time: args.at(-2), velocity: args.at(-1), touch });
+    }
   }]));
   silentKit._physical = native;
   const win = {
     document, navigator: nav, Tone, location: { search },
     localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
     addEventListener() {}, dispatchEvent() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
-    __silentKit: silentKit,
+    __silentKit: silentKit, __feel: feel, __usingVocal: usingVocal,
+    __click: { triggerAttackRelease(note, duration, time) { hits.push({ cls: 'click', accent: note === 'C6', bar, time }); } },
     __strings: Object.fromEntries(['bass', 'guitar', 'melody'].map(cls => [cls, {
       _physical: native,
       triggerAttackRelease(notes, duration, time, velocity, options) {
@@ -197,7 +203,7 @@ console.log(`Band Room transcribed-drum scheduler check passed (native+legacy cl
 
 // Capture all four parts at their actual score BPM. The optional dump feeds
 // the offline measurements without adding an event recorder to the app.
-const dump = {};
+const dump = {}, groove = {};
 const report = JSON.parse(readFileSync('docs/arcb-ensemble-20261213.json', 'utf8'));
 let totalRows = 0;
 for (const file of readdirSync('presets').filter(f => /^drum-frames-tabasco-.+\.json$/.test(f)).sort()) {
@@ -264,12 +270,83 @@ for (const file of readdirSync('presets').filter(f => /^drum-frames-tabasco-.+\.
     }
     assert.ok(Math.max(...bars.values()) <= (part === 'drums' ? 24 : 16));
   }
-  if (song === 'electric-sheep') {
-    assert.equal(data.vocal_melody.partial, true);
-    assert.equal(melody.length, 34);
-    assert.ok(melody.some(r => at(r) >= 130 && at(r) < 132));
+  if (['tabasco', 'electric-sheep'].includes(song)) {
+    assert.equal(data.vocal_melody, undefined, song + ' is an instrumental');
+    assert.equal(melody.length, 0);
+    for (const native of [true, false]) {
+      const room = boot({ ...args, light: true, native });
+      const stale = structuredClone(data);
+      stale.vocal_melody = { bpm_fit: score.bpm_fit, events: [[0, 1, 1, 55, .7]] };
+      const play = room.start(stale);
+      play(0);
+      assert.ok(room.hits.every(hit => hit.cls !== 'melody'), song + ' must reject a stale guide and generated singing');
+    }
+  } else assert.ok(melody.length, song + ' retains the instrumental guide for rehearsal');
+
+  const sheet = JSON.parse(readFileSync('presets/arcb-groove/' + song + '.json', 'utf8'));
+  const feel = readPerformance(sheet, data, song);
+  assert.ok(feel && feel.strokes.size === guitar.length);
+  assert.equal(feel.beats, sheet.beats_ms.length);
+  const changedPitch = structuredClone(data);
+  changedPitch.guitar_line.events[0][3]++;
+  assert.equal(readPerformance(sheet, changedPitch, song), null, 'reject a different score with the same row counts');
+  if (song === 'under-the-moon') {
+    assert.equal(feel.beats, 797);
+    assert.deepEqual([sheet.beats_ms[32], sheet.beats_ms.at(-1)], [13996, 301256]);
   }
-  if (song === 'tabasco') assert.equal(melody.length, 0);
+  for (const change of [
+    x => x.song += 'xx', x => x.premix = '0'.repeat(64), x => x.bpm++, x => x.length_ms++,
+    x => x.drums[0][1] = 4, x => x.drums[0][2] = 130, x => x.drums[1][0] = -1,
+    x => x.guitar_touch.pop(), x => x.guitar_touch[0][2] = [1,2,96], x => x.guitar_touch[1][0] = 5,
+    x => x.guitar_touch[0][1] = -1, x => x.bass_touch.pop(), x => x.bass_touch[0][1] = 2592,
+    x => x.strings.pop(), x => x.strings[0] = [45,45], x => x.beats_ms.reverse(),
+    x => x.bass.push([0,5000,98,70]), x => x.trim_db.vocals = melody.length ? null : 0
+  ]) {
+    const stale = structuredClone(sheet);
+    change(stale);
+    assert.equal(readPerformance(stale, data, song), null, song + ' invalid performance should fall back to the original score');
+  }
+  for (const light of [true, false]) {
+    const room = boot({ ...args, light, feel, click: true });
+    const play = room.start(data);
+    for (let n = 0; n < room.totalBars(); n++) play(n);
+    const actual = { drums: room.hits.filter(hit => DRUM_CLASS.includes(hit.cls)) };
+    for (const part of ['bass','guitar','melody']) actual[part] = room.hits.filter(hit => hit.cls === part);
+    const clicks = room.hits.filter(hit => hit.cls === 'click');
+    assert.equal(clicks.length, feel.beats);
+    clicks.forEach(({ time, accent }, i) => {
+      assert.ok(Math.abs(time * 1000 - sheet.beats_ms[i]) < 1e-5);
+      assert.equal(accent, (i - sheet.downbeat) % 4 === 0);
+    });
+    assert.equal(actual.drums.length, sheet.drums.length);
+    actual.drums.forEach(({ time, cls, velocity, touch }, i) => {
+      assert.deepEqual([Math.round(time*1000), DRUM_CLASS.indexOf(cls), Math.round(velocity*100), touch], sheet.drums[i]);
+    });
+    const low = [...bass, ...[...feel.bass.values()].flat()].sort((a,b) => at(a)-at(b));
+    assert.equal(actual.bass.length, low.length);
+    actual.bass.forEach((hit, i) => {
+      assert.ok(Math.abs(hit.time - at(low[i])) < 1e-8);
+      assert.deepEqual(hit.notes, [low[i][3]]);
+    });
+    assert.equal(actual.guitar.length, guitar.length);
+    actual.guitar.forEach((hit, i) => {
+      assert.ok(Math.abs(hit.time - at(guitar[i])) < 1e-8);
+      assert.equal(hit.options.sixteenth, feel.strokes.get(guitar[i]).sixteenth);
+      assert.deepEqual(hit.options.bend || [], sheet.guitar_touch[i][2]);
+      assert.equal(Math.round(1000*(hit.options.maxDuration || 0)), sheet.guitar_touch[i][1]);
+      if (sheet.strings[i].length) assert.deepEqual(hit.notes, sheet.strings[i]);
+    });
+    assert.equal(actual.melody.length, melody.length);
+    if (light) groove[song] = actual;
+    else assert.deepEqual(actual, groove[song]);
+    for (const muted of [false, true]) {
+      const live = boot({ ...args, light, feel, muted, usingVocal: !!melody.length });
+      const start = live.start(data);
+      for (let n = 0; n < live.totalBars(); n++) start(n);
+      assert.equal(live.hits.length, muted ? 0 : actual.guitar.length + low.length + sheet.drums.length);
+      assert.ok(live.hits.every(h => h.cls !== 'melody'), 'No doubled guide or invented vocal');
+    }
+  }
   for (const light of [true, false]) {
     const room = boot({ ...args, light });
     const play = room.start(data);
@@ -315,3 +392,6 @@ for (const bpm of [96, 120, 144]) {
 }
 console.log('Native ensemble PASS: ' + totalRows + ' scheduled rows, 7 songs, light/full, partial starts and stale-score fallback.');
 if (process.argv.includes('--dump-schedule')) console.log(JSON.stringify(dump));
+const total = Object.values(groove).flatMap(parts => Object.values(parts)).flat().length;
+console.log('Live arrangement PASS: ' + total + ' score rows, measured beat maps, light/full, muted and guide suppression.');
+if (process.argv.includes('--dump-groove')) console.log(JSON.stringify(groove));

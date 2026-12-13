@@ -16,7 +16,7 @@
   "hat_error_ms": "Absolute distance from each added hat to nearest independent 4–10 kHz stereo flux peak. A timing proxy, not an instrument label.",
   "songs": {
     "electric-sheep": {
-      "score_sha256": "5ad6c5b5d5774cd80810e168771ae4d22f83b27ceb6e8061b1790d22abd2fd67",
+      "score_sha256": "be8e27c917158e7dbaf561f2f2c6ef276b4d91b294fc17c8ae513c67bc270c7f",
       "hat_candidates": 186,
       "hat_error_ms": [
         1.15,
@@ -238,7 +238,7 @@
         767,
         377,
         786,
-        34
+        0
       ],
       "quiet_bass": 3,
       "quiet_melody": 0
