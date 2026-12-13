@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+Band Room v464。共通PWA hazama-fm-v464、band-room.js?v=br-294、band-room.css?v=br-113、audio/premix-preview.mjs?v=27。Tabascoの通常AI再現にだけ譜面の補正を適用。採譜時刻は共通のbpm_fitを保持。元の録音や音源バンクは変更しない。 Electric Sheepの2:10から弦の出入りと停止、TABASCOのmelody無効、Human Flyの途中移動とミュートを確認。オンラインで更新後に通信を切り、曲別リンクで同じ譜面を開く。
+
 Band Room v463 / hazama-fm-v463 / band-room.js?v=br-293 / band-room.css?v=br-113 / audio/premix-preview.mjs?v=26。Heyのライブエコーで短くタップした時と長押しした時の最初の返りを聴き比べる。指を離しても新しいエコーが掛からず、EnterとSpaceではそれぞれ1回掛かることを確認する。
 
 Band Room v462 / hazama-fm-v462 / band-room.js?v=br-292 / band-room.css?v=br-113 / audio/premix-preview.mjs?v=25。原速と速度変更、2周分の音とパートの交代、手動変更・STOP、保存後の再訪、別曲・別端末のリンク、PWA更新を確認する。

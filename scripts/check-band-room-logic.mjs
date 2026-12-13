@@ -383,8 +383,8 @@ assert.equal(normalizedDrumFloorSection("verse-1"), "verse");
 
 const migratePrefsForCurrentMix = windowMock.BandRoomTestHooks?.migratePrefsForCurrentMix;
 assert.equal(typeof migratePrefsForCurrentMix, "function", "migratePrefsForCurrentMix should be exposed");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-293-echo-pads", "Band Room should expose the current app version");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v463", "Band Room should expose the current user-facing release version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-294-ensemble", "Band Room should expose the current app version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v464", "Band Room should expose the current user-facing release version");
 assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_STORAGE_SCHEMA_VERSION, 2, "Band Room should expose the current storage schema version");
 const performanceBpm = windowMock.BandRoomTestHooks.transcribedPerformanceBpm;
 const originalCeiling = windowMock.BandRoomTestHooks.originalOutputCeiling;
@@ -1030,13 +1030,13 @@ assert.match(verticalRoomPreset, /loudness:\s*-1/, "vertical-room should not rai
 assert.doesNotMatch(verticalRoomPreset, /synth_profile|chord_instrument|bass_instrument|guitar_instrument|voice_instrument|kit_source|guitar_on/, "vertical-room should be mastering-only and not alter AI instruments");
 assert.match(html, /data-preset="vertical-room">live room<\/button>/, "Band Room should expose the live-room preset button");
 assert.match(html, /band-room\.css\?v=br-113/, "Band Room HTML should reference the current CSS cache marker");
-assert.match(html, /band-room\.js\?v=br-293/, "Band Room HTML should reference the current JS cache marker");
+assert.match(html, /band-room\.js\?v=br-294/, "Band Room HTML should reference the current JS cache marker");
 const swVersion = sw.match(/const VERSION = "(hazama-fm-v\d+)";/)?.[1];
 const latestChangelogVersion = changelog.match(/hazama-fm-v\d+/)?.[0];
 assert.match(swVersion || "", /^hazama-fm-v\d+$/, "Service worker should carry a well-formed cache version");
 assert.equal(swVersion, latestChangelogVersion, "Service worker cache version should match the latest changelog entry");
 assert.match(sw, /band-room\.css\?v=br-113/, "Service worker should precache the current Band Room CSS marker");
-assert.match(sw, /band-room\.js\?v=br-293/, "Service worker should precache the current Band Room JS marker");
+assert.match(sw, /band-room\.js\?v=br-294/, "Service worker should precache the current Band Room JS marker");
 // v344: AI synth timbre uplift (bass sub / voice 3rd-formant+body / chord fat+filter-LFO / polish-bus body)
 assert.match(source, /sub\.triggerAttackRelease\(f, dur, time/, "AI bass should layer a clean sub-oscillator for body (v344)");
 assert.match(source, /const formant3 = new Tone\.Filter/, "AI vocal should add a 3rd formant for presence (v344)");
@@ -1611,7 +1611,7 @@ assert.match(source, /guitarBus = new Tone\.Gain\(aiLayerLightRuntimeEnabled\(\)
 assert.match(source, /const guitarHaas = new Tone\.Delay\(0\.013\)/, "Full runtime should double-track the guitar via a Haas-delayed right take (v336)");
 assert.match(source, /padDuck = hasTranscribedLine\("guitar_line"\) \? 0\.62 : 1/, "Chord pad should duck on transcribed-guitar songs (v336)");
 assert.match(source, /function playTranscribedDrumBar\(/, "Drums should support transcribed-performance playback (v338)");
-assert.match(source, /!playTranscribedDrumBar\(time, subTime\)/, "Pattern/fill drum machinery should stay silent when the real performance plays (v338)");
+assert.match(source, /!playTranscribedDrumBar\(time, subTime, firstStep\)/, "Pattern/fill drum machinery should stay silent when the real performance plays (v338)");
 assert.match(source, /lineKey === "drum_line"\) return 8/, "AI light runtime should cap transcribed drum hits per bar (v364: 10->8 — phone-clean burst trim)");
 assert.match(source, /crashAllowedThisBar/, "Band Room should gate crash density per bar (v290 thinning)");
 assert.match(source, /crashKeptKey/, "Band Room should keep only the most-downbeat crash per bar (v290)");

@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-293-echo-pads";
-  const BANDROOM_RELEASE_VERSION = "v463";
+  const BANDROOM_APP_VERSION = "br-294-ensemble";
+  const BANDROOM_RELEASE_VERSION = "v464";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -1551,7 +1551,8 @@
     });
     document.querySelectorAll("#br-voice-overrides-grid select, #br-voice-overrides-grid button, .br-kit-preview").forEach((control) => { control.disabled = enabled; });
     const missingMelody = enabled && !hasTranscribedLine("vocal_melody");
-    const melodyLabel = missingMelody ? "melody（未採譜）" : "melody";
+    const partialMelody = enabled && !missingMelody && state.songData?.vocal_melody?.partial;
+    const melodyLabel = missingMelody ? "melody（未採譜）" : partialMelody ? "melody（一部）" : "melody";
     const voiceLabel = $("br-toggle-voice")?.parentElement?.querySelector("span");
     if (voiceLabel) voiceLabel.textContent = enabled ? melodyLabel : "vocal";
     const voiceVolumeLabel = $("br-vol-voice")?.parentElement?.querySelector("span");
@@ -1564,7 +1565,12 @@
       }
     });
     const scoreNote = $("br-arcb-score-note");
-    if (scoreNote) scoreNote.hidden = !missingMelody;
+    if (scoreNote) {
+      scoreNote.hidden = !missingMelody && !partialMelody;
+      scoreNote.textContent = missingMelody
+        ? "この曲は歌の音程が未採譜です。melodyは鳴りません。"
+        : partialMelody ? "掛け声の音程を拾えた部分だけ、弦でなぞります。2:10からの繰り返しで聴けます。" : "";
+    }
     ["chords", "arp"].forEach((part) => {
       const toggle = $("br-toggle-" + part);
       if (toggle) { toggle.disabled = enabled; if (enabled) toggle.checked = false; toggle.title = enabled ? "ARCBの和音はguitarパートで鳴らします。" : ""; }
@@ -5554,6 +5560,7 @@
       transcribedPerformanceBpm,
       transcribedPerformanceStructure,
       transcribedBassLimit,
+      validatedEnsembleScore,
       validatedBassReleases,
       transcribedFallbackAllowed,
       transcribedGuitarStroke,
@@ -7131,12 +7138,94 @@
   // and "the song". Events are compact [bar, step16, durSteps, midi, vel]
   // rows; indexed per-bar on first use, re-built on song switch.
   let transcribedLineCache = { songId: null, lines: {} };
+  // Link the offline analysis to the same recording and exact notes. The
+  // source score remains usable if a later edit invalidates these decisions.
+  function validatedEnsembleScore(data) {
+    const score = data?.ensemble_refinement, hashes = score?.source_sha256;
+    if (score?.method !== "arcb-ensemble-v1" || !Number.isFinite(score.bpm_fit) ||
+        score.bpm_fit < 30 || score.bpm_fit > 300 || !Number.isFinite(data.performance_duration_s) ||
+        !["premix", "bass", "drums", "other", "vocals"].every(key => /^[a-f0-9]{64}$/.test(hashes?.[key] || "")) ||
+        hashes.premix !== data.premix_reference?.sha256 ||
+        hashes.bass !== data.bass_line?.rhythm_refinement?.source_sha256 ||
+        hashes.drums !== data.drum_line?.rhythm_refinement?.source_sha256 ||
+        hashes.other !== data.guitar_line?.harmonic_voicings?.stem_sha256) return null;
+    for (const key of ["drum_line", "bass_line", "guitar_line", "vocal_melody"]) {
+      const line = data[key];
+      if (!line && key === "vocal_melody" && score.event_counts?.[key] === 0) continue;
+      if (!Array.isArray(line?.events) || !line.events.length || line.bpm_fit !== score.bpm_fit ||
+          score.event_counts?.[key] !== line.events.length) return null;
+    }
+    const rests = new Set(), roots = new Map(), hats = new Map(), releaseSteps = new Map();
+    for (const [key, decisions] of [["bass_line", score.bass_rests], ["vocal_melody", score.melody_rests],
+                                  ["guitar_line", score.guitar_roots]]) {
+      const rows = data[key]?.events, guitar = key === "guitar_line";
+      if (!Array.isArray(decisions) || decisions.length > (rows?.length || 0)) return null;
+      for (const entry of decisions) {
+        if (!Array.isArray(entry) || entry.length !== (guitar ? 3 : 2)) return null;
+        const [index, original, root] = entry, row = rows[index];
+        if (!Number.isInteger(index) || !Array.isArray(row) || row.length !== 5 ||
+            !Array.isArray(original) || original.length !== 5 ||
+            original.some((n, i) => !Number.isFinite(n) || n !== row[i])) return null;
+        if (guitar) {
+          if (roots.has(row) || !Number.isInteger(root) || root < 48 || root > 59) return null;
+          roots.set(row, [root, root + 7, root + 12]);
+        } else {
+          if (rests.has(row) || row[4] > .16) return null;
+          rests.add(row);
+          // A removed attack used to damp the previous note. Keep that
+          // boundary so a longer tail cannot replace the false attack.
+          const previous = rows[index - 1];
+          if (previous) releaseSteps.set(previous, (row[0] - previous[0]) * 16 + row[1] - previous[1]);
+        }
+      }
+    }
+    const counts = new Map();
+    for (const [bar] of data.drum_line.events) counts.set(bar, (counts.get(bar) || 0) + 1);
+    if (!Array.isArray(score.hats) || score.hats.length > data.drum_line.events.length) return null;
+    let last = -Infinity;
+    for (const row of score.hats) {
+      if (!Array.isArray(row) || row.length !== 5 || !row.every(Number.isFinite)) return null;
+      const [bar, step, duration, cls, velocity] = row;
+      const at = (bar * 16 + step) * 15 / score.bpm_fit;
+      if (!Number.isInteger(bar) || bar < 0 || step < 0 || step >= 16 || duration !== 1 ||
+          cls !== 2 || velocity < .18 || velocity > .55 || at - last < .08 ||
+          at >= data.performance_duration_s || (counts.get(bar) || 0) >= 24) return null;
+      if (!hats.has(bar)) hats.set(bar, []);
+      hats.get(bar).push(row);
+      counts.set(bar, (counts.get(bar) || 0) + 1);
+      last = at;
+    }
+    return { hats, roots, rests, releaseSteps };
+  }
+
+  function performanceRows(lineKey, firstStep = 0) {
+    const raw = transcribedNotesForBar(lineKey, state.barCount);
+    if (!physicalArcb || !physicalArcbEnabled()) {
+      if (state.songData?.[lineKey]?.partial) return [];
+      return rowsForLightTranscribedPlayback(lineKey, raw);
+    }
+    const score = transcribedLineCache.ensemble;
+    if (!score && state.songData?.[lineKey]?.partial) return [];
+    const hats = lineKey === "drum_line" && score?.hats.get(state.barCount);
+    const rows = hats ? [...(raw || []), ...hats].sort((a, b) => a[1] - b[1]) : (raw || []);
+    // The transport starts ahead of the audio clock. On a seek, discard
+    // earlier hits against the requested position, including that look-ahead.
+    return rowsForLightTranscribedPlayback(lineKey, rows.filter(row =>
+      !score?.rests.has(row) && row[1] + 1e-7 >= firstStep));
+  }
+
+  function releaseLimit(row, subTime, fade) {
+    const steps = transcribedLineCache.ensemble?.releaseSteps.get(row);
+    return Number.isFinite(steps) ? steps * subTime + fade : Infinity;
+  }
+
   function transcribedNotesForBar(lineKey, absBar) {
     const line = state.songData?.[lineKey];
     const events = line && Array.isArray(line.events) ? line.events : null;
     if (!events || !events.length) return null;
-    if (transcribedLineCache.songId !== state.currentSongId) {
-      transcribedLineCache = { songId: state.currentSongId, lines: {} };
+    if (transcribedLineCache.songId !== state.currentSongId || transcribedLineCache.data !== state.songData) {
+      transcribedLineCache = { songId: state.currentSongId, data: state.songData, lines: {},
+        ensemble: physicalArcbEnabled() ? validatedEnsembleScore(state.songData) : null };
     }
     let byBar = transcribedLineCache.lines[lineKey];
     if (!byBar) {
@@ -7361,7 +7450,7 @@
   }
 
   function playTranscribedBar(synth, lineKey, ctx, time) {
-    const rows = rowsForLightTranscribedPlayback(lineKey, transcribedNotesForBar(lineKey, state.barCount));
+    const rows = performanceRows(lineKey, ctx.firstStep);
     if (!rows.length) return !allowsTranscribedFallback(lineKey);
     rows.forEach((row) => {
       // v328 (生感): step and durSteps are FRACTIONAL — the data carries the
@@ -7376,7 +7465,8 @@
       const durSec = Math.max(0.05, durSteps * ctx.subTime);
       const note = Tone.Frequency(Number(row[3]) || 36, "midi").toNote();
       const options = synth._physical && lineKey === "bass_line"
-        ? { maxDuration: transcribedBassLimit(row, state.songData, ctx.subTime, transcribedLineCache.bassReleases) } : undefined;
+        ? { maxDuration: Math.min(releaseLimit(row, ctx.subTime, .06),
+            transcribedBassLimit(row, state.songData, ctx.subTime, transcribedLineCache.bassReleases)) } : undefined;
       try { synth.triggerAttackRelease(note, durSec, t, Number(row[4]) || 0.6, options); } catch (e) {}
     });
     return true;
@@ -7514,12 +7604,12 @@
   // (velocity floors, jitter, Dilla offsets, phrase shaping, generated
   // fills/crash hints) applies here — the performance IS the groove.
   const DRUM_CLASS = ["kick", "snare", "hat", "crash"];
-  function playTranscribedDrumBar(time, subTime) {
+  function playTranscribedDrumBar(time, subTime, firstStep) {
     if (!drumKit) return false;
     // v339: AI 再構築 takes over the kit entirely when a style is selected.
     const drumStyle = reconstructStyleFor("drums");
     if (drumStyle !== "off") return reconstructDrumBar(time, subTime, drumStyle);
-    const rows = rowsForLightTranscribedPlayback("drum_line", transcribedNotesForBar("drum_line", state.barCount));
+    const rows = performanceRows("drum_line", firstStep);
     if (!rows.length) return !allowsTranscribedFallback("drum_line");
     const micScale = micFollowVelocityScale();
     rows.forEach((row) => {
@@ -7541,7 +7631,7 @@
     // v339: AI 再構築 replaces the strum performance with the style comp.
     const guitarStyle = reconstructStyleFor("guitar");
     if (guitarStyle !== "off") return reconstructGuitarBar(ctx, time, guitarStyle);
-    const rows = rowsForLightTranscribedPlayback("guitar_line", transcribedNotesForBar("guitar_line", state.barCount));
+    const rows = performanceRows("guitar_line", ctx.firstStep);
     if (!guitarSynth) return false;
     if (!rows.length) return !allowsTranscribedFallback("guitar_line");
     const isJazzy = isJazzyMode();
@@ -7570,7 +7660,8 @@
       const vel = clamp(((Number(row[4]) || 0.55) * 0.96 + 0.02) * (!guitarSynth._physical && isUpstroke ? 0.88 : 1), 0.16, 0.98);
       const attack = guitarSynth._physical ? (transcribedLineCache.guitarSingleNotes?.get(row)
         || transcribedLineCache.guitarAttackVoicings?.get(row)) : null;
-      const measured = attack || (guitarSynth._physical ? transcribedLineCache.guitarVoicings?.get(row[0]) : null);
+      const measured = attack || (guitarSynth._physical ? transcribedLineCache.guitarVoicings?.get(row[0])
+        || transcribedLineCache.ensemble?.roots.get(row) : null);
       const voicing = measured ? measured.slice(0, notesPerStrum).map(note => Tone.Frequency(note, "midi").toNote())
         : guitarVoicingFromMidi(row[3], ctx.chord, isJazzy, notesPerStrum, !!guitarSynth._physical);
       if (!voicing.length) return;
@@ -7753,7 +7844,7 @@
   // sampler voice path ignores .portamento (instrument lead, no glide).
   let lastVocalNote = { bar: -99, endStep: 0, midi: 0 };
   function playTranscribedVocalBar(ctx, time) {
-    const rows = rowsForLightTranscribedPlayback("vocal_melody", transcribedNotesForBar("vocal_melody", state.barCount));
+    const rows = performanceRows("vocal_melody", ctx.firstStep);
     if (!voiceSynth) return false;
     if (!rows.length) return !allowsTranscribedFallback("vocal_melody");
     rows.forEach((row) => {
@@ -7768,7 +7859,8 @@
       const t = time + step * ctx.subTime;
       const durSec = Math.max(0.06, durSteps * ctx.subTime * 0.97);
       const note = Tone.Frequency(midi, "midi").toNote();
-      try { voiceSynth.triggerAttackRelease(note, durSec, t, Number(row[4]) || 0.6); } catch (e) {}
+      const options = voiceSynth._physical ? { maxDuration: releaseLimit(row, ctx.subTime, .04) } : undefined;
+      try { voiceSynth.triggerAttackRelease(note, durSec, t, Number(row[4]) || 0.6, options); } catch (e) {}
       lastVocalNote = { bar: state.barCount, endStep: step + durSteps, midi };
     });
     return true;
@@ -7978,7 +8070,7 @@
 
   function scheduleBar() {
     // This fires once per bar. Reads current frame's events, schedules drums.
-    const runBar = (time) => {
+    const runBar = (time, firstStep = 0) => {
       state.lastSchedulerBarAtMs = bandRoomNowMs();
       let sec = currentSection();
       if (!sec) {
@@ -8047,7 +8139,7 @@
       // crashes and dynamics) plays and the pattern/fill/Dilla machinery
       // below stays silent. Songs without data fall through unchanged.
       if (isSynthMode && $("br-toggle-drums").checked && drumKit &&
-          !playTranscribedDrumBar(time, subTime)) {
+          !playTranscribedDrumBar(time, subTime, firstStep)) {
         // v133: per-step microOffsets (Dilla feel) — master preset / profile
         // 別に固定の offset を加える。snare のバックビート (2/4 拍) を後ろに
         // ドラッグ、hat の offbeat を前にプッシュ = J Dilla / lofi の groove
@@ -8300,6 +8392,7 @@
 
       const chord = updateChordDisplay();
       const partAgentCtx = makePartAgentContext(sec, frame, chord, beatTime, subTime);
+      partAgentCtx.firstStep = firstStep;
       const hasBassline = !!(state.songData && state.songData.bassline);
       // HAZAMA driving bassline (the groove floor) — replaces the sparse
       // kick-locked bass agent below when the song declares a `bassline`.
@@ -8348,7 +8441,8 @@
       // leaving the score one bar behind every subsequent repeat. The native
       // adapter ignores elapsed attacks in this first (possibly partial) bar.
       state.scheduledIds.push(Tone.Transport.scheduleRepeat(runBar, "1m", schedule.nextBoundary));
-      return time => runBar(time - schedule.phase);
+      const firstStep = schedule.phase * Tone.Transport.bpm.value / 15;
+      return time => runBar(time - schedule.phase, firstStep);
     } else {
       state.scheduledIds.push(Tone.Transport.scheduleRepeat(runBar, "1m"));
     }

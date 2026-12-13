@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v463 compact)
+# Band Room - Changelog (v65 -> v464 compact)
+
+## v464 — 2026-12-13
+
+Tabascoの7曲で、原音と照らしてハイハットとギターの和音を補い、歌とベースの静かなところで余分な音を抑えました。Electric Sheepは掛け声の一部を弦でなぞります。TABASCOの歌は音程の手がかりが少ないため、伴奏だけです。 途中から再生するときは、指定位置より前の打音を鳴らしません。共通PWA hazama-fm-v464。
 
 ## v463 — 2026-12-03
 
@@ -199,7 +203,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v463. Latest Band Room runtime change: v463 (live echo pads). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v464. Latest Band Room runtime change: v464 (Tabasco ensemble). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 
