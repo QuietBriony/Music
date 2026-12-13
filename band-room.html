@@ -7,7 +7,7 @@
 <meta name="description" content="Tabasco LIVE revival — drum-floor groove + click + lyrics for solo vocal practice and band jam." />
 
 <script src="audio/premix-entry.js?v=1"></script>
-<link rel="stylesheet" href="band-room.css?v=br-114" />
+<link rel="stylesheet" href="band-room.css?v=br-115" />
 <link rel="manifest" href="manifest-band-room.webmanifest?v=br-icon-1" />
 <link rel="apple-touch-icon" href="icons/band-room-apple-touch-icon.png" />
 <meta name="theme-color" content="#05090b" />
@@ -32,8 +32,8 @@
 <script src="audio/dub-mix.js?v=8" defer></script>
 <link rel="modulepreload" href="audio/acid-live-fx.mjs?v=2" />
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script src="band-room.js?v=br-295" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=28"></script>
+<script src="band-room.js?v=br-296" defer></script>
+<script type="module" src="audio/premix-preview.mjs?v=29"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -256,16 +256,22 @@
 
     <section id="br-arcb-instruments" hidden aria-label="ARCBの新しい楽器音">
       <strong id="br-arcb-title">ARCB · バンドの音</strong>
-      <label><select id="br-arcb-arrangement" aria-label="演奏の聴き比べ"><option value="live" selected>生音＋再演</option><option value="score">譜面だけ</option></select></label>
+      <label><select id="br-arcb-arrangement" aria-label="演奏の聴き比べ"><option value="live" selected>生音＋再演</option><option value="band">楽器を再演</option><option value="score">譜面だけ</option></select></label>
+      <div id="br-arcb-singing" role="group" aria-label="歌の聴き比べ" hidden>
+        <button type="button" id="br-arcb-recorded" aria-pressed="true">録音の歌</button>
+        <button type="button" id="br-arcb-revoice" aria-pressed="false">再合成の歌</button>
+        <button type="button" id="br-arcb-solo" aria-pressed="false">歌だけ</button>
+      </div>
       <p id="br-arcb-score-note" class="br-help" aria-live="polite"></p>
-      <details><summary>ギターの音・弾き方・空気感</summary>
+      <details><summary>歌の聴き比べ・ギターの音・空気感</summary>
       <div class="br-arcb-sound">
       <label>ギターの音 <select id="br-arcb-guitar-tone" aria-label="ARCBギターの音"><option value="acoustic">クリーン</option><option value="crunch" selected>クランチ</option><option value="drive">ディストーション</option></select></label>
       <label>弾き方 <select id="br-arcb-guitar-style" aria-label="ギターの弾き方"><option value="rock" selected>ロック</option><option value="open">響かせる</option><option value="cut">カッティング</option><option value="palm">パームミュート</option></select></label>
       <label>空気感 <input id="br-arcb-room" type="range" min="0" max="100" value="35" step="1" aria-label="合奏の空気感" /><output id="br-arcb-room-value" for="br-arcb-room">35%</output></label>
       </div>
       <p class="br-help">ギターの音と弾き方は再演する弦に効きます。ロックでは刻みにミュートを混ぜ、アクセントにエレピを添えます。空気感を0%にすると部屋の響きが消えます。</p>
-      <p class="br-help">等速の「生音＋再演」は録音から分けた音と短い打音を使います。ほかの楽器が少し混ざることがあります。パートを消して練習するときは「譜面だけ」も試せます。</p>
+      <p class="br-help">100%の速さで、歌のある曲は「録音の歌」と「再合成の歌」を切り替えられます。再合成は元の歌い方を端末で解析し、音の揺れと息づかいを作り直します。録音の歌は重ねません。最初の合成に少し時間がかかります。</p>
+      <p class="br-help">「生音＋再演」は録音から分けたギターを使います。「楽器を再演」はギターも弾き直します。どちらもドラムに短い打音を使います。分離した音には他の楽器も少し残ります。「譜面だけ」と速度変更中は歌の旋律を弦で弾きます。</p>
       </details>
     </section>
 

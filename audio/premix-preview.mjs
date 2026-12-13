@@ -109,6 +109,20 @@ function navigation(band, song, mode) {
   if (dropCue || cue !== null || (readTransport && trackChanged && loopParams.some(key => new URL(location.href).searchParams.has(key)))) updateCueAddress(trackChanged);
 }
 
+let audition;
+function stampPerformance(url) {
+  if (!audition) return;
+  for (const key of ["vocal", "guitar", "arrangement"]) url.searchParams.delete(key);
+  if (url.searchParams.get("mode") !== "synth" || url.searchParams.get("band") !== "tabasco") return;
+  if (audition.arrangement === "score") url.searchParams.set("arrangement", "score");
+  if (audition.arrangement === "band") url.searchParams.set("guitar", "score");
+  if (audition.resynth) url.searchParams.set("vocal", "resynth");
+}
+window.addEventListener("band-room:performance", ({ detail }) => {
+  audition = detail;
+  if (selection) refreshModeLinks();
+});
+
 function refreshModeLinks() {
   const { band, song, mode } = selection;
   for (const a of document.querySelectorAll("#br-listening-mode a[data-mode]")) {
@@ -118,6 +132,7 @@ function refreshModeLinks() {
     url.searchParams.set("band", useTabasco ? "tabasco" : band);
     url.searchParams.set("song", useTabasco ? "human-fly" : song);
     url.searchParams.set("mode", a.dataset.mode);
+    stampPerformance(url);
     // A long press can read the link before dispatching a click or contextmenu.
     if (cue !== null) stampPosition(url, cue, true);
     a.href = url.href;
@@ -233,6 +248,7 @@ function passageUrl(useCue = false) {
     for (const key of ["bandId", "songId", "mix"]) url.searchParams.delete(key);
     for (const [key, value] of Object.entries(selection)) url.searchParams.set(key, value);
     if (mix) url.searchParams.set("mix", mix);
+    stampPerformance(url);
     if (url.hash && !document.getElementById(url.hash.slice(1))?.getClientRects().length) url.hash = "";
     for (const key of loopParams) url.searchParams.delete(key);
     const loop = selection.mode === "stems" ? validRehearsal(readPracticeLoop?.()) : null;
@@ -383,5 +399,5 @@ async function boot() {
     }
   }
   $("br-subtitle").textContent = "Tabasco. LIVE · 分離前の仮ミックス";
-  $("br-boot-status").textContent = "release v465 · ライブ原音";
+  $("br-boot-status").textContent = "release v466 · ライブ原音";
 }

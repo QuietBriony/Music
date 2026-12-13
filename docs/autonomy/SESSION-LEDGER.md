@@ -1,5 +1,7 @@
 # Session Ledger — music-stack
 
+2026-12-13　Band Room v466。Tabascoの5曲で録音の歌と再合成を聴き比べ。7曲のリズムと音色を調整し、Under the Moonの歌の入りに鍵盤と弦の応答を追加。新しい録音や歌詞の同梱なし。
+
 2026-12-13　Band Room v465。歌とギターを元の時刻で鳴らし、曲ごとの拍に沿って弦とドラムを再演。歌のないTABASCOとElectric Sheepの表示と演奏を統一。Electric Sheepの掛け合いの締めもギターに変更。
 
 2026-12-13　Band Room v464。Tabascoのハイハット・ギター・休符を補正。Electric Sheepの34音は歌との誤認のためv465で削除。

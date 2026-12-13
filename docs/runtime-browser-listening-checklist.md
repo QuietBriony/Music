@@ -1,6 +1,6 @@
 # Runtime Browser Listening Checklist
 
-Band Room v465。共通PWA hazama-fm-v465、band-room.js?v=br-295、band-room.css?v=br-114、audio/premix-preview.mjs?v=28。Under the Moonの2:52から歌の入りとキック、100%と速度変更、途中移動、全消音と復帰、パート別との往復を確認。Electric Sheepの2:07とTABASCOの0:11では歌なし、歌詞なし、AIのvocals取得なし。オフラインでも譜面が鳴り、読み込めないパートで止まらないこと。
+Band Room v466。共通PWA hazama-fm-v466、band-room.js?v=br-296、band-room.css?v=br-115、audio/premix-preview.mjs?v=29。Under the Moonの2:52で録音と再合成を往復し、歌だけと合奏を比較。ギターの再演、速度の変更、途中移動、停止、音源の読み込み失敗、合成中の中止、パート別への切り替えも確認する。Electric Sheepの2:07とTABASCOの0:11で歌と歌詞がなく、AI再現でvocalsと歌のWorkerを使わないこと。オフラインでは未取得のパートを譜面で補う。
 
 Band Room v463 / hazama-fm-v463 / band-room.js?v=br-293 / band-room.css?v=br-113 / audio/premix-preview.mjs?v=26。Heyのライブエコーで短くタップした時と長押しした時の最初の返りを聴き比べる。指を離しても新しいエコーが掛からず、EnterとSpaceではそれぞれ1回掛かることを確認する。
 

@@ -318,7 +318,8 @@ vm.runInNewContext(source, sandbox, { filename: "band-room.js" });
   const ctx = { state, Number, Math, Date,
     performance: { now: () => 100 },
     physicalArcb: { startTake: (...args) => takes.push(args) },
-    wantsTake: () => true, synthPartEnabled: () => true, isArcbInstrumental: () => false,
+    wantsTake: () => true, wantsRecordedGuitar: () => true, rebuiltSinger: false,
+    synthPartEnabled: () => true, isArcbInstrumental: () => false,
     reconstructStyleFor: () => 'off', playbackRateMultiplier: () => rate.value,
     transportSecondForContent: value => value / rate.value,
     Tone: { context: { rawContext: { get currentTime() { return audioNow; } } },
@@ -337,10 +338,68 @@ vm.runInNewContext(source, sandbox, { filename: "band-room.js" });
     audioNow += .63;
     assert.ok(Math.abs(ctx.playbackContentElapsedSec() - (16 + .5 * speed)) < 1e-9);
   }
+  assert.equal(takes.at(-1)[2].originalGuitar, true);
+  assert.equal(takes.at(-1)[2].resynth, false);
+  rate.value = 1;
+  ctx.wantsRecordedGuitar = () => false;
+  ctx.rebuiltSinger = true;
+  ctx.startNativeTransportClock(172);
+  assert.equal(takes.at(-1)[2].originalGuitar, false);
+  assert.equal(takes.at(-1)[2].resynth, true);
+  assert.equal(takes.at(-1)[1], 172);
   ctx.resetPlaybackClock(4);
   assert.equal(ctx.playbackContentElapsedSec(), 4, 'Original/legacy clock still starts immediately');
   assert.match(source, /startNativeTransportClock\(stemOffsetSec, resumeBar\)/);
   assert.match(source, /startNativeTransportClock\(targetSec, resumeBar\)/);
+}
+
+// A finished render is different from a cancelled one. Exercise the real
+// selection code, including a second tap, an in-flight STOP and a failure.
+{
+  const button = {};
+  let resolve, pending, calls = 0;
+  const changes = [];
+  const band = {
+    usingVocal: true, snapshot: () => ({ singerReady: false }),
+    renderSinger(signal, progress) {
+      calls++; pending = signal; progress(.5);
+      return new Promise(done => { resolve = done; });
+    },
+    selectSinger: rebuilt => changes.push(rebuilt)
+  };
+  const scope = vm.createContext({
+    AbortController, state: { started: true }, currentMode: "synth",
+    isArcbInstrumental: () => false, wantsTake: () => true,
+    physicalArcb: band, $: () => button, syncPhysicalInstrumentUi() {}
+  });
+  vm.runInContext(source.slice(source.indexOf("  let rebuiltSinger ="), source.indexOf("  // An instrumental has no singer switch.")), scope);
+  const first = scope.selectSinger(true);
+  assert.match(button.textContent, /50%/);
+  await scope.selectSinger(true);
+  assert.equal(calls, 1);
+  resolve(true);
+  await first;
+  assert.deepEqual(changes, [true]);
+  assert.equal(pending.aborted, false);
+  assert.equal(button.textContent, "再合成の歌");
+  await scope.selectSinger(false);
+  const second = scope.selectSinger(true);
+  scope.endSingerComparison();
+  assert.ok(pending.aborted);
+  resolve(true);
+  await second;
+  assert.deepEqual(changes, [true, false]);
+  band.renderSinger = async () => { throw Error("Worker unavailable"); };
+  await scope.selectSinger(true);
+  assert.match(vm.runInContext("singerWarning", scope), /録音の歌/);
+  assert.deepEqual(changes, [true, false, false]);
+
+  vm.runInContext(source.slice(source.indexOf("  function performanceCeiling("), source.indexOf("  function performanceEq(")), scope);
+  for (const x of [-3, -1, -.87, -.5, 0, .32, .56, .8, 1, 2]) {
+    const y = scope.performanceCeiling(x);
+    if (Math.abs(x) <= .555) assert.equal(y, x);
+    assert.ok(Math.abs(y) <= .734 && Math.abs(y+scope.performanceCeiling(-x)) < 1e-8);
+  }
 }
 
 // Execute the real scheduler registration with a deliberately missed offset
@@ -389,8 +448,8 @@ assert.equal(normalizedDrumFloorSection("verse-1"), "verse");
 
 const migratePrefsForCurrentMix = windowMock.BandRoomTestHooks?.migratePrefsForCurrentMix;
 assert.equal(typeof migratePrefsForCurrentMix, "function", "migratePrefsForCurrentMix should be exposed");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-295-live", "Band Room should expose the current app version");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v465", "Band Room should expose the current user-facing release version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-296-voice", "Band Room should expose the current app version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v466", "Band Room should expose the current user-facing release version");
 assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_STORAGE_SCHEMA_VERSION, 2, "Band Room should expose the current storage schema version");
 const performanceBpm = windowMock.BandRoomTestHooks.transcribedPerformanceBpm;
 const originalCeiling = windowMock.BandRoomTestHooks.originalOutputCeiling;
@@ -1035,14 +1094,14 @@ assert.match(verticalRoomPreset, /warmth:\s*12/, "vertical-room should add floor
 assert.match(verticalRoomPreset, /loudness:\s*-1/, "vertical-room should not raise startup loudness");
 assert.doesNotMatch(verticalRoomPreset, /synth_profile|chord_instrument|bass_instrument|guitar_instrument|voice_instrument|kit_source|guitar_on/, "vertical-room should be mastering-only and not alter AI instruments");
 assert.match(html, /data-preset="vertical-room">live room<\/button>/, "Band Room should expose the live-room preset button");
-assert.match(html, /band-room\.css\?v=br-114/, "Band Room HTML should reference the current CSS cache marker");
-assert.match(html, /band-room\.js\?v=br-295/, "Band Room HTML should reference the current JS cache marker");
+assert.match(html, /band-room\.css\?v=br-115/, "Band Room HTML should reference the current CSS cache marker");
+assert.match(html, /band-room\.js\?v=br-296/, "Band Room HTML should reference the current JS cache marker");
 const swVersion = sw.match(/const VERSION = "(hazama-fm-v\d+)";/)?.[1];
 const latestChangelogVersion = changelog.match(/hazama-fm-v\d+/)?.[0];
 assert.match(swVersion || "", /^hazama-fm-v\d+$/, "Service worker should carry a well-formed cache version");
 assert.equal(swVersion, latestChangelogVersion, "Service worker cache version should match the latest changelog entry");
-assert.match(sw, /band-room\.css\?v=br-114/, "Service worker should precache the current Band Room CSS marker");
-assert.match(sw, /band-room\.js\?v=br-295/, "Service worker should precache the current Band Room JS marker");
+assert.match(sw, /band-room\.css\?v=br-115/, "Service worker should precache the current Band Room CSS marker");
+assert.match(sw, /band-room\.js\?v=br-296/, "Service worker should precache the current Band Room JS marker");
 // v344: AI synth timbre uplift (bass sub / voice 3rd-formant+body / chord fat+filter-LFO / polish-bus body)
 assert.match(source, /sub\.triggerAttackRelease\(f, dur, time/, "AI bass should layer a clean sub-oscillator for body (v344)");
 assert.match(source, /const formant3 = new Tone\.Filter/, "AI vocal should add a 3rd formant for presence (v344)");
@@ -1068,11 +1127,18 @@ assert.match(source, /function checkPolyVoicePressure\(/, "Health watchdog shoul
 assert.match(source, /checkPolyVoicePressure\("watchdog"\)/, "Voice-pressure check should run on the playback health watchdog (v343)");
 assert.match(source, /for \(let st = 0; st < 16; st \+= 2\)/, "Sakanaction arp should stay at 8ths — inside the maxPolyphony budget (v343)");
 // v342: AI vocal — default ON + sung expression
-for (const asset of ["audio/physical-band/stage-sound.mjs?v=1", "audio/physical-band/live-stage.mjs?v=1",
-    "audio/physical-band/bank.mjs?v=6", "audio/physical-band/bank-worker.mjs?v=6", "audio/physical-band/instruments.mjs?v=9"]) {
+for (const asset of ["audio/physical-band/stage-sound.mjs?v=1", "audio/physical-band/live-stage.mjs?v=2",
+  "audio/physical-band/live-phrasing.mjs?v=1",
+  "audio/physical-band/voice-model.mjs?v=1",
+  "audio/physical-band/voice-worker.mjs?v=1",
+    "audio/physical-band/bank.mjs?v=6", "audio/physical-band/bank-worker.mjs?v=6", "audio/physical-band/instruments.mjs?v=10"]) {
   assert.ok(sw.includes('"' + asset + '"'), asset + " should be available offline");
 }
 assert.match(html, /id="br-arcb-arrangement"[^>]*><option value="live" selected>/);
+assert.match(html, /<option value="band">楽器を再演/);
+for (const [id, pressed] of [["recorded", true], ["revoice", false], ["solo", false]]) {
+  assert.ok(html.includes('id="br-arcb-'+id+'" aria-pressed="'+pressed+'"'));
+}
 assert.doesNotMatch(html, /歌の音程が未採譜|掛け声の音程/);
 assert.match(html, /id="br-toggle-voice" checked/, "AI vocal should default ON now that it sings the real melody (v342)");
 assert.match(source, /"br-toggle-voice": \{ old: false, current: true \}/, "The v254 voice-OFF default should migrate back ON (v342)");

@@ -1,4 +1,10 @@
-# Band Room - Changelog (v65 -> v465 compact)
+# Band Room - Changelog (v65 -> v466 compact)
+
+## v466 — 2026-12-13
+
+Tabascoの歌がある5曲は、等速で「録音の歌」と「再合成の歌」を同じ位置で切り替えられます。「歌だけ」で声を聴き比べ、「楽器を再演」でギターも弾き直せます。TABASCOとElectric Sheepは引き続きインストです。
+
+7曲のキックとベースの強弱、スネアの響き、ハイハットの開閉を調整。Under the Moonでは歌が先に入るサビに向けてシンバルが膨らみ、鍵盤と弦が短く応えます。共通PWA hazama-fm-v466。
 
 ## v465 — 2026-12-13
 
@@ -207,7 +213,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v465. Latest Band Room runtime change: v465 (Tabasco performance). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v466. Latest Band Room runtime change: v466 (Tabasco voice comparison). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

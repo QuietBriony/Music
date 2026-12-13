@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-295-live";
-  const BANDROOM_RELEASE_VERSION = "v465";
+  const BANDROOM_APP_VERSION = "br-296-voice";
+  const BANDROOM_RELEASE_VERSION = "v466";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -219,7 +219,7 @@
   // unaffected because stems route through stemBus.* → masterGain directly,
   // bypassing instrumentBus.
   let instrumentBus = null;
-  let instrumentMakeup = null, bandLevel = null;
+  let instrumentMakeup = null, bandLevel = null, clickMonitor = null;
 
   // Synth (AI 再現) layers
   let drumKit = null;
@@ -380,6 +380,54 @@
   // EQ trims low-mid stacking mud and lifts presence/air (hi-fi clarity);
   // the glue compressor + parallel harmonic saturation add density (音圧)
   // without flattening drum transients (12 ms attack, 16% parallel wet).
+  // The parallel bands in EQ3 cancel around their crossovers. With both
+  // splits in series this removes most of the snare shell and stick. Use
+  // serial shelves for this band; leave the other mixes on their own EQ.
+  let bandTone, outputTone;
+  function performanceCeiling(value) {
+    const amplitude = Math.abs(value);
+    if (amplitude <= .555) return value;
+    return Math.sign(value) * (.555 + .178 * Math.tanh((amplitude-.555)/.178));
+  }
+
+  function performanceEq(input, eq, destination, master = false) {
+    let path = null;
+    return enabled => {
+      if (!!path === enabled) return;
+      if (enabled) {
+        const bottom = new Tone.Filter({
+          type: "lowshelf", frequency: master ? 110 : 85, gain: master ? 1.1 : -1.1
+        });
+        const top = new Tone.Filter({
+          type: "highshelf", frequency: master ? 6400 : 5700, gain: master ? 1 : .85
+        });
+        const body = new Tone.Filter({ type: "peaking", frequency: 298, Q: 1.6, gain: master ? -.5 : -2.3 });
+        const presence = new Tone.Filter({ type: "peaking", frequency: 567, Q: 1.45, gain: master ? .2 : 1.7 });
+        bottom.connect(body); body.connect(presence); presence.connect(top); top.connect(destination);
+        input.disconnect(eq);
+        input.connect(bottom);
+        path = { bottom, body, presence, top };
+        if (master) {
+          // Leave margin for sharp paired attacks before the shared
+          // limiter. Keep playback, metering and recording on this path.
+          path.ceiling = new Tone.WaveShaper(performanceCeiling, 8193);
+          path.ceiling.connect(masterSilenceGate);
+          bandLevel.disconnect(masterSilenceGate);
+          bandLevel.connect(path.ceiling);
+        }
+      } else {
+        if (master) {
+          bandLevel.disconnect(path.ceiling);
+          bandLevel.connect(masterSilenceGate);
+        }
+        input.disconnect(path.bottom);
+        input.connect(eq);
+        for (const band of Object.values(path)) band.dispose();
+        path = null;
+      }
+    };
+  }
+
   function makeInstrumentPolishBus(dest) {
     const input  = new Tone.Gain(1);
     // v274 → v284 → v286 → v301: high shelf retuned for Human Fly.
@@ -421,6 +469,7 @@
     // by 3 dB for this band, after the amp/glue so its drive stays intact.
     const makeup = new Tone.Gain(physicalInstrumentMakeup());
     instrumentMakeup = makeup;
+    bandTone = performanceEq(input, eq, comp);
 
     if (lightRuntime) {
       // v316: phone/PWA AI diet. The continuous parallel saturation + exciter path
@@ -1177,6 +1226,7 @@
     masterGain.connect(masterComp1);
     masterComp1.connect(masterEq);
     masterEq.connect(masterComp2);
+    outputTone = performanceEq(masterComp1, masterEq, masterComp2, true);
     masterComp2.connect(masterWidener);
 
     masterWidener.connect(masterTapeSatDry);
@@ -1215,7 +1265,8 @@
     const guitarPan = new Tone.Panner(aiLayerLightRuntimeEnabled() ? -0.18 : -0.42).connect(instrumentBus);
     const voicePan  = new Tone.Panner(0.00).connect(masterGain);
     const chordPan  = new Tone.Panner(+0.16).connect(instrumentBus);
-    const clickPan  = new Tone.Panner(0.00).connect(masterGain);
+    clickMonitor = new Tone.Gain(1).connect(masterGain);
+    const clickPan  = new Tone.Panner(0.00).connect(clickMonitor);
     // v289 mix rebalance — user feedback (Human Fly AI 再現): "bass intro,
     // then mostly only drums." Offline render confirmed guitar+chord sit
     // ~10 dB under drums. v255 dropped chord to background + v254 voiced
@@ -1552,13 +1603,76 @@
     return $("br-arcb-arrangement")?.value !== "score";
   }
 
+  function wantsRecordedGuitar() {
+    return $("br-arcb-arrangement")?.value === "live";
+  }
+
+  // Vocal colour is a listening choice for this visit. It never changes
+  // practice preferences, a stem's volume, or the user's actual mute.
+  let rebuiltSinger = false, singerSolo = false, singerJob = null, singerWarning = "";
+  function finishSinger() {
+    singerJob = null;
+    const button = $("br-arcb-revoice");
+    if (button) button.textContent = "再合成の歌";
+  }
+  function cancelSinger() {
+    singerJob?.abort();
+    finishSinger();
+  }
+  function singerProgress(value) {
+    const button = $("br-arcb-revoice");
+    if (button) button.textContent = "合成 " + Math.round(100 * value) + "%";
+  }
+  function monitorSinger() {
+    // The click is on its own bus. Solo must not overwrite the saved
+    // practice click preference or any of the individual instrument faders.
+    instrumentMakeup?.gain.rampTo(singerSolo ? 0 : physicalInstrumentMakeup(), .04);
+    clickMonitor?.gain.rampTo(singerSolo ? 0 : 1, .04);
+  }
+  function endSingerComparison() {
+    cancelSinger();
+    singerWarning = "";
+    if (singerSolo) {
+      singerSolo = false;
+      monitorSinger();
+      $("br-arcb-solo")?.setAttribute("aria-pressed", "false");
+    }
+  }
+  async function selectSinger(rebuilt) {
+    if (rebuilt && singerJob) return;
+    cancelSinger(); singerWarning = "";
+    if (isArcbInstrumental() || currentMode !== "synth" || !wantsTake()) return;
+    const band = physicalArcb;
+    if (rebuilt && state.started && band?.usingVocal && !band.snapshot().singerReady) {
+      const job = new AbortController();
+      singerJob = job;
+      singerProgress(0);
+      syncPhysicalInstrumentUi();
+      try {
+        if (!await band.renderSinger(job.signal, singerProgress)) throw new Error("Unavailable");
+      } catch {
+        if (!job.signal.aborted) {
+          singerWarning = "歌を再合成できませんでした。録音の歌で続けます。";
+          rebuilt = false;
+        }
+      } finally {
+        if (singerJob === job) finishSinger();
+      }
+      if (job.signal.aborted || physicalArcb !== band || !state.started) return;
+    }
+    rebuiltSinger = rebuilt;
+    band?.selectSinger(rebuilt);
+    syncPhysicalInstrumentUi();
+  }
+
   // An instrumental has no singer switch. Preserve the listener's choice
   // for the next sung track, including when a direct link boots into an instrumental.
-  let savedSinger = null;
+  let savedSinger = null, lastAudition = "";
   function syncPhysicalInstrumentUi() {
     const enabled = currentMode === "synth" && physicalArcbEnabled();
-    try { instrumentMakeup?.gain.rampTo(physicalInstrumentMakeup(), 0.04); } catch (e) {}
-    try { bandLevel?.gain.rampTo(enabled && wantsTake() && playbackRateMultiplier() === 1 ? 1.38 : 1, .04); } catch (e) {}
+    bandTone?.(enabled);
+    outputTone?.(enabled);
+    try { bandLevel?.gain.rampTo(enabled && wantsTake() && playbackRateMultiplier() === 1 ? 1.125 : 1, .04); } catch (e) {}
     const controls = $("br-arcb-instruments");
     if (controls) controls.hidden = !enabled;
     if (document.body) document.body.dataset.arcb = enabled ? "true" : "false";
@@ -1591,7 +1705,7 @@
     const fullSpeed = playbackRateMultiplier() === 1;
     const live = enabled && wantsTake() && fullSpeed;
     const singer = live && !instrumental && (!status || status.readyVoice);
-    const guitar = live && reconstructStyleFor("guitar") === "off" && (!status || status.readyGuitar);
+    const guitar = live && wantsRecordedGuitar() && reconstructStyleFor("guitar") === "off" && (!status || status.readyGuitar);
     const unavailable = instrumental || (enabled && !singer && !hasTranscribedLine("vocal_melody"));
     const voiceName = instrumental ? "歌なし" : enabled && !singer ? "メロディ" : "vocal";
     ["br-toggle-voice", "br-vol-voice"].forEach((id) => {
@@ -1602,14 +1716,35 @@
       control.disabled = unavailable || (id === "br-vol-voice" && !$("br-toggle-voice")?.checked);
       control.title = instrumental ? "この曲はインストです。" : "";
     });
+    const compare = $("br-arcb-singing");
+    if (compare) compare.hidden = !singer;
+    $("br-arcb-recorded")?.setAttribute("aria-pressed", String(!rebuiltSinger));
+    $("br-arcb-revoice")?.setAttribute("aria-pressed", String(rebuiltSinger));
+    const solo = $("br-arcb-solo");
+    if (!singer || !voice?.checked) singerSolo = false;
+    if (solo) {
+      solo.disabled = !singer || !voice?.checked;
+      solo.setAttribute("aria-pressed", String(singerSolo));
+    }
+    monitorSinger();
     const scoreNote = $("br-arcb-score-note");
     if (scoreNote && enabled) {
       const info = [];
       if (instrumental) info.push("インスト曲です。");
-      if (live && (guitar || singer)) {
-        info.push("録音の" + (singer && guitar ? "歌とギター" : singer ? "歌" : "ギター") + "に、ドラムとベースを合わせます。");
+      if (live) {
+        if (singerWarning && singer) info.push(singerWarning);
+        else if (singer && singerJob) info.push("再合成中は録音の歌で続けます。");
+        else if (singerSolo) info.push("歌だけを試聴中。もう一度押すと合奏に戻ります。");
+        else if (singer && !voice?.checked) info.push("歌はミュート中です。");
+        else if (singer && rebuiltSinger) info.push(guitar
+          ? "歌を再合成し、録音のギターとリズム隊の再演を合わせます。"
+          : "歌を再合成し、ギター、ドラム、ベースを再演します。");
+        else if (guitar) info.push(singer ? "録音の歌とギターに、ドラムとベースを合わせます。"
+          : "録音のギターに、ドラムとベースを合わせます。");
+        else if (singer) info.push("録音の歌に、ギター、ドラム、ベースの再演を重ねます。");
+        else if (instrumental) info.push("ギター、ドラム、ベースを再演します。");
       }
-      if (live && status && (!status.readyGuitar || (!instrumental && !status.readyVoice))) {
+      if (live && status && ((wantsRecordedGuitar() && !status.readyGuitar) || (!instrumental && !status.readyVoice))) {
         info.push("読み込めなかったパートは譜面で再演します。「譜面だけ」から戻すと再試行します。");
       }
       if (!fullSpeed && wantsTake()) info.push("速度を変えている間は譜面で再演。100%で生音に戻ります。");
@@ -1622,17 +1757,39 @@
       if (toggle) { toggle.disabled = enabled; if (enabled) toggle.checked = false; toggle.title = enabled ? "ARCBの和音はguitarパートで鳴らします。" : ""; }
     });
     if ($("br-vol-chords")) $("br-vol-chords").disabled = enabled;
+    // Only the listening choice belongs in a position link. Never export
+    // temporary solo, recording, mute, instrument settings or user audio.
+    const arrangement = enabled && fullSpeed ? $("br-arcb-arrangement")?.value : "";
+    const audition = (arrangement || "") + (singer && rebuiltSinger ? "+voice" : "");
+    if (audition !== lastAudition) {
+      lastAudition = audition;
+      window.dispatchEvent(new CustomEvent("band-room:performance", { detail: {
+        arrangement, resynth: !!(singer && rebuiltSinger)
+      } }));
+    }
+  }
+
+  function setSpaceBalance(wetVal) {
+    const dryVal = 1 - wetVal;
+    masterWetGain?.gain.rampTo(wetVal, .12);
+    masterDryGain?.gain.rampTo(Math.max(.6, dryVal), .12);
+  }
+
+  function setTapeBlend(w) {
+    masterTapeSatWet?.gain.rampTo(w, .12);
+    masterTapeSatDry?.gain.rampTo(1 - w * 0.85, .12);
   }
 
   async function preparePhysicalArcb(reason) {
-    const song = state.currentSongId, data = state.songData, live = wantsTake();
+    const song = state.currentSongId, data = state.songData, live = wantsTake(), withGuitar = wantsRecordedGuitar();
     // A mute/unmute during a switch must never cancel the switch and then
     // install a replacement band without its transport. Explicitly choosing
     // live again is also the retry path after a partial network failure.
     if (physicalArcb?.song === song) {
       if (!live || reason === "toggle") return;
       const ready = physicalArcb.snapshot();
-      if (ready.readyGuitar && (isArcbInstrumental() || ready.readyVoice)) return;
+      if (physicalArcb.requestedLive && (!withGuitar || ready.readyGuitar) &&
+          (isArcbInstrumental() || (ready.readyVoice && (!rebuiltSinger || ready.singerReady)))) return;
     }
     const stopSeq = playbackLifecycleStopSeq, modeSeq = modeSwitchSeq;
     const switching = reason === "mode-switch" && playbackModeSwitchInFlight;
@@ -1640,21 +1797,40 @@
     physicalArcbAbort?.abort(); physicalArcbAbort = abort;
     const began = bandRoomNowMs();
     try {
-      physicalArcbModule ||= await import("./audio/physical-band/instruments.mjs?v=9");
+      physicalArcbModule ||= await import("./audio/physical-band/instruments.mjs?v=10");
       const context = Tone.getContext().rawContext;
       const instruments = physicalArcbModule.prepareInstrumentBank(context, {
         signal: abort.signal,
         progress(value) { if (!abort.signal.aborted && $("br-kit-status")) $("br-kit-status").textContent = `弦・ドラムを準備中… ${Math.round(value * 100)}%`; }
       });
-      if (live && $("br-kit-status")) $("br-kit-status").textContent = isArcbInstrumental() ? "ギターを準備中…" : "歌とギターを準備中…";
+      if (live && $("br-kit-status")) $("br-kit-status").textContent = isArcbInstrumental()
+        ? "楽器を準備中…" : withGuitar ? "歌とギターを準備中…" : "歌を準備中…";
       const [bank, performance] = await Promise.all([
-        instruments, physicalArcbModule.preparePerformance(context, instruments, { song, data, live, signal: abort.signal })
+        instruments, physicalArcbModule.preparePerformance(context, instruments, { song, data, live, withGuitar, signal: abort.signal })
       ]);
+      if (live && rebuiltSinger && performance?.tracks.vocals && !isArcbInstrumental() && !abort.signal.aborted) {
+        try {
+          await physicalArcbModule.prepareSinger(performance, abort.signal, singerProgress);
+        } catch {
+          if (!abort.signal.aborted && song === state.currentSongId) {
+            rebuiltSinger = false;
+            singerWarning = "歌を再合成できませんでした。録音の歌で続けます。";
+          }
+        } finally {
+          if (physicalArcbAbort === abort && $("br-arcb-revoice")) $("br-arcb-revoice").textContent = "再合成の歌";
+        }
+      }
       if (abort.signal.aborted || stopSeq !== playbackLifecycleStopSeq || !physicalArcbEnabled() ||
           modeSeq !== modeSwitchSeq || (currentMode !== "synth" && !switching) ||
           song !== state.currentSongId || data !== state.songData) throw new Error("Instrument preparation cancelled");
       physicalArcb?.dispose();
-      // Match the fader both on a first visit and after saved settings load.
+      // First visit has no preference events. Read the displayed values
+      // here too so the first A/B and subsequent visits use the same mix.
+      // An initial volume ramp may have been queued on a suspended
+      // context. Anchor its target again once playback is unlocked.
+      if (!state.started && masterGain) masterGain.gain.setValueAtTime(masterGain.gain.value, Tone.now());
+      if ($("br-space-reverb")) setSpaceBalance(Number($("br-space-reverb").value) / 100);
+      if ($("br-tape-warmth")) setTapeBlend(Number($("br-tape-warmth").value) / 100);
       voiceBus.gain.value = Number($("br-vol-voice")?.value || 48) / 100;
       [drumKit, synthBass, guitarSynth, voiceSynth, chordSynth, arpSynth, bassSeqSynth].forEach(disposeSynthLayer);
       chordSynth = arpSynth = bassSeqSynth = null;
@@ -4064,7 +4240,8 @@
     resetPlaybackClock(contentSec, scheduledStart);
     physicalArcb?.startTake(scheduledStart, contentSec, {
       live: wantsTake() && playbackRateMultiplier() === 1,
-      originalGuitar: reconstructStyleFor("guitar") === "off",
+      originalGuitar: wantsRecordedGuitar() && reconstructStyleFor("guitar") === "off",
+      resynth: rebuiltSinger,
       guitar: synthPartEnabled("br-toggle-guitar"),
       voice: !isArcbInstrumental() && synthPartEnabled("br-toggle-voice")
     });
@@ -4497,6 +4674,7 @@
   }
 
   function stopSynthBand() {
+    endSingerComparison();
     ++synthSamplerUpgradeSeq;
     physicalArcbAbort?.abort(); physicalArcbAbort = null;
     physicalArcb?.dispose(); physicalArcb = null;
@@ -5703,7 +5881,7 @@
       if (!res.ok) throw new Error(`fetch ${res.status}`);
       const data = await res.json();
       if (switchSeq != null && switchSeq !== songSwitchSeq) return null;
-      if (data !== state.songData) physicalArcbModule?.forgetPerformance();
+      if (data !== state.songData) { endSingerComparison(); physicalArcbModule?.forgetPerformance(); }
       state.songData = data;
       transcribedLineCache = { songId: null, lines: {} };
       state.currentSongId = songId;
@@ -7702,6 +7880,7 @@
     // v339: AI 再構築 takes over the kit entirely when a style is selected.
     const drumStyle = reconstructStyleFor("drums");
     if (drumStyle !== "off") return reconstructDrumBar(time, subTime, drumStyle);
+    if (drumKit._physical) physicalArcb?.accompany?.("drums", state.barCount, time, subTime, firstStep);
     const rows = performanceRows("drum_line", firstStep);
     if (!rows.length) return !allowsTranscribedFallback("drum_line");
     const micScale = micFollowVelocityScale();
@@ -7725,6 +7904,8 @@
     // v339: AI 再構築 replaces the strum performance with the style comp.
     const guitarStyle = reconstructStyleFor("guitar");
     if (guitarStyle !== "off") return reconstructGuitarBar(ctx, time, guitarStyle);
+    if (guitarSynth?._physical && physicalGuitarStyle === "rock")
+      physicalArcb?.accompany?.("guitar", state.barCount, time, ctx.subTime, ctx.firstStep);
     const rows = performanceRows("guitar_line", ctx.firstStep);
     if (!guitarSynth) return false;
     if (!rows.length) return !allowsTranscribedFallback("guitar_line");
@@ -9235,7 +9416,9 @@
     if (!btn) return;
     btn.dataset.state = s;
     const arrangement = $("br-arcb-arrangement");
-    if (arrangement) arrangement.disabled = s === "starting" || s === "preparing-ai";
+    for (const control of [arrangement, $("br-arcb-recorded"), $("br-arcb-revoice")]) {
+      if (control) control.disabled = s === "starting" || s === "preparing-ai";
+    }
     syncDrumTurnsControl(s);
     syncStemEchoControls(s);
     const context = playbackStartContext();
@@ -9295,7 +9478,7 @@
   }
 
   function setBodyPlaybackMode(mode = currentMode) {
-    if (mode !== "synth") physicalArcbModule?.forgetPerformance();
+    if (mode !== "synth") { endSingerComparison(); physicalArcbModule?.forgetPerformance(); }
     window.dispatchEvent(new CustomEvent("band-room:selection", { detail: { band: state.currentBandId, song: state.currentSongId, mode } }));
     if (document.body) document.body.dataset.mode = mode;
     syncPhysicalInstrumentUi();
@@ -9503,7 +9686,20 @@
     $("br-echo-replay")?.addEventListener("click", () => performStemEcho(null, "saved"));
     $("br-echo-demo")?.addEventListener("click", () => performStemEcho());
     document.querySelectorAll("[data-stem-echo]").forEach(bindStemEchoPad);
+    const audition = new URLSearchParams(window.location?.search || "");
+    rebuiltSinger = audition.get("vocal") === "resynth";
+    if ($("br-arcb-arrangement")) {
+      if (audition.get("arrangement") === "score") $("br-arcb-arrangement").value = "score";
+      else if (audition.get("guitar") === "score") $("br-arcb-arrangement").value = "band";
+    }
+    $("br-arcb-recorded")?.addEventListener("click", () => selectSinger(false));
+    $("br-arcb-revoice")?.addEventListener("click", () => selectSinger(true));
+    $("br-arcb-solo")?.addEventListener("click", () => {
+      singerSolo = !singerSolo;
+      syncPhysicalInstrumentUi();
+    });
     $("br-arcb-arrangement")?.addEventListener("change", async () => {
+      endSingerComparison();
       syncPhysicalInstrumentUi();
       if (currentMode !== "synth" || !physicalArcbEnabled() || !state.started) return;
       const song = state.currentSongId;
@@ -9677,6 +9873,7 @@
       el.addEventListener("change", async () => {
         if (synthBulkToggleDepth > 0) return;
         physicalArcb?.setPart(part, el.checked && !el.disabled);
+        if (part === "voice") syncPhysicalInstrumentUi();
         if (!el.checked && physicalArcb) {
           const layer = part === "drums" ? drumKit : part === "bass" ? synthBass : part === "guitar" ? guitarSynth : part === "voice" ? voiceSynth : null;
           if (part === "drums") layer?.dispose(); else layer?.releaseAll();
@@ -9770,14 +9967,7 @@
     if (reverbEl) {
       reverbEl.addEventListener("input", () => {
         ensureMaster();
-        if (masterWetGain && masterDryGain) {
-          const wetVal = Number(reverbEl.value) / 100;
-          const dryVal = 1 - wetVal;
-          try {
-            masterWetGain.gain.rampTo(wetVal, 0.12);
-            masterDryGain.gain.rampTo(Math.max(0.6, dryVal), 0.12);
-          } catch (e) {}
-        }
+        setSpaceBalance(Number(reverbEl.value) / 100);
       });
     }
     const widthEl = $("br-space-width");
@@ -9822,6 +10012,7 @@
         const baseBpm = playbackBaseBpm();
         const targetBpm = baseBpm * mult;
         if (currentMode === "synth" && physicalArcbEnabled()) {
+          if (mult !== 1) endSingerComparison();
           // A ramp would leave the old unwarped tracks and the already
           // scheduled partial bar running against the new clock.
           if (state.started && physicalArcb) {
@@ -9864,18 +10055,7 @@
     if (tapeWarmthEl) {
       tapeWarmthEl.addEventListener("input", () => {
         ensureMaster();
-        if (masterTapeSatWet) {
-          // Slider 0..40 → 0..0.40 (subtle parallel send; >0.40 starts to
-          // muddy the top end with the 0.09 distortion setting)
-          const w = Number(tapeWarmthEl.value) / 100;
-          try { masterTapeSatWet.gain.rampTo(w, 0.12); } catch (e) {}
-        }
-        if (masterTapeSatDry) {
-          // Compensate dry path so the default warmth value does not jump
-          // on first touch, while higher values still trim some dry level.
-          const w = Number(tapeWarmthEl.value) / 100;
-          try { masterTapeSatDry.gain.rampTo(1 - w * 0.85, 0.12); } catch (e) {}
-        }
+        setTapeBlend(Number(tapeWarmthEl.value) / 100);
       });
     }
 

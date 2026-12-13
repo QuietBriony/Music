@@ -130,6 +130,7 @@ Claude と Codex が同時に回す前提。item の取り合いと shared file 
   休止中。本人がBand Roomへ戻った時に再開する。既存claimは維持。
 
 ### BL-050 — Band Room AI 再現のパート別忠実度（原曲どおりに叩く・弾く）
+- 2026-12-13 v466で録音と再合成の歌を同じ位置で比較できるようにした。ドラムの打点間の強弱、ベースの減衰、ギターと歌のバランスを調整。[測定と確認方法](../ARCB-MIX-MEASUREMENT.md)。
 - update 2026-12-13: v464で通常AI再現を再開。7曲の実際の発音予約を4パートで検査し、ハイハット531打、ギター205打点、ベースとmelodyの静かな区間を補正。v465でインストの2曲を訂正し、Electric Sheepで誤って歌とした34音を削除。録音の歌とギターに再演を重ねる設定を追加。原音との完全一致や実機聴感の判定は含めない。
 - update 2026-11-16（棚卸し）: `band-room.js`は2026-10-28（v443）以降commitなし。休止中で、本人がBand Roomへ戻った時に再開する。既存claimは維持。
   未mergeのbranch `codex/bandroom-part-fidelity`（2e4ad1f）のruntime修正（採譜済みdrumのcrashを区間頭の自動crashで上書きしない判定）はee02065（#413）で取り込み済み。同branchのVM回帰テストは#544（2026-11-16 merge、`scripts/check-band-room-transcribed-drums.mjs`、実カタログ7曲のcrash照合つき）で移植済み。
