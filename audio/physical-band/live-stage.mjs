@@ -277,10 +277,25 @@ function guitarBreak(pickup, track) {
 
 function envelope(context, curve, at, offset) {
   const node = context.createGain();
-  const index = Math.min(curve.length-1, Math.round(offset * RATE / HOP));
+  const step = HOP / RATE;
+  const position = Math.min(curve.length - 1, Math.max(0, offset / step));
+  let index = Math.floor(position + 1e-9);
+  let when = at;
+  const fraction = position - index;
   node.gain.value = curve[index];
+  if (fraction > 1e-9 && index + 1 < curve.length) {
+    const next = curve[index + 1];
+    const start = curve[index] + (next - curve[index]) * fraction;
+    const remaining = (1 - fraction) * step;
+    // Decoded audio starts at the exact seek offset. Do the same for the
+    // gain, masking and echo envelopes without copying the whole curve.
+    node.gain.value = start;
+    node.gain.setValueCurveAtTime(Float32Array.of(start, next), at, remaining);
+    when += remaining;
+    index++;
+  }
   if (index + 1 < curve.length) {
-    node.gain.setValueCurveAtTime(curve.subarray(index), at, (curve.length-index-1) * HOP / RATE);
+    node.gain.setValueCurveAtTime(curve.subarray(index), when, (curve.length-index-1) * step);
   }
   return node;
 }

@@ -36,7 +36,7 @@ assert.notDeepEqual(bank.samples['drums:snare'],bank.samples['drums:snare-soft']
 // Exercise the actual adapter: fractional pitches, scheduling, hard STOP of
 // future notes, capacity bound, and disconnect of every source and amp node.
 const made=[];const param=()=>({value:0,events:[],setValueAtTime(value,time){this.events.push([value,time]);},linearRampToValueAtTime(v,t){this.ramp=[v,t];},
- setTargetAtTime(v,t,tau){this.target=[v,t,tau];(this.targets??=[]).push(this.target);},setValueCurveAtTime(a,t,d){this.curve=[a[0],a.length,t,d];},
+ setTargetAtTime(v,t,tau){this.target=[v,t,tau];(this.targets??=[]).push(this.target);},setValueCurveAtTime(a,t,d){this.curve=[a[0],a.length,t,d];(this.curves??=[]).push([Array.from(a),t,d]);},
  cancelScheduledValues(){}});
 function node(){const n={gain:param(),frequency:param(),Q:param(),pan:param(),delayTime:param(),playbackRate:param(),connect(target){this.target=target;},disconnect(){this.disconnected=true;},start(t,offset){this.startAt=t;this.offset=offset;},stop(t){this.stopped=true;this.stopAt=t;}};made.push(n);return n;}
 function createBuffer(channels,length,sampleRate) {
@@ -140,6 +140,36 @@ const performance = {
 const route = (a,b)=>a.connect(b);
 const stage = createStage(context,graph,route,performance);
 const options = {live:true,guitar:true,voice:true,originalGuitar:true};
+// 2:52.00853 is between 20 ms gain samples. Test the actual stage
+// entry for both the original lead and a whole-song English replacement.
+{
+  const hz=22050, cue=172.00853, at=3;
+  const series = new Float32Array(15661).fill(1);
+  series[8600]=.2; series[8601]=.8;
+  const exact=createStage(context,graph,route,{...performance,
+    tracks:{vocals:{duration:313.2,length:Math.round(313.2*hz)},other:{duration:313.2}},
+    balance:{gain:series,space:series,depth:series,tail:series},breakCurve:series});
+  const whole={song:"under-the-moon",rate:hz,start:0,end:313.2,whole:true,samples:new Float32Array(Math.round(313.2*hz))};
+  for (const english of [null,whole]) {
+    const from=made.length;
+    exact.start(at,cue,{...options,english});
+    const nodes=made.slice(from);
+    const gains=nodes.filter(n=>n.gain.curves?.[0]?.[1]===at);
+    assert.equal(gains.length,5);
+    for (const {gain} of gains) {
+      const [start,next]=gain.curves[0][0];
+      assert.ok(Math.abs(start-.4559)<1e-5, "interpolate the actual song position");
+      assert.ok(Math.abs(next-.8)<1e-6);
+      assert.ok(Math.abs(gain.curves[0][2]-.01147)<1e-7);
+      assert.ok(Math.abs(gain.curves[1][1]-(at+.01147))<1e-7);
+    }
+    const sources=nodes.filter(n=>n.buffer && n.offset!=null);
+    assert.equal(sources.length,english ? 3 : 2);
+    assert.ok(sources.every(n=>Math.abs(n.offset-cue)<1e-8));
+    exact.stop();
+  }
+}
+
 let first = made.length;
 stage.start(3,172,options);
 let pair = made.slice(first).filter(n=>n.buffer);

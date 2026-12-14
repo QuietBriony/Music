@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-298-voice-clock";
-  const BANDROOM_RELEASE_VERSION = "v468";
+  const BANDROOM_APP_VERSION = "br-299-phrase-clock";
+  const BANDROOM_RELEASE_VERSION = "v469";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -1879,7 +1879,7 @@
     physicalArcbAbort?.abort(); physicalArcbAbort = abort;
     const began = bandRoomNowMs();
     try {
-      physicalArcbModule ||= await import("./audio/physical-band/instruments.mjs?v=12");
+      physicalArcbModule ||= await import("./audio/physical-band/instruments.mjs?v=13");
       const context = Tone.getContext().rawContext;
       const instruments = physicalArcbModule.prepareInstrumentBank(context, {
         signal: abort.signal,
