@@ -35,6 +35,13 @@ Local identity is fail-closed through `music.machineName` and
 `music.machineHost`. The actual hostname remains local/private; public docs use
 only the registered logical role.
 
+## Resume a live jam without changing the source session
+
+1. On the studio workstation, save a separately named next-session set beside the source so relative sample paths still resolve. Check the referenced audio, especially the last vocal take, before opening it.
+2. Start with a stable groove. Bring in one layer at a time, leave a gap for a new vocal response, then bring the band back. Mark the useful scenes and the place to sing in the private project note.
+3. Verify the selected interface, mono input, metering, and output level locally. Start with monitoring off on the vocal track unless the operator has checked the monitoring path. Arm or record only for the intended take and disarm after. Keyboard recognition alone does not establish audio-interface readiness.
+4. Save the new take separately. Keep the editable DAW set and its referenced audio beside each other outside Git. If useful, hand off a mix and time-aligned stems to the worker; keep the runbook generic and the private note project-specific.
+
 ## Parity unit
 
 Do not define parity as “install everything.” Define it per shared project:
