@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v468 compact)
+# Band Room - Changelog (v65 -> v469 compact)
+
+## v469 — 2026-12-15
+
+途中から聴き比べる際、声・伴奏の音量と反響の変化を再生位置に細かく合わせる。元の歌や譜面はそのまま。共通PWA hazama-fm-v469。
 
 ## v468 — 2026-12-13
 
@@ -223,7 +227,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v468. Latest Band Room runtime change: v468 (align long vocal takes on first play). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v469. Latest Band Room runtime change: v469 (align gain curves with the exact seek position). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

@@ -2,8 +2,8 @@ import { GUITAR_KEYS, BASS_KEYS, nearestKey, MAX_BANK_BYTES } from "./bank.mjs?v
 import { createGuitarAmp } from "./amp.mjs?v=1";
 import { createBandRoom } from "./room.mjs?v=1";
 import { pickStrum } from "./stage-sound.mjs?v=2";
-import { createStage, prepareSinger } from "./live-stage.mjs?v=4";
-export { preparePerformance, prepareSinger, forgetPerformance } from "./live-stage.mjs?v=4";
+import { createStage, prepareSinger } from "./live-stage.mjs?v=5";
+export { preparePerformance, prepareSinger, forgetPerformance } from "./live-stage.mjs?v=5";
 
 // One bank per current audio context. Prepared in a Worker only after START;
 // PCM is transferred once, then discarded after copying into AudioBuffers.
