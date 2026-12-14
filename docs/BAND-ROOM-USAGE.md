@@ -32,6 +32,15 @@ node scripts/prepare-local-english-take.mjs VOICE.json LYRICS.json under-the-moo
 
 発音と音節数を確認し、新規フォルダに編集済みJSON、歌だけの生データ（モノラルfloat32・22,050 Hz）、歌詞の時刻、再現確認用のハッシュを作ります。出力先はGit管理外にし、編集済みJSONを「ファイルを選ぶ」で読み込んで「全編を合成」すると、保存した歌詞を別テイクとして試せます。聴き比べるときは伴奏を固定し、声・歌詞・区間を比べます。音節チェックは、英語の自然さを人が聴いた確認とは別です。本人用ファイル、歌詞、書き出した音源の公開・コミットはしません。
 
+本人が歌うための練習版には、歌を切った伴奏と、歌い出し・音程だけを鳴らすガイドを別に用意できます。仮歌の発音の良し悪しに左右されません。伴奏とガイドは0:00でそろいます。素材を分離したギターには、元の音が少し残る場合があります。
+
+```text
+python scripts/render-local-practice-guide.py VOICE.json under-the-moon melody-guide.wav
+python scripts/render-local-practice-guide.py VOICE.json under-the-moon rhythm-guide.wav --rhythm
+```
+
+出力は本人用の素材から作るのでGit管理外へ。メロディ版は音程と入り、リズム版は音節の入りを確認する目印です。どちらも新しい歌声の合成ではありません。
+
 ### 伴奏の選び方
 
 | 選ぶ演奏 | 聴こえる音 |
