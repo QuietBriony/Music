@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v469 compact)
+# Band Room - Changelog (v65 -> v470 compact)
+
+## v470 — 2026-12-16
+
+Band Roomの「歌詞棚」から、選んだ曲に結びつく歌詞を開けます。Lyric Labでは仮歌、伴奏、自分の歌を聴き比べたり、ラップの譜割りを手元の歌声スタジオへ渡したりできます。共通PWA hazama-fm-v470。
 
 ## v469 — 2026-12-15
 
@@ -227,7 +231,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v469. Latest Band Room runtime change: v469 (align gain curves with the exact seek position). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v470. Latest Band Room runtime change: v470 (open matching lyrics from the selected song). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

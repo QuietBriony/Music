@@ -7,7 +7,7 @@
    - Bypasses Range requests (audio streams) and non-GET.
 ========================================================= */
 
-const VERSION = "hazama-fm-v469";
+const VERSION = "hazama-fm-v470";
 const CACHE_PREFIX = "hazama-fm-";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
@@ -24,14 +24,15 @@ const PRECACHE_URLS = [
   "lyric-lab.html",
   "lyric-lab.css",
   "lyric-lab.js",
-  "lyric-lab.css?v=notebook-6",
+  "lyric-lab.css?v=notebook-7",
   "lyric-flow.js?v=2",
-  "lyric-flow-panel.js?v=2",
-  "lyric-lab.js?v=notebook-6",
+  "lyric-flow-panel.js?v=3",
+  "lyric-singing.js?v=1",
+  "lyric-lab.js?v=notebook-7",
   "lyric-notebook-model.js?v=notebook-3",
   "band-room.html",
   "band-room.css?v=br-116",
-  "band-room.js?v=br-299",
+  "band-room.js?v=br-300",
   "audio/acid-live-state.mjs?v=4",
   "audio/acid-live.mjs?v=4",
   "audio/acid-live-panel.mjs?v=5",
@@ -47,7 +48,7 @@ const PRECACHE_URLS = [
   "audio/dub-mix.js?v=8",
   "audio/stem-live-mix.js?v=10",
   "audio/premix-entry.js?v=1",
-  "audio/premix-preview.mjs?v=32",
+  "audio/premix-preview.mjs?v=33",
   "audio/premix-player.mjs?v=3",
   "audio/premix-mastering.mjs?v=1",
   "presets/tabasco-premix/provenance.json",

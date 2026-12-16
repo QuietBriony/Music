@@ -574,3 +574,65 @@ pre {
 .ll-flow-inhale { position: absolute; top: .32rem; height: .34rem; border-block: 1px dashed #d7c9a6; }
 #ll-flow-breath-field input { width: auto; min-height: auto; }
 #ll-flow-saved button { text-align: left; overflow-wrap: anywhere; }
+
+/* Keep the lyrics readable while a singer switches between takes. */
+.ll-vocal-actions, .ll-song-filter, .ll-loop-buttons {
+  display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+}
+.ll-song-filter { margin:0 0 18px; gap:6px; }
+#ll-band-hint, #ll-use-band { overflow-wrap:anywhere; max-width:100%; }
+.ll-song-filter button { font-size:14px; padding:8px 13px; border-radius:24px; }
+.ll-song-tag { font-size:12px; letter-spacing:.035em; line-height:1.6; color:var(--green); }
+.ll-vocal-actions button { margin:2px 0 8px; font-size:14px; }
+#ll-open-singing { color:var(--green); border-color:#6a8358; }
+#ll-open-singing[aria-expanded=true], .ll-song-filter button[aria-pressed=true],
+#ll-local-slots button[aria-pressed=true] {
+  background:var(--green); color:#1b2a15; border-color:var(--green);
+}
+#ll-singing {
+  background:var(--panel); padding:20px; max-width:690px; margin:8px 0 26px;
+  border:1px solid var(--line); border-radius:16px;
+}
+#ll-sing-heading { font-weight:560; line-height:1.5; font-size:17px; margin:0 0 4px; }
+#ll-singing .ll-help { font-size:13px; color:var(--muted); margin:6px 0 12px; line-height:1.7; }
+#ll-singing .ll-help:empty, #ll-studio-message:empty { display:none; }
+#ll-singing > details { border-top:1px solid var(--line); padding:2px 0; }
+#ll-singing summary { padding:13px 0; font-size:14px; line-height:1.55; }
+#ll-singing > details[open] { padding-bottom:10px; }
+#ll-sing-links { margin:10px 0 20px; background:var(--soft); border-radius:12px; padding:3px 14px; }
+.ll-recording + .ll-recording { border-top:1px solid #3b4837; }
+.ll-recording a { display:grid; grid-template-columns:4.6em minmax(0,1fr) auto; align-items:center; gap:8px;
+  padding:13px 0; text-decoration:none; font-size:15px; line-height:1.55; overflow-wrap:anywhere; }
+.ll-recording a:hover span:nth-child(2) { text-decoration:underline; text-underline-offset:4px; }
+.ll-recording a span:nth-child(2) { color:var(--ink); }
+.ll-recording-role { font-size:12px; color:var(--green); letter-spacing:.04em; }
+#ll-sing-links .ll-recording summary { color:#e7d3a0; font-size:13px; padding:0 0 13px; }
+.ll-recording pre { margin:0 0 16px; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; line-height:1.9; }
+#ll-local-slots { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+#ll-local-slots button { width:100%; padding:8px 4px; font-size:14px; }
+#ll-local-slots button:disabled { cursor:default; }
+#ll-local-slots button + button { color:var(--green); background:transparent; border-color:transparent; font-size:13px; }
+#ll-singing audio { margin:8px 0; width:100%; max-width:100%; height:44px; }
+#ll-lyric-window {
+  max-height:min(32vh, 230px); overflow:auto; overscroll-behavior:contain;
+  margin-top:8px; padding:12px; white-space:pre-wrap; overflow-wrap:anywhere;
+  border-block:1px solid var(--line); color:var(--ink); font-size:18px; line-height:1.85;
+}
+#ll-lyric-window:focus-visible { outline:2px solid var(--green); }
+@media (max-height:520px) {
+  #ll-lyric-window { max-height:24vh; }
+}
+.ll-loop-buttons button { padding:8px; font-size:13px; flex:1; white-space:nowrap; }
+.ll-take-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.ll-take-pair label { margin:0; min-width:0; }
+.ll-take-pair select, #ll-link-form input { width:100%; min-width:0; }
+#ll-singing #ll-sing-message, #ll-studio-message { color:var(--green); }
+@media (max-width:500px) {
+  #ll-singing { padding:14px; }
+  .ll-song-filter button { font-size:13px; padding:7px 10px; }
+  .ll-vocal-actions button { padding:10px 12px; }
+  .ll-recording a { grid-template-columns:4em minmax(0,1fr) 1em; }
+  .ll-loop-buttons { gap:5px; }
+  .ll-loop-buttons button { font-size:12px; padding:8px 4px; }
+  #ll-link-form button { font-size:13px; padding-inline:10px; }
+}

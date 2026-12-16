@@ -12,19 +12,89 @@ class Element {
   style = {setProperty() {}}; value = ""; textContent = ""; children = []; hidden = false; dataset = {}; parentElement = {};
   append(...els) { this.children.push(...els); }
   replaceChildren(...els) { this.children = els; }
-  addEventListener() {} focus() {} click() {} removeAttribute() {}
+  addEventListener() {} focus() {} click() {} removeAttribute() {} setAttribute() {}
 }
-function harness(storage = new Map()) {
+function harness(storage = new Map(), hash = "#shelf") {
   const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
   const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) };
   const context = vm.createContext({ console, crypto: webcrypto, Date, Intl, URL, URLSearchParams, Blob, setTimeout,
-    navigator: {}, localStorage, location: { hash: "#shelf" }, history: { replaceState() {} },
+    navigator: {}, localStorage, location: { hash }, history: { replaceState() {} },
     window: { addEventListener() {}, scrollTo() {}, confirm: () => true },
     document: { getElementById: id => { assert.ok(elements[id], `missing #${id}`); return elements[id]; }, createElement: () => new Element(), querySelectorAll: () => [] }
   });
-  vm.runInContext([model, readFileSync("lyric-flow.js","utf8"), readFileSync("lyric-flow-panel.js","utf8"), client].join("\n"), context);
+  vm.runInContext([model, readFileSync("lyric-flow.js","utf8"), readFileSync("lyric-flow-panel.js","utf8"), readFileSync("lyric-singing.js","utf8"), client].join("\n"), context);
   return { elements, context, storage, run: code => vm.runInContext(code, context) };
 }
+// The singing tools do not fetch linked audio, capture the microphone or edit the cloud directly.
+assert.doesNotMatch(readFileSync("lyric-singing.js", "utf8"), /getUserMedia|MediaRecorder|fetch\s*\(|XMLHttpRequest|sendBeacon|innerHTML/);
+const fromBand = "#band-room=demo-band&song=sample&mode=synth&t=6.5&vocal=owner&token=private";
+const singer = harness(new Map(), fromBand);
+singer.run("startNewDraft()");
+singer.elements["ll-title"].value = "見本";
+singer.elements["ll-view-final"].value = "つき ひかる\nひとつ まわる";
+await singer.run("saveFinal()");
+const bandLink = "https://music-stack.pages.dev/band-room.html?band=demo-band&song=sample&mode=synth&t=6.5&cue=1";
+singer.elements["ll-use-band"].onclick();
+assert.equal(singer.elements["ll-link-url"].value, bandLink);
+assert.equal(singer.elements["ll-song-kind"].value, "rock");
+assert.equal(singer.elements["ll-link-role"].value, "reference");
+assert.equal(singer.run("Singing.songs(state.working).length"), 0);
+const continueTake = harness(new Map(singer.storage), fromBand);
+continueTake.run("resumeWorkspace()");
+assert.equal(continueTake.elements["ll-link-url"].value, bandLink);
+assert.equal(continueTake.elements["ll-singing"].hidden, false);
+await continueTake.elements["ll-link-form"].onsubmit({preventDefault(){}});
+assert.equal(continueTake.run("state.dirty"), false);
+assert.equal(continueTake.run("Singing.songs(state.working)[0].href"), bandLink);
+assert.equal(continueTake.run("Singing.kind(state.working)"), "rock");
+assert.equal(continueTake.run("Singing.filterShelf([...state.library,{id:'other',result:{}}]).length"), 1);
+assert.equal(continueTake.run("Singing.filterShelf(state.library).length"), 1);
+assert.throws(() => continueTake.run("Singing.add(state.working, {role:'reference',kind:'rock',url:" + JSON.stringify(bandLink) + "})"), /すでに/);
+for (const bad of ["http://example.org/song", "javascript:alert(1)", "https://me:secret@example.org/track", "blob:https://local/take", "file:///local", ""]) {
+  assert.throws(() => continueTake.run("Singing.add(state.working, {role:'me',kind:'song',url:" + JSON.stringify(bad) + "})"), /https/);
+}
+continueTake.run("const savedWork = NB.clone(state.working); const alt = Singing.add(savedWork, {role:'me',kind:'rock',name:'2回目',url:'https://example.org/two'})");
+assert.equal(continueTake.run("savedWork.result.singing.links.length"), 1);
+assert.equal(continueTake.run("alt.result.singing.links.length"), 2);
+assert.equal(continueTake.run("alt.result.singing.pages.length"), 1);
+continueTake.run("const different = NB.clone(alt); different.result.final = 'ちがううた'; const changed = NB.checkpoint(alt, different, nowFor(alt))");
+assert.equal(continueTake.run("Singing.songs(changed)[0].text"), "つき ひかる\nひとつ まわる");
+assert.equal(continueTake.run("changed.result.revisions.length"), 1);
+assert.equal(continueTake.run("NB.body(changed)"), "ちがううた");
+continueTake.run("const triplet = Singing.add(changed, {role:'guide',kind:'rock',url:'https://example.org/three'})");
+assert.equal(continueTake.run("triplet.result.singing.pages.length"), 2);
+assert.equal(continueTake.run("Singing.songs(triplet)[0].text"), "ちがううた");
+const both = harness();
+both.run("state.library = [Singing.add({id:'demo',result:{final:'うた'}}, {role:'backing',kind:'both',url:'https://example.org/work'})]; renderLibrary()");
+assert.deepEqual(Array.from(both.elements["ll-song-filter"].children, b => b.textContent), ["すべて", "音源あり", "ロック", "ラップ"]);
+for (const i of [2,3]) {
+  both.elements["ll-song-filter"].children[i].onclick();
+  assert.equal(both.elements["ll-library-main-count"].textContent,"1篇");
+}
+continueTake.elements["ll-link-name"].value = "新しい声";
+continueTake.elements["ll-link-name"].oninput();
+continueTake.elements["ll-clear-link"].onclick();
+assert.equal(continueTake.run("state.dirty"), false);
+continueTake.elements["ll-note"].value = "ひと息";
+continueTake.elements["ll-link-url"].oninput();
+continueTake.elements["ll-clear-link"].onclick();
+assert.equal(continueTake.run("state.dirty"), true);
+assert.equal(continueTake.elements["ll-note"].value, "ひと息");
+const studioPacket = continueTake.run("const lines = flowLines(savedWork); const take = {at:0,texts:lines,readings:['ツキ ヒカル','ヒトツ マワル'],style:'pickup',breath:true}; Singing.packet(savedWork,take,84,'4/4')");
+assert.equal(studioPacket.format, "lyric-lab-voice");
+assert.equal(studioPacket.notes[0].tick, -48);
+assert.equal(studioPacket.breaths[0].to, studioPacket.notes.find(x => x.line === 1).tick);
+assert.doesNotMatch(JSON.stringify(studioPacket), /https:|token|ひと息|settings|example\.org|singing/i);
+assert.throws(() => continueTake.run("Singing.packet(changed,take,84,'4/4')"), /選び直し/);
+assert.throws(() => continueTake.run("Singing.packet(savedWork,{...take,readings:['月','Light']},84,'4/4')"), /かな/);
+assert.throws(() => continueTake.run("Singing.packet(savedWork,{...take,readings:['あ'.repeat(20),'ひかり']},300,'4/4')"), /近すぎ/);
+continueTake.run("const study={...take, bpm:84, meter:'4/4', url:'https://example.org/exchange'}; const practice={settings:{bpm:'84'},result:{final:NB.body(alt),flowTakes:[take],flowStudies:[{at:0,texts:lines,url:'https://example.org/demo',rehearsal:study}]}}");
+assert.equal(continueTake.run("Singing.songs(practice).length"), 2);
+for (const patch of ["{bpm:104}", "{meter:'3/4'}", "{style:'cut'}", "{readings:['a','b']}", "{breath:false}"]) {
+  assert.equal(continueTake.run("practice.result.flowStudies[0].rehearsal={...study,..."+patch+"}; Singing.songs(practice).length"), 1);
+}
+assert.equal(continueTake.run("practice.result.final='別の行'; Singing.songs(practice).length"), 0);
+assert.equal(harness(new Map(),"#band-room=demo&song=../private&mode=synth").elements["ll-band-hint"].hidden,true);
 const lab = harness();
 lab.run("startNewDraft()");
 lab.elements["ll-view-final"].value="かって　まって\nよる　ひかる\nふる　ゆれる";
