@@ -105,7 +105,20 @@ function flowScore() {
   const t = flowTrial(state.working);
   return LyricFlow.score(t.texts, t.readings, t.style, flowMeter(), t.breath);
 }
+function matchesRehearsal(recording, trial, bpm, meter) {
+  return Boolean(
+    recording &&
+    recording.style === trial.style &&
+    recording.breath === Boolean(trial.breath) &&
+    recording.bpm === bpm &&
+    recording.meter === meter &&
+    Array.isArray(recording.readings) &&
+    recording.readings.length === trial.readings.length &&
+    trial.readings.every((reading, i) => reading === recording.readings[i])
+  );
+}
 function drawFlow() {
+  $("ll-studio-message").textContent = "";
   stopFlowPreview();
   const view = $("ll-flow-grid"),
     echoes = $("ll-flow-rhymes"),
@@ -124,14 +137,7 @@ function drawFlow() {
         trial.texts.every((text, i) => s.texts[i] === text),
     );
   const recording = study?.rehearsal;
-  const matches =
-    recording &&
-    recording.style === trial.style &&
-    recording.breath === Boolean(trial.breath) &&
-    recording.bpm === flowTempo() &&
-    recording.meter === flowMeter() &&
-    Array.isArray(recording.readings) &&
-    trial.readings.every((reading, i) => reading === recording.readings[i]);
+  const matches = matchesRehearsal(recording, trial, flowTempo(), flowMeter());
   for (const [id, raw] of [
     ["ll-flow-study", study?.url],
     ["ll-flow-practice-link", matches && recording.url],

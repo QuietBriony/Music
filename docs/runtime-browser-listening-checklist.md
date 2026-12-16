@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+2026-12-16　Band Room v470。共通PWA hazama-fm-v470、band-room.js?v=br-300、band-room.css?v=br-116、audio/premix-preview.mjs?v=33。聴いている曲から「歌詞棚」で同じ曲の作品を探せる。Lyric Lab。詩を開いても音が鳴らないこと。端末の音源を選び手動再生し、仮歌・伴奏・自分の歌を同じ位置で切り替える。反復と停止、作品を閉じた後の参照の解放、録音時の歌詞、二行の譜割りの書き出しを確認する。
+
 Band Room v469。共通PWA hazama-fm-v469、band-room.js?v=br-299、band-room.css?v=br-116、audio/premix-preview.mjs?v=32。Under the Moonの2:52で録音と再合成を往復し、歌だけと合奏を比較。専用ファイルの選択、歌詞の編集、区間と全編の合成、途中からの再生、解除、入力内容を共有しないことを確認。ギターの再演、速度の変更、途中移動、停止、音源の読み込み失敗、合成中の中止、パート別への切り替えも確認する。Electric Sheepの2:07とTABASCOの0:11で歌と歌詞がなく、AI再現でvocalsと歌のWorkerを使わないこと。オフラインでは未取得のパートを譜面で補う。
 
 Band Room v463 / hazama-fm-v463 / band-room.js?v=br-293 / band-room.css?v=br-113 / audio/premix-preview.mjs?v=26。Heyのライブエコーで短くタップした時と長押しした時の最初の返りを聴き比べる。指を離しても新しいエコーが掛からず、EnterとSpaceではそれぞれ1回掛かることを確認する。

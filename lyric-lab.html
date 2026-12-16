@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Lyric Lab — 詩を置く</title>
 <meta name="description" content="詩を読み、ひとことを重ね、自分の言葉と音に育てるノート。" />
-<link rel="stylesheet" href="lyric-lab.css?v=notebook-6" />
+<link rel="stylesheet" href="lyric-lab.css?v=notebook-7" />
 <link rel="icon" href="icons/mixer-192.png" />
 <meta name="theme-color" content="#10110f" />
 </head>
@@ -43,7 +43,9 @@
       <p class="ll-help">キーは非公開の詩を開くためのものです。公開リンクには含めないでください。</p>
       <div class="ll-actions"><button id="ll-export-json" type="button">全作品のバックアップ</button><button id="ll-import-json" type="button">バックアップを読み込む</button><input id="ll-import-file" type="file" accept="application/json,.json" hidden /></div>
     </details>
-    <div class="ll-search-row"><label class="ll-field"><span>言葉を探す</span><input id="ll-library-search-main" type="search" placeholder="題・本文・追記から" /></label><span id="ll-library-main-count"></span></div>
+    <div class="ll-search-row"><label class="ll-field"><span>言葉を探す</span><input id="ll-library-search-main" type="search" placeholder="題・本文・追記・音源名から" /></label><span id="ll-library-main-count"></span></div>
+    <p id="ll-band-hint" class="ll-help" hidden></p>
+    <div id="ll-song-filter" class="ll-song-filter" role="group" aria-label="作品の絞り込み" hidden></div>
     <div id="ll-library-main" class="ll-library-grid"></div>
   </section>
   <section id="ll-work" class="ll-output" hidden aria-labelledby="ll-work-title">
@@ -51,7 +53,52 @@
     <div id="ll-conflict" class="ll-notice" hidden><p>別の端末で新しい版が保存されています。ここで書いた内容は端末に残っています。別案にすると、両方を残して同期できます。</p><button id="ll-conflict-fork" type="button">こちらを別案として残す</button></div>
     <div id="ll-reading">
       <h1 id="ll-work-title" tabindex="-1"></h1>
-      <button id="ll-open-flow" type="button" class="ll-open-flow" hidden>この詩でラップする ↓</button>
+      <div class="ll-vocal-actions">
+        <button id="ll-open-singing" type="button" hidden aria-controls="ll-singing" aria-expanded="false">歌う</button>
+        <button id="ll-open-flow" type="button" class="ll-open-flow" hidden>この詩でラップする ↓</button>
+      </div>
+      <section id="ll-singing" aria-labelledby="ll-sing-heading" hidden>
+        <h2 id="ll-sing-heading">歌う</h2>
+        <p class="ll-help" id="ll-sing-hint"></p>
+        <div id="ll-sing-links"></div>
+        <details id="ll-local">
+          <summary>端末の音源で練習する</summary>
+          <p class="ll-help">同じ位置から始まるファイルを選ぶと、途中で切り替えられます。曲を閉じると選択が外れます。音声は送信しません。</p>
+          <div id="ll-local-slots"></div>
+          <div id="ll-listening" hidden>
+            <div id="ll-lyric-window" tabindex="0" role="region" aria-label="練習中の歌詞"></div>
+            <div id="ll-local-audio"></div>
+            <div class="ll-loop-buttons">
+              <button id="ll-mark-in" type="button">ここから</button>
+              <button id="ll-mark-out" type="button">ここまで</button>
+              <button id="ll-clear-loop" type="button" hidden>反復を解除</button>
+            </div>
+          </div>
+          <p class="ll-help" id="ll-local-message" role="status"></p>
+        </details>
+        <details id="ll-link-take">
+          <summary>音源のリンクを残す</summary>
+          <form id="ll-link-form">
+            <button type="button" id="ll-use-band" hidden>Band Roomの曲を入れる</button>
+            <div class="ll-take-pair">
+              <label class="ll-field"><span>曲の種類</span><select id="ll-song-kind"></select></label>
+              <label class="ll-field"><span>音源の種類</span><select id="ll-link-role"></select></label>
+            </div>
+            <label class="ll-field"><span>区別しやすい名前（任意）</span><input id="ll-link-name" maxlength="72" placeholder="サビを低めに歌ったテイク" /></label>
+            <label class="ll-field"><span>録音や伴奏のリンク</span><input id="ll-link-url" type="url" required maxlength="2048" autocomplete="off" placeholder="https://…" /></label>
+            <p class="ll-help">今の歌詞とリンクを一緒に残します。接続中は非公開の歌詞棚にも同期されます。</p>
+            <button class="primary" id="ll-add-link" type="submit">この歌詞に残す</button>
+            <button id="ll-clear-link" type="button">入力を取り消す</button>
+          </form>
+        </details>
+        <details>
+          <summary>歌詞を持ち出す</summary>
+          <p class="ll-help">今の本文を録音用に持ち出せます。ファイルには音源のリンクや同期キーを含めません。</p>
+          <button id="ll-export-words" type="button">歌詞をTXTで保存</button>
+          <p class="ll-help">日本語のラップは「ライムとフローを試す」から、選んだ二行の読みとリズムも渡せます。</p>
+        </details>
+        <p id="ll-sing-message" class="ll-help" role="status"></p>
+      </section>
       <article id="ll-poem" class="ll-poem" aria-label="詩の本文"></article>
       <div id="ll-listen-actions" class="ll-actions" hidden>
         <a id="ll-listen-replay" class="ll-source-link" target="_blank" rel="noopener noreferrer">同じ音を聴き直す ↗</a>
@@ -76,7 +123,9 @@
           <p id="ll-flow-cue"></p>
           <div class="ll-actions"><button type="button" id="ll-flow-play">拍に合わせて読む</button><button type="button" id="ll-flow-midi">譜割りMIDI</button></div>
         </div>
-        <div class="ll-actions"><button type="button" id="ll-flow-save" class="primary">この譜割りを残す</button></div><div id="ll-flow-saved" class="ll-actions"></div>
+        <div class="ll-actions"><button type="button" id="ll-flow-save" class="primary">この譜割りを残す</button><button type="button" id="ll-studio-flow">歌声スタジオ用に保存</button></div>
+        <p id="ll-studio-message" class="ll-help" role="status"></p>
+        <div id="ll-flow-saved" class="ll-actions"></div>
       </details>
       <section class="ll-notes" aria-labelledby="ll-note-heading"><h2 id="ll-note-heading">ひとこと足す</h2>
         <p class="ll-help" id="ll-note-help">言い直し、引っかかった行、浮かんだ音。まとまらないままで。</p>
@@ -263,7 +312,8 @@
 </main>
 <script src="lyric-notebook-model.js?v=notebook-3"></script>
 <script src="lyric-flow.js?v=2"></script>
-<script src="lyric-flow-panel.js?v=2"></script>
-<script src="lyric-lab.js?v=notebook-6"></script>
+<script src="lyric-flow-panel.js?v=3"></script>
+<script src="lyric-singing.js?v=1"></script>
+<script src="lyric-lab.js?v=notebook-7"></script>
 </body>
 </html>

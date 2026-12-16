@@ -43,7 +43,7 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null, expecte
   const nav = { addEventListener(type, fn) { handlers[type] = fn; } };
   const pin = { setAttribute(k,v) { this[k]=v; }, addEventListener(_,fn) { this.click=fn; } };
   const control = () => ({ hidden:true, disabled:true, addEventListener(_, fn) { this.click=fn; } });
-  const saveRehearsal = control(), recallRehearsal = control(), savedStatus = { hidden:true };
+  const saveRehearsal = control(), recallRehearsal = control(), savedStatus = { hidden:true }, shelf = {};
   const back = { hidden:true, addEventListener(_,fn) { this.click=fn; } };
   const practiceBack = { ...back };
   const rehearsal = { hidden:true }, loopLink = {}, reference = { ...back }, backing = { ...back }, times = {};
@@ -53,7 +53,7 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null, expecte
   const storage = new Map();
   const button = { addEventListener(type, fn) { handlers.share = fn; } };
   const document = { documentElement:{ dataset:{ brSurface:"practice" } },
-    getElementById: id => ({"br-listening-mode":nav, "br-cue-pin":pin, "br-cue-return":back, "br-stem-cue":practiceBack,
+    getElementById: id => ({"br-listening-mode":nav, "br-lyric-shelf":shelf, "br-cue-pin":pin, "br-cue-return":back, "br-stem-cue":practiceBack,
       "br-loop-practice":loopLink, "br-drum-rehearsal":rehearsal, "br-drum-reference":reference, "br-drum-backing":backing, "br-rehearsal-times":times,
       "br-save-rehearsal":saveRehearsal, "br-recall-rehearsal":recallRehearsal, "br-saved-rehearsal-status":savedStatus})[id], querySelectorAll: () => links,
     querySelector: selector => selector === "[data-share-link]" ? button : {} };
@@ -66,6 +66,7 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null, expecte
   });
   const select = (band, song, mode) => handlers["band-room:selection"]({detail:{band, song, mode}});
   select("tabasco", "hey", "stems");
+  assert.equal(shelf.href,"https://test/Music/lyric-lab.html#band-room=tabasco&song=hey&mode=stems");
   handlers["band-room:transport-ready"]({detail:{ read:() => ({ position, duration:240, drumLoop }),
     drumLeadInSecond:t => Math.max(0,t-4), rehearseDrums:(t,b) => { rehearsed=[t,b]; },
     readPracticeLoop:() => practiceLoop,

@@ -1328,7 +1328,8 @@ function workspace() {
   if (!state.working) return state.resume || null;
   return { item: state.working, editing: state.editing, dirty: state.dirty, title: $("ll-title").value,
     readingDirty: state.readingDirty, flowEdits: state.flowEdits, flowAt: state.flowAt, text: $("ll-view-final").value, note: $("ll-note").value, noteLine: $("ll-note-line").value, sound: $("ll-sound-note").value,
-    audio: $("ll-audio-url").value, seed: $("ll-seed").value, settings: controls() };
+    audio: $("ll-audio-url").value, seed: $("ll-seed").value, settings: controls(),
+    singingDraft: Singing.editing(state.working.id) };
 }
 function persist() {
   try {
@@ -1390,12 +1391,14 @@ function renderLibrary() {
     resume.type = "button"; resume.onclick = resumeWorkspace; root.append(resume);
   }
   const q = state.librarySearch.toLowerCase();
-  const items = state.library.filter(item => [item.title, NB.body(item), item.seed, ...(item.result?.notes || []).flatMap(n => [n.quote, n.text])].join("\n").toLowerCase().includes(q));
+  const items = Singing.filterShelf(state.library.filter(item => [item.title, NB.body(item), item.seed,
+    ...Singing.songs(item).map(row => row.name), ...(item.result?.notes || []).flatMap(n => [n.quote, n.text])].join("\n").toLowerCase().includes(q)));
   $("ll-library-main-count").textContent = state.library.length ? `${items.length}篇` : state.cloudLoaded ? "0篇" : "";
   if (!items.length) root.append(node("p", q ? "その言葉はまだ見つかりません。" : state.cloudLoaded ? "一行から、置いていけます。" : "この端末では、まだ詩を読み込んでいません。以前の詩は「端末をつなぐ」から。新しく書くなら「＋ 言葉を置く」。", "ll-empty"));
   for (const item of items) {
     const card = node("button", null, "ll-card"); card.type = "button";
     card.append(node("span", item.title || "無題", "ll-card-title"));
+    Singing.addBadge(card, item);
     const lastListeningNote = item.result?.listeningRoute && item.result.notes?.at(-1)?.text;
     card.append(node("span", (lastListeningNote || NB.body(item)).slice(0, 160) || "本文のないメモ", "ll-card-preview"));
     const notes = item.result?.notes?.length || 0;
@@ -1539,7 +1542,7 @@ function renderWork() {
   }
   const audioUrl = normalizedSourceUrl(item.result?.audioUrl);
   $("ll-audio-link").hidden = !audioUrl; $("ll-audio-link").href = audioUrl || "#";
-  renderFlow(item); renderListeningNote(item); renderProductionContext(); renderProductionPreview(); renderSaved();
+  renderFlow(item); Singing.render(item); renderListeningNote(item); renderProductionContext(); renderProductionPreview(); renderSaved();
 }
 function showWork({ scroll = true } = {}) {
   $("ll-shelf").hidden = true; $("ll-work").hidden = false;
@@ -1559,6 +1562,7 @@ function openShelf() {
     state.dirty = false;
     state.editing = false;
   }
+  Singing.close(); Singing.restore(null);
   $("ll-shelf").hidden = false; $("ll-work").hidden = true;
   history.replaceState(null, "", "#shelf"); persist(); renderLibrary(); window.scrollTo({ top: 0 });
 }
@@ -1579,6 +1583,7 @@ function startNewDraft() {
 function resumeWorkspace() {
   const saved = state.resume; if (!saved) return;
   state.working = NB.clone(saved.item); state.editing = saved.editing; state.dirty = true;
+  Singing.restore(saved.singingDraft);
   state.resume = null;
   state.readingDirty = saved.readingDirty ?? Boolean(saved.note || saved.noteLine);
   setFields({ ...saved.item, sourceUrl: saved.settings?.sourceUrl ?? saved.item.sourceUrl, settings: saved.settings || saved.item.settings }, saved.noteLine || "");
@@ -1613,7 +1618,7 @@ async function commitItem(edited, message, { clearNote = false } = {}) {
   setFields(state.working, remainingLine);
   state.flowEdits = flowEdits; state.flowAt = flowAt;
   $("ll-note").value = remainingNote;
-  state.dirty = Boolean(remainingNote || Object.keys(state.flowEdits).length);
+  state.dirty = Boolean(remainingNote || Object.keys(state.flowEdits).length || Singing.editing(next.id));
   if (!persist()) { renderWork(); return false; }
   renderWork(); renderLibrary(); showWork({ scroll });
   status(`${message} · この端末に保存済み`);
@@ -1745,6 +1750,7 @@ async function importLibraryJson(file) {
   } catch (error) { status("バックアップを読み込めませんでした。JSONファイルを確認してください。"); }
 }
 function bindNotebook() {
+  Singing.bind();
   $("ll-open-flow").onclick = () => { $("ll-flow").open = true; $("ll-flow").scrollIntoView({block:"start"}); $("ll-flow-line").focus({preventScroll:true}); };
   $("ll-flow-line").onchange = () => { state.flowAt=Number($("ll-flow-line").value); selectFlow(); };
   $("ll-flow-reading").oninput = changeFlow;
@@ -1754,7 +1760,7 @@ function bindNotebook() {
   for (const id of ["ll-bpm", "ll-meter"]) $(id).addEventListener("input", () => {
     if (state.working && !$("ll-flow").hidden) drawFlow();
   });
-  $("ll-flow-play").onclick = previewFlow;
+  $("ll-flow-play").onclick = () => { Singing.pause(); previewFlow(); };
   $("ll-flow-save").onclick = keepFlow;
   $("ll-flow-midi").onclick = exportFlowMidi;
   $("ll-flow").ontoggle = () => { if (!$("ll-flow").open) stopFlowPreview(); };
@@ -1829,7 +1835,7 @@ function bindNotebook() {
   $("ll-export-json").onclick = exportLibraryJson;
   $("ll-import-json").onclick = () => $("ll-import-file").click();
   $("ll-import-file").onchange = e => { void importLibraryJson(e.target.files?.[0]); e.target.value = ""; };
-  document.querySelectorAll("#ll-work input, #ll-work textarea, #ll-work select").forEach(el => { if (!el.closest("#ll-flow")) el.addEventListener("input", markDirty); });
+  document.querySelectorAll("#ll-work input, #ll-work textarea, #ll-work select").forEach(el => { if (!el.closest("#ll-flow, #ll-singing")) el.addEventListener("input", markDirty); });
   window.addEventListener("beforeunload", e => { if (state.dirty || state.storageFailed) { e.preventDefault(); e.returnValue = ""; } });
   window.addEventListener("online", () => { if (syncTokenValue()) void cloudPush(); });
   window.addEventListener("hashchange", () => { if (location.hash === "#listen-notes") selectListeningRoute(); else if (location.hash === "#shelf") openShelf(); else if (location.hash.startsWith("#work=")) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6))); });

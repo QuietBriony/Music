@@ -125,6 +125,15 @@ window.addEventListener("band-room:performance", ({ detail }) => {
 
 function refreshModeLinks() {
   const { band, song, mode } = selection;
+  // Only a public track and an explicitly pinned cue cross into the notebook.
+  const shelf = $("br-lyric-shelf");
+  if (shelf) {
+    const lyrics = new URL("lyric-lab.html", location.href);
+    const key = new URLSearchParams({ "band-room": band, song, mode });
+    if (cue !== null) key.set("t", String(cue));
+    lyrics.hash = key.toString();
+    shelf.href = lyrics.href;
+  }
   for (const a of document.querySelectorAll("#br-listening-mode a[data-mode]")) {
     const isOriginal = a.dataset.mode === "original";
     const useTabasco = isOriginal && band !== "tabasco";
@@ -399,5 +408,5 @@ async function boot() {
     }
   }
   $("br-subtitle").textContent = "Tabasco. LIVE · 分離前の仮ミックス";
-  $("br-boot-status").textContent = "release v469 · ライブ原音";
+  $("br-boot-status").textContent = "release v470 · ライブ原音";
 }
