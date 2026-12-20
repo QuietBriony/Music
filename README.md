@@ -26,14 +26,14 @@ UCM（Unified Cognitive Model）を音楽生成エンジンへ翻訳し、
 
 ## 曲で遊ぶ場合 — HAZAMA → Lyric Lab
 
-1. **[Listen hub](https://quietbriony.github.io/Music/listen.html)** を開く。
+1. **[Music Stack Listen](https://music-stack.pages.dev/listen.html)** を開く。
 2. current pass の **[HAZAMA Band Room](https://quietbriony.github.io/Music/band-room.html?band=hazama)** へ進む。HAZAMA は `📻 原音`（Still Moving 完成レンダーの stems・v397 収録）が自動選択され、`🎛 AI 再現`（ブラウザ合成バンド）へも切り替えられる。
 3. `START` を一度押す。`WARMING UP` / `PREPARING AI` の間は band・song・mode の切替完了を待つ。失敗した場合は START 直下の案内に従って再度 `START`、直らなければ `RESET AUDIO` を使う。
 4. 残したい言葉や制作方針が見えたら **[Lyric Lab](https://quietbriony.github.io/Music/lyric-lab.html)** へ渡す。リンクを開くだけでは model の実行・download・音声生成は始まらない。
 
 公開アプリの直接入口:
 
-- [Listen hub](https://quietbriony.github.io/Music/listen.html) — 現在の試聴順と制作handoff
+- [Music Stack Listen](https://music-stack.pages.dev/listen.html) — 現在の試聴順と制作handoff
 - [HAZAMA Band Room](https://quietbriony.github.io/Music/band-room.html?band=hazama) — 現行の最短playability入口
 - [Band Room](https://quietbriony.github.io/Music/band-room.html) — Tabasco原音 / AI再現、練習・録音
 - [Lyric Lab](https://quietbriony.github.io/Music/lyric-lab.html) — 歌詞整理と制作先へのhandoff
