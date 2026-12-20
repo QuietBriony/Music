@@ -476,11 +476,19 @@ function assertHostContract(html, label) {
   assert.notEqual(toneTag.type, "module", label + " Tone.js must stay a classic script");
   assert.ok(toneTag.index < relevant[0].index, label + " must load Tone.js before satellites");
   if (label === "fm.html") {
-    assert.equal(toneTag.defer, false, "fm.html Tone.js must block before inline Tone.setContext");
-    const toneContextScripts = scripts.filter((tag) => !tag.src && /\bTone\s*\.\s*setContext\s*\(/.test(tag.content));
+    assert.equal(toneTag.defer, false, "fm.html Tone.js must block before inline clock setup");
+    const inline = scripts.filter(tag => !tag.src);
+    for (const tag of inline) assert.doesNotMatch(tag.content, /\bTone\s*\.\s*setContext\s*\(|new\s+Tone\.Context\b/, "FM must not replace the context bound to Tone.Transport and the stream taps");
+    const toneContextScripts = inline.filter(tag => /\bTone\s*\.\s*getContext\s*\(/.test(tag.content));
     assert.equal(toneContextScripts.length, 1, "fm.html must configure Tone context exactly once");
-    assert.ok(toneTag.index < toneContextScripts[0].index, "fm.html must load Tone.js before Tone.setContext");
+    assert.ok(toneTag.index < toneContextScripts[0].index, "fm.html must load Tone.js before tuning the clock");
     assert.ok(toneContextScripts[0].index < relevant[0].index, "fm.html must configure Tone before satellites");
+    const clock = { updateInterval:0.05, set lookAhead(v){ this.look=v; this.updateInterval=v/2; } };
+    const env = { window:{}, Tone:{ context:clock, getContext:()=>clock, Transport:{context:clock} } };
+    vm.runInNewContext(toneContextScripts[0].content, env);
+    assert.equal(clock.look,0.3,"FM keeps its lookahead on the original graph");
+    assert.equal(clock.updateInterval,0.05,"Changing the lookahead must not slow down the scheduler");
+    assert.equal(env.window.__HAZAMA_BROADCAST_CONTEXT,true);
     const fmTags = tags.filter((tag) => tag.path === "fm.js");
     assert.equal(fmTags.length, 1, "fm.html must load fm.js exactly once");
     assert.ok(
@@ -551,6 +559,11 @@ function assertHostValidatorNegatives(html) {
   );
   const toneTag = tags.find((tag) => assetPath(tag.src) === TONE_SRC).raw;
   const toneElement = tags.find((tag) => assetPath(tag.src) === TONE_SRC).elementRaw;
+  assert.throws(
+    () => assertHostContract(html.replace("clock.lookAhead = 0.3;", "Tone.setContext(new Tone.Context());"), "fm.html"),
+    /must not replace the context/,
+    "A second audio graph would break FM background output and recording"
+  );
   assert.throws(
     () => assertHostContract(html.replace(toneTag, ""), "fm.html"),
     /Tone\.js exactly once/,

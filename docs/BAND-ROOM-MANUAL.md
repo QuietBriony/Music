@@ -1,5 +1,9 @@
 # Band Room — 総合マニュアル（現行 playability）
 
+## 同じ曲、同じ場所で聴き直す
+
+Tabascoの聴き比べは「比較位置を固定」→「試聴メモ」。曲・原音／パート別／AI再現・固定位置が選ばれる。固定しなければ曲頭へ戻る。Human FlyのDubと調和、ドラムだけとドラム抜き、AI再現の「楽器を再演」と「譜面だけ」は別のメモになる。つまみの位置や手元の歌は記録しない。残したい点と調整したい点は別々に残し、聴き直した項目だけ確認済みにする。
+
 ## AI再現で合奏を聴く
 
 [Under the Moonの2:52](../band-room.html?band=tabasco&song=under-the-moon&mode=synth&t=172&cue=1)でSTART。バンドが引いたところに歌が入り、キックに合わせてベースとギターが戻ります。
@@ -81,7 +85,7 @@ python scripts/render-local-practice-guide.py VOICE.json under-the-moon rhythm-g
 
 今の演奏を残すには「返しを保存」、入れ替えるには「今の返しで上書き」を押します。保存は同じブラウザに曲ごとに1つ、最大64打。保存前の演奏はページを開き直すまで試せます。開き直した後は「▶ 保存した返し」でお手本から聴けます。
 
-Band Room v470（band-room.js?v=br-300、band-room.css?v=br-116、共通PWA hazama-fm-v470）。 PWAをオンラインで準備しておくと、通信が切れても曲別リンクからBand Roomを開けます。初めて使う音源の再生には通信が必要です。
+Band Room v471（band-room.js?v=br-301、band-room.css?v=br-117、共通PWA hazama-fm-v471）。 PWAをオンラインで準備しておくと、通信が切れても曲別リンクからBand Roomを開けます。初めて使う音源の再生には通信が必要です。
 
 画面上の「歌詞棚 ↗」から、今の曲につないだ作品を別タブで開けます。「比較位置を固定」しておけば、その場所も歌詞に添えられます。初めてつなぐときは、[Lyric Labで自分で歌う](LYRIC-LAB-USAGE.md#自分で歌う)を参照してください。
 

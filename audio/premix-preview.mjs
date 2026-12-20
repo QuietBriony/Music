@@ -123,9 +123,40 @@ window.addEventListener("band-room:performance", ({ detail }) => {
   if (selection) refreshModeLinks();
 });
 
+const listeningSongs = new Set(["tabasco","hey","i-got-a-feeling","under-the-moon","electric-sheep","human-fly","sister"]);
+const feedback = $("br-listen-note");
+function refreshListeningNote() {
+  if (!selection || !feedback) return;
+  const { band, song, mode } = selection;
+  feedback.hidden = !readTransport || band !== "tabasco" || !listeningSongs.has(song) || !["original","stems","synth"].includes(mode);
+  if (feedback.hidden) return feedback.removeAttribute("href");
+  // Preserve only named listening choices, never an incoming URL, transport
+  // state, a custom mixer or the singer's own audio. Keep one public shelf.
+  const base = location.hostname === "quietbriony.github.io" ? "https://music-stack.pages.dev/" : location.href;
+  const url = new URL("lyric-lab.html#listen-notes", base);
+  url.search = new URLSearchParams({ listen:"live", tool:"band-room", band, song, mode });
+  if (cue !== null) stampPosition(url, cue, true);
+  if (mode === "original") {
+    const { profile } = readTransport();
+    if (profile === "live" || profile === "original") url.searchParams.set("master",profile);
+  }
+  if (mode === "synth") stampPerformance(url);
+  if (mode === "stems") {
+    const { mix, mastering, practice } = readTransport();
+    if (mix === "dub" && song === "human-fly") url.searchParams.set("mix","dub");
+    else if (["drums-only","minus-drums","karaoke"].includes(mix)) url.searchParams.set("mix",mix);
+    else if (practice === "bass" || practice === "other") url.searchParams.set("mix",practice === "bass" ? "minus-bass" : "minus-guitar");
+    else if (["blend","dense","live"].includes(mastering)) url.searchParams.set("mix",mastering);
+  }
+  feedback.href = url.href;
+}
+for (const type of ["focus","click","auxclick","contextmenu"]) {
+  feedback?.addEventListener(type, refreshListeningNote);
+}
+window.addEventListener("band-room:listening-change",refreshListeningNote);
 function refreshModeLinks() {
   const { band, song, mode } = selection;
-  // Only a public track and an explicitly pinned cue cross into the notebook.
+  refreshListeningNote();
   const shelf = $("br-lyric-shelf");
   if (shelf) {
     const lyrics = new URL("lyric-lab.html", location.href);
@@ -183,6 +214,7 @@ function restoreLinkedLoop() {
 
 window.addEventListener("band-room:transport-ready", ({ detail }) => {
   readTransport = detail.read;
+  refreshListeningNote();
   jumpToPosition = detail.jump;
   drumLeadInSecond = detail.drumLeadInSecond;
   rehearseDrums = detail.rehearseDrums;
@@ -253,10 +285,15 @@ let shareTimer;
 function passageUrl(useCue = false) {
   const url = new URL(location.href);
   if (readTransport) {
-    const { position, mix } = readTransport();
-    for (const key of ["bandId", "songId", "mix"]) url.searchParams.delete(key);
+    const { position, mix, profile, practice, mastering } = readTransport();
+    for (const key of ["bandId", "songId", "mix", "master"]) url.searchParams.delete(key);
     for (const [key, value] of Object.entries(selection)) url.searchParams.set(key, value);
     if (mix) url.searchParams.set("mix", mix);
+    else if (selection.mode === "stems" && selection.band === "tabasco") {
+      if (practice === "bass" || practice === "other") url.searchParams.set("mix",practice === "bass" ? "minus-bass" : "minus-guitar");
+      else if (practice === "all" && ["blend","dense","live"].includes(mastering)) url.searchParams.set("mix",mastering);
+    }
+    if (selection.mode === "original" && ["live","original"].includes(profile)) url.searchParams.set("master",profile);
     stampPerformance(url);
     if (url.hash && !document.getElementById(url.hash.slice(1))?.getClientRects().length) url.hash = "";
     for (const key of loopParams) url.searchParams.delete(key);
@@ -379,10 +416,21 @@ async function boot() {
   jumpToPosition = player.seek;
   pin.disabled = false;
   restorePosition(player.seek);
-  try { player.setProfile(localStorage.getItem(preferenceKey)); } catch {}
+  const requested = query.get("master");
+  if (requested === "live" || requested === "original") player.setProfile(requested);
+  else {
+    try { player.setProfile(localStorage.getItem(preferenceKey)); } catch {}
+  }
+  refreshListeningNote();
   mastering.disabled = false;
   mastering.addEventListener("change", () => {
     player.setProfile(mastering.value);
+    refreshListeningNote();
+    const url = new URL(location.href);
+    if (url.searchParams.has("master")) {
+      url.searchParams.set("master",mastering.value);
+      history.replaceState(history.state,"",url);
+    }
     try { localStorage.setItem(preferenceKey, mastering.value); } catch {}
   });
   play.disabled = false; $("br-premix-stop").disabled = false; select.disabled = false;
@@ -408,5 +456,5 @@ async function boot() {
     }
   }
   $("br-subtitle").textContent = "Tabasco. LIVE · 分離前の仮ミックス";
-  $("br-boot-status").textContent = "release v470 · ライブ原音";
+  $("br-boot-status").textContent = "release v471 · ライブ原音";
 }

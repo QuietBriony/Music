@@ -44,6 +44,7 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null, expecte
   const pin = { setAttribute(k,v) { this[k]=v; }, addEventListener(_,fn) { this.click=fn; } };
   const control = () => ({ hidden:true, disabled:true, addEventListener(_, fn) { this.click=fn; } });
   const saveRehearsal = control(), recallRehearsal = control(), savedStatus = { hidden:true }, shelf = {};
+  const feedback = {removeAttribute(name){delete this[name];}, addEventListener(name,fn){ this[name]=fn; }};
   const back = { hidden:true, addEventListener(_,fn) { this.click=fn; } };
   const practiceBack = { ...back };
   const rehearsal = { hidden:true }, loopLink = {}, reference = { ...back }, backing = { ...back }, times = {};
@@ -53,7 +54,7 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null, expecte
   const storage = new Map();
   const button = { addEventListener(type, fn) { handlers.share = fn; } };
   const document = { documentElement:{ dataset:{ brSurface:"practice" } },
-    getElementById: id => ({"br-listening-mode":nav, "br-lyric-shelf":shelf, "br-cue-pin":pin, "br-cue-return":back, "br-stem-cue":practiceBack,
+    getElementById: id => ({"br-listening-mode":nav, "br-listen-note":feedback, "br-lyric-shelf":shelf, "br-cue-pin":pin, "br-cue-return":back, "br-stem-cue":practiceBack,
       "br-loop-practice":loopLink, "br-drum-rehearsal":rehearsal, "br-drum-reference":reference, "br-drum-backing":backing, "br-rehearsal-times":times,
       "br-save-rehearsal":saveRehearsal, "br-recall-rehearsal":recallRehearsal, "br-saved-rehearsal-status":savedStatus})[id], querySelectorAll: () => links,
     querySelector: selector => selector === "[data-share-link]" ? button : {} };
@@ -65,14 +66,22 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null, expecte
     window:{ addEventListener(type, fn) { handlers[type] = fn; } }
   });
   const select = (band, song, mode) => handlers["band-room:selection"]({detail:{band, song, mode}});
+  select("other", "hey", "stems");
+  assert.equal(feedback.hidden,true);
+  assert.equal(feedback.href,undefined);
+  select("tabasco", "unlisted", "original");
+  assert.equal(feedback.hidden,true);
   select("tabasco", "hey", "stems");
+  assert.equal(feedback.hidden,true,"A provisional song during startup cannot create a note");
   assert.equal(shelf.href,"https://test/Music/lyric-lab.html#band-room=tabasco&song=hey&mode=stems");
-  handlers["band-room:transport-ready"]({detail:{ read:() => ({ position, duration:240, drumLoop }),
+  let mix, mastering, profile, practice;
+  handlers["band-room:transport-ready"]({detail:{ read:() => ({ position, duration:240, drumLoop, mix, mastering, profile, practice }),
     drumLeadInSecond:t => Math.max(0,t-4), rehearseDrums:(t,b) => { rehearsed=[t,b]; },
     readPracticeLoop:() => practiceLoop,
     restorePracticeLoop:loop => { restoredLoop = loop; practiceLoop = loop; return true; },
     seek:t => { restored=t; }, jump:t => { jumped=t; } }});
   assert.equal(restored, expectedSeek);
+  assert.equal(feedback.hidden,false);
   if (expectedLoop) {
     assert.deepEqual(JSON.parse(JSON.stringify(restoredLoop)), expectedLoop);
     assert.match(savedStatus.textContent, new RegExp(`${expectedLoop.first}.*${expectedLoop.last}.*${expectedLoop.speed}%`));
@@ -105,6 +114,7 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null, expecte
     assert.equal(jumped, expectedCue);
   }
   select("tabasco", "electric-sheep", "stems");
+  assert.equal(new URL(feedback.href).searchParams.has("t"),false,"Changing song drops the pinned position");
   assert.equal(recallRehearsal.disabled, true, "Saved rehearsal is scoped to its recording");
   assert.equal(rehearsal.hidden,true);
   drumLoop = {start:24, label:"chorus"};
@@ -127,13 +137,16 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null, expecte
   };
   assert.equal(stamp(links[0], "click").get("t"), "59.3");
   position=0; pin.click(); position=19.7;
+  assert.equal(new URL(feedback.href).searchParams.get("t"),"0");
   assert.equal(new URL(links[0].href).searchParams.get("cue"), "1", "Native link menus can read a pinned URL before any click");
   assert.equal(stamp(links[0], "click").get("t"), "0");
   assert.equal(stamp(links[2], "contextmenu").get("cue"), "1");
   pin.click();
+  assert.equal(new URL(feedback.href).searchParams.has("t"),false,"Only a pinned cue may cross into the listening notebook");
   assert.equal(new URL(links[0].href).searchParams.has("cue"), false);
   assert.equal(location.searchParams.has("cue"), false);
   position=59.32; pin.click(); position=62.5;
+  assert.equal(feedback.href,"https://test/Music/lyric-lab.html?listen=live&tool=band-room&band=tabasco&song=electric-sheep&mode=stems&t=59.3&cue=1#listen-notes");
   assert.equal(stamp(links[0], "auxclick").get("t"), "59.3");
   back.click(); assert.equal(jumped,59.3);
   await handlers.share();
@@ -148,6 +161,28 @@ async function checkPassageLink(input, expectedSeek, expectedCue = null, expecte
   await handlers.share();
   assert.equal(shared.searchParams.get("t"), "62.5");
   assert.equal(shared.searchParams.has("cue"), false, "A plain timestamp still shares the current playback position");
+  select("tabasco", "human-fly", "stems");
+  mix="dub"; handlers["band-room:listening-change"]();
+  assert.equal(new URL(feedback.href).searchParams.get("mix"),"dub");
+  mix=null; mastering="blend"; feedback.contextmenu();
+  assert.equal(new URL(feedback.href).searchParams.get("mix"),"blend");
+  mix="minus-drums"; feedback.auxclick();
+  assert.equal(new URL(feedback.href).searchParams.get("mix"),"minus-drums");
+  mix=null;
+  for (const [part,expected] of [["bass","minus-bass"],["other","minus-guitar"]]) {
+    practice=part;
+    handlers["band-room:listening-change"]();
+    assert.equal(new URL(feedback.href).searchParams.get("mix"),expected);
+  }
+  select("tabasco", "hey", "synth");
+  handlers["band-room:performance"]({detail:{arrangement:"band",resynth:true,private:"secret"}});
+  assert.equal(feedback.href,"https://test/Music/lyric-lab.html?listen=live&tool=band-room&band=tabasco&song=hey&mode=synth&guitar=score&vocal=resynth#listen-notes");
+  select("tabasco","hey","original");
+  assert.doesNotMatch(feedback.href,/mix=|guitar=|vocal=|arrangement=|secret/);
+  for (profile of ["live","original"]) {
+    feedback.click();
+    assert.equal(new URL(feedback.href).searchParams.get("master"),profile);
+  }
   select("hazama", "still-moving", "stems");
   assert.equal(back.hidden, true);
   assert.equal(saveRehearsal.hidden, false);

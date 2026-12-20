@@ -1,5 +1,14 @@
 # Runtime Browser Listening Checklist
 
+2026-12-20　共通PWA hazama-fm-v471、band-room.js?v=br-301、band-room.css?v=br-117、audio/premix-preview.mjs?v=34、fm.css?v=fm-55、engine.js?v=fm-120。確認対象はBand Room、Namima、Chill、Drum Floor、FM、CoreとDeskからの試聴。
+
+Chill v10 と Drum Floor v9。TrioはSTARTでピアノから。BASS、DRUMSを別々に加え、AUTOで流れを変えても小節が揃うかを聴く。小節の途中で片方ずつ抜き、余韻の後に新しい打音がないことを確認。読込中のSTOP、再開後のPANIC、別タブの試聴メモへ移動して戻る操作を試す。演奏中の中断だけが復帰対象。DRUMSの最初の準備には接続が必要。
+
+- Under the Moonの2:52を固定して原音とAI再現を別々にメモ。固定の解除・曲変更後には秒数が残らない。Human Flyの0:53はDubと調和を別々に開く。歌詞棚は従来どおり。
+- Namimaで「朝の庭」「光の軌道」を選び、試聴メモから同じ景色に戻る。タップするまで無音。手を離すと上の音から元の音に戻る。休止後に予約音が漏れない。
+- 試聴メモの「調整したい」「再生の不具合」を一件ずつ確認済みにして戻す。別タブから新しい内容を上書きしない。書きかけ・詩・無関係な感想は調整のまとめに含めない。テストデータはローカルのみ。
+- FM開始時に録音とバックグラウンドの接続警告が出ない。和音の重なる場面で音抜けの警告が出ず、停止・再開後も拍が進む。Coreの起動方法は従来どおり。実機の画面ロック中の継続は別途確認。
+
 2026-12-16　Band Room v470。共通PWA hazama-fm-v470、band-room.js?v=br-300、band-room.css?v=br-116、audio/premix-preview.mjs?v=33。聴いている曲から「歌詞棚」で同じ曲の作品を探せる。Lyric Lab。詩を開いても音が鳴らないこと。端末の音源を選び手動再生し、仮歌・伴奏・自分の歌を同じ位置で切り替える。反復と停止、作品を閉じた後の参照の解放、録音時の歌詞、二行の譜割りの書き出しを確認する。
 
 Band Room v469。共通PWA hazama-fm-v469、band-room.js?v=br-299、band-room.css?v=br-116、audio/premix-preview.mjs?v=32。Under the Moonの2:52で録音と再合成を往復し、歌だけと合奏を比較。専用ファイルの選択、歌詞の編集、区間と全編の合成、途中からの再生、解除、入力内容を共有しないことを確認。ギターの再演、速度の変更、途中移動、停止、音源の読み込み失敗、合成中の中止、パート別への切り替えも確認する。Electric Sheepの2:07とTABASCOの0:11で歌と歌詞がなく、AI再現でvocalsと歌のWorkerを使わないこと。オフラインでは未取得のパートを譜面で補う。

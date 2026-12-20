@@ -7,7 +7,7 @@
    - Bypasses Range requests (audio streams) and non-GET.
 ========================================================= */
 
-const VERSION = "hazama-fm-v470";
+const VERSION = "hazama-fm-v471";
 const CACHE_PREFIX = "hazama-fm-";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
@@ -24,15 +24,15 @@ const PRECACHE_URLS = [
   "lyric-lab.html",
   "lyric-lab.css",
   "lyric-lab.js",
-  "lyric-lab.css?v=notebook-7",
+  "lyric-lab.css?v=notebook-8",
   "lyric-flow.js?v=2",
   "lyric-flow-panel.js?v=3",
   "lyric-singing.js?v=1",
-  "lyric-lab.js?v=notebook-7",
-  "lyric-notebook-model.js?v=notebook-3",
+  "lyric-lab.js?v=notebook-8",
+  "lyric-notebook-model.js?v=notebook-4",
   "band-room.html",
-  "band-room.css?v=br-116",
-  "band-room.js?v=br-300",
+  "band-room.css?v=br-117",
+  "band-room.js?v=br-301",
   "audio/acid-live-state.mjs?v=4",
   "audio/acid-live.mjs?v=4",
   "audio/acid-live-panel.mjs?v=5",
@@ -48,7 +48,7 @@ const PRECACHE_URLS = [
   "audio/dub-mix.js?v=8",
   "audio/stem-live-mix.js?v=10",
   "audio/premix-entry.js?v=1",
-  "audio/premix-preview.mjs?v=33",
+  "audio/premix-preview.mjs?v=34",
   "audio/premix-player.mjs?v=3",
   "audio/premix-mastering.mjs?v=1",
   "presets/tabasco-premix/provenance.json",
@@ -118,15 +118,15 @@ const PRECACHE_URLS = [
   "docs/listening-feedback-backlog.md",
   "docs/USER-NOTES-MEMO.md",
   "docs/CODEX-HANDOFF.md",
-  "fm.css?v=fm-54",
+  "fm.css?v=fm-55",
   "fm.js?v=fm-72",
   "style.css?v=fm-28",
-  "audio/music-stack-routing.js?v=fm-119",
-  "audio/music-focus-modulation.js?v=fm-119",
-  "audio/music-recorder.js?v=fm-119",
-  "audio/music-packet.js?v=fm-119",
-  "audio/music-hazama-feedback.js?v=fm-119",
-  "engine.js?v=fm-119",
+  "audio/music-stack-routing.js?v=fm-120",
+  "audio/music-focus-modulation.js?v=fm-120",
+  "audio/music-recorder.js?v=fm-120",
+  "audio/music-packet.js?v=fm-120",
+  "audio/music-hazama-feedback.js?v=fm-120",
+  "engine.js?v=fm-120",
   "docs/music-stack-human-review-queue.html",
   "audio/namima-audio-adapter.js?v=fm-66",
   "audio/audio-safety.js?v=fm-62",

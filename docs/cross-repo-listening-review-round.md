@@ -2,6 +2,10 @@
 
 ## 一巡ごとに感想を次の改善へ戻す
 
+2026-12-20　アプリの「試聴メモ」から開くと、聴いていた曲や画面が選ばれる。Tabascoは「比較位置を固定」した秒数と演奏の選択（調和・Dub・ドラム練習・再演など）、Namimaは景色と映像、ChillはRadioとTrioを区別する。音色や演奏そのものは記録しない。
+
+「残したい」に基準をひとつ、「調整したい」か「再生の不具合」に気になることを一件ずつ置く。「聴き直す」から再度開き、良くなった項目だけ確認済みにする。確認状態はいつでも戻せる。「調整点と残したい音をまとめる」で内容を確認してから手動でコピーする。非公開のメモを自動で開発側に送らない。
+
 [Listen](../listen.html)のバンド・ダブ・テクノ・静かな音から、前回の指摘に合う曲と比較箇所を選ぶ。[試聴メモ](../lyric-lab.html#listen-notes)では同じ演奏先の感想を続けて読める。Deskは段取り、本人の非公開メモは作品棚で扱う。
 
 1. このチャットで受け取った感想を、作品・聴き方・秒数・端末で照合する。残す音と変えたい点を読み分ける。聴感と再生不具合を別々に扱う。
@@ -53,9 +57,9 @@ Decision signal:
 
 - URL: `http://127.0.0.1:8130/chill/session.html`
 - Start with `START` only.
-- Keep default `BASS ON`.
+- Add `BASS`, then remove it halfway through the bar. Listen for stray attacks.
 - Test `AUTO` only if judging flow.
-- Leave `DRUMS` optional.
+- Try optional `DRUMS` online. Verify DRUMS off and STOP during a bar and during loading, then restart.
 - Save the local listening score.
 - Use `chill/docs/listening-score-review.md`.
 
@@ -114,9 +118,12 @@ the next tuning PR.
 - promote `drum-floor` pattern frames automatically
 - treat localStorage, generated commands, or fixture JSON as accepted truth
 
-## Human gates
+## 公開と本人の試聴
 
-- before any runtime tuning
+任された通常の修正は、対象の最終版で全件検査・差分確認を済ませ、既存の本番とPWAへ反映してから聴く。実機での感想は次の調整に使う。自動検査の結果と本人の聴感は分けて残す。
+
+## Separate decisions
+
 - before consuming sibling review metadata in `Music`
 - before recipe re-export or recipe default changes
 - before pattern-frame promotion

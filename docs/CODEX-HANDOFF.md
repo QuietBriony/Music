@@ -1,5 +1,7 @@
 # Codex CLI Handoff — Music Stack
 
+2026-12-20　共通PWA hazama-fm-v471。Listen → 試聴メモ → 聴き直す。Tabascoの比較位置とNamimaの景色は各画面から戻せる。残したい音・調整・不具合を分け、本人が選んで共有した感想から次の変更を決める。端末の下書きや非公開の作品を収集しない。試聴の順は [一巡の手順](cross-repo-listening-review-round.md) を参照。
+
 2026-12-16　Band Room v470。共通PWA hazama-fm-v470、band-room.js?v=br-300、band-room.css?v=br-116、audio/premix-preview.mjs?v=33。聴いている曲から「歌詞棚」で同じ曲の作品を探せる。Lyric Lab。「歌う」で今の本文に音源のリンクを残し、端末で選んだ仮歌・伴奏・自分の歌を比較できる。日本語の譜割りは手動で歌声スタジオへ渡す。公開物に個人の曲・歌詞・リンクは含めない。
 
 Band Room v469。共通PWA hazama-fm-v469、band-room.js?v=br-299、band-room.css?v=br-116、audio/premix-preview.mjs?v=32。Tabascoの5曲は等速で録音と再合成の歌を選べる。4人編成で鍵盤は使わない。本人用ファイルで別の英詞も歌える。歌なしのTABASCOとElectric Sheepは再合成を起動しない。Under the Moonの2:52でギター、歌、サビ前の間を比較。[合奏の測定と再検査](ARCB-MIX-MEASUREMENT.md)。

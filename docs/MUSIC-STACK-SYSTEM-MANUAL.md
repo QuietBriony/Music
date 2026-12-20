@@ -33,11 +33,13 @@ mainへのmergeだけではMusicのCloudflare手動配信は更新されない�
 ### 音で選ぶ
 
 - **バンド練習** — 打感と、部屋の余韻。 Human Flyの3:10からお手本を聴き、約2小節の助走つきで同じ箇所を叩けます。同じサビを2回タップして反復区間にすると、1周聴いて次の周は自分で叩けます。区間と速さは曲ごとに保存できます。 [Human Fly 原音](../band-room.html?band=tabasco&song=human-fly&mode=original) → [Human Flyの3:10でドラムを練習](../band-room.html?band=tabasco&song=human-fly&mode=stems&t=190&cue=1&mix=drums-only#br-stems) → [Heyで歌とギターを掛け合う](../band-room.html?band=tabasco&song=hey&mode=stems#br-stem-echo)
-- **ダブ・エコー** — 低音を残して、声とギターを遠くへ。 Human Flyは「Dub／Acidを聴く」から3つのアレンジへ。Electric Sheepは0:59から「掛け合いで遊ぶ」。リフにドラムで返し、「今の返し」で間を聴いてから保存できます。 [Human Fly アレンジ](../band-room.html?band=tabasco&song=human-fly&mode=stems#br-acid-live) → [Electric Sheepでリフに返す](../band-room.html?band=tabasco&song=electric-sheep&mode=stems#br-stem-echo) → [リズムだけを掘る](https://quietbriony.github.io/drum-floor/)
+- **ダブ・エコー** — 低音を残して、声とギターを遠くへ。 Human Flyの0:53で、声のあとをギターの反響が追うところへ。「調和と比べる」で元の演奏に戻り、「0:53に戻る」で同じ一節を比較。「Dub／Acidを聴く」から曲全体のアレンジも選べます。 [Human Fly · Dub · 0:53](../band-room.html?band=tabasco&song=human-fly&mode=stems&t=53&cue=1&mix=dub) → [Electric Sheepでリフに返す](../band-room.html?band=tabasco&song=electric-sheep&mode=stems#br-stem-echo) → [リズムだけを掘る](https://quietbriony.github.io/drum-floor/)
 - **テクノ・303** — 反復の中に、小さな事件。 試奏台で再生し、明るさを一つ動かす。気に入った音を固定してから、別のパートを変える。 [ライブセットを開く](https://music-private-live-workbench.pages.dev/?stage=techno) → [音の密度を探る](../index.html) → [ラジオに任せる](../fm.html)
-- **静かな音** — ひとふし弾いて、こだまを待つ。 Namimaをなぞって手を離す。響きがほどけたら、chillのピアノでひと息。 [Namimaの水面へ](https://quietbriony.github.io/namima/) → [ピアノでひと息](https://quietbriony.github.io/chill/session.html)
+- **静かな音** — ひとふし弾いて、こだまを待つ。 水面で二音なぞり、指を離して返事を待つ。「朝の庭」でも同じ二音を。葉がひらく間と音の跳ね方を聴き比べたら、Chillのピアノでひと息。 [Namima・昼の水面](https://quietbriony.github.io/namima/?scene=water_day) → [Namima・朝の庭](https://quietbriony.github.io/namima/?scene=garden_morning) → [Chill・ピアノトリオ](https://quietbriony.github.io/chill/session.html)
 
-[試聴メモ](../lyric-lab.html#listen-notes)で聴いた曲や画面を選び、残したい音や直したい箇所を記録します。改善後は同じメモから曲を開き、聴き直した感想を追記できます。
+[試聴メモ](../lyric-lab.html#listen-notes)で「残したい」「調整したい」「再生の不具合」を書き分けます。後ろの二つは「聴き直す」に並び、聴き直してから一件ずつ確認済みにできます。感想を共有するときだけ、内容を確認してコピーしてください。
+
+Namimaからは景色と映像、Band RoomのTabascoからは曲・聴き方・自分で固定した位置を引き継ぎます。Human FlyのDubと調和、ドラムだけとドラム抜き、AI再現の「楽器を再演」と「譜面だけ」を別々に聴き直せます。演奏そのものや細かなミキサー設定は保存しません。リンクを開いてから自分で再生します。
 
 ### Music — バンド・練習・作品棚
 
@@ -49,7 +51,7 @@ mainへのmergeだけではMusicのCloudflare手動配信は更新されない�
 | [一音ずつ — ギターと三線](../practice/index.html) | ギター11曲は動画とコード図で弾き語り。三線12曲は、てぃんさぐぬ花・月ぬ美しゃ・安波節の歌詞付き内蔵工工四と、ほか9曲の教材動画で練習。赤田首里殿内・谷茶前節には伝承歌詞の読み方・意味も。 |
 | [Hazama FM](../fm.html) | ジャンルを選んで、ラジオのように流す。 |
 | [Music Core Rig](../index.html) | つまみを動かし、アシッドやIDMの音を探る。 |
-| [Lyric Lab](../lyric-lab.html) | 歌詞を磨き、仮歌・伴奏・自分の歌を聴き比べる。二行の韻と息継ぎを決めてラップを練習したり、試聴メモから同じ演奏を開いたりできます。 |
+| [Lyric Lab](../lyric-lab.html) | 歌詞を磨き、仮歌・伴奏・自分の歌を聴き比べる。試聴メモでは、残したい音と直したい所を分けて、同じ曲や景色を開き直せます。 |
 
 ### 試奏台 — テクノ・アシッド・アンビエント
 
@@ -65,8 +67,8 @@ mainへのmergeだけではMusicのCloudflare手動配信は更新されない�
 
 | 公開ページ | 用途 |
 |---|---|
-| [Chill Session](https://quietbriony.github.io/chill/session.html) | ピアノと余白。ベースやドラムを少しずつ足す。 |
-| [Namima](https://quietbriony.github.io/namima/) | 水面・庭・灯り・夕景・月あかりを切り替え、指で音をつなぐ。おまかせで景色が巡り、こだまが返る。 |
+| [Chill Session](https://quietbriony.github.io/chill/session.html) | 静かなピアノに、ベースとドラムを一つずつ。音を抜いたあとの余韻も聴けます。 |
+| [Namima](https://quietbriony.github.io/namima/) | 指で音をつなぐと、朝の庭では葉がひらき、夕景ではゆっくり音が下がる。5つの景色を巡り、好きな景色をメモに残せます。 |
 | [Drum Floor](https://quietbriony.github.io/drum-floor/) | ドラムのノリ・休符・強弱を試す。 |
 | [OpenClaw Desk](https://quietbriony.github.io/openclaw/) | 今日の目的と次の一手を決める。音は出さず、演奏する道具へ渡す。 |
 
@@ -154,7 +156,7 @@ cloud認証まで合格済みという意味ではありません。候補・手
 
 | 道具・入口 | 今できること／最初の一手 | 保存・境界 | 状態・実装根拠 |
 |---|---|---|---|
-| [Chill Session](https://quietbriony.github.io/chill/session.html) | ピアノと余白を中心に、ゆっくり変化する静かな演奏。<br>START。まずピアノだけを聴き、必要な時だけBASS / DRUMSを足す。 | ブラウザ演奏／quiet-piano recipeとsession文脈。<br>独立したactiveアプリ。汎用アンビエントに統一せず、長い休符とピアノの役割を残す。実音の好みの判定は別。 | 実装あり・実音評価は別<br>[chill/session.html](https://github.com/QuietBriony/chill/blob/main/session.html) / [chill/engine.js](https://github.com/QuietBriony/chill/blob/main/engine.js) / [chill/AGENTS.md](https://github.com/QuietBriony/chill/blob/main/AGENTS.md) |
+| [Chill Session](https://quietbriony.github.io/chill/session.html) | ピアノと余白を中心に、ゆっくり変化する静かな演奏。<br>STARTでピアノを聴き、BASSで低音を重ねる。DRUMSは押したときだけオンラインで準備。もう一度押すとそのパートが抜ける。RadioとTrioの試聴メモは別々に開ける。 | ブラウザ演奏／quiet-piano recipeとsession文脈。<br>独立したactiveアプリ。汎用アンビエントに統一せず、長い休符とピアノの役割を残す。実音の好みの判定は別。 | 実装あり・実音評価は別<br>[chill/session.html](https://github.com/QuietBriony/chill/blob/main/session.html) / [chill/engine.js](https://github.com/QuietBriony/chill/blob/main/engine.js) / [chill/AGENTS.md](https://github.com/QuietBriony/chill/blob/main/AGENTS.md) |
 | [Namima](https://quietbriony.github.io/namima/) | 水・庭・穏やかな空気のための、映像付きアンビエント。<br>景色を選ぶ／次の景色 → Tap to start → なぞって音をつなぐ。おまかせは押すとすぐ景色が変わり、約30〜40秒で巡る。ほかのプレイヤーは止めて比較する。 | ブラウザの音・映像／安全なmoodの翻訳。<br>同じrepoのオフライン周波数レンダーとは別物。暗いアシッドや強い低域を既定音へ混ぜない。 | 実装あり・実音評価は別<br>[namima/audio.js](https://github.com/QuietBriony/namima/blob/main/audio.js) / [namima/sketch.js](https://github.com/QuietBriony/namima/blob/main/sketch.js) / [namima/music-session-adapter.js](https://github.com/QuietBriony/namima/blob/main/music-session-adapter.js) |
 
 ### 作品を残す・次の段取りを決める

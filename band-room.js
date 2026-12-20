@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-300-lyric-shelf";
-  const BANDROOM_RELEASE_VERSION = "v470";
+  const BANDROOM_APP_VERSION = "br-301-listening-notes";
+  const BANDROOM_RELEASE_VERSION = "v471";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -618,6 +618,7 @@
     if (state.started && currentMode === "stems") syncRecordedDub();
     else coherentStemMix?.stopDub();
     syncOriginalMasteringControls();
+    if (stemPracticeReady) window.dispatchEvent(new CustomEvent("band-room:listening-change"));
   }
 
   function restoredStemProfile(prefs) {
@@ -3768,6 +3769,7 @@
     "stems-minus-bass": "bass", "stems-minus-other": "other", "stems-karaoke": "vocals", "stems-off": "off"
   };
   let stemPracticeReady = false;
+  let linkedStemPrefs = null;
   let drumTurnsSession = null;
   let drumTurnsApplyingMix = false;
 
@@ -3879,8 +3881,29 @@
     return ({ vocals: "karaoke", drums: "minus-drums", "drums-only": "drums-only" })[part] || null;
   }
 
+  // An explicit listening link overrides last week's practice choices for
+  // this visit. An unrelated volume change mustn't write those overrides
+  // back to the next ordinary session.
+  function applyLinkedStemMix(mix) {
+    if (currentMode !== "stems") return;
+    const tabasco = state.currentBandId === "tabasco";
+    const parts = { "drums-only":"drums-only", "minus-drums":"drums", "minus-bass":"bass", "minus-guitar":"other", karaoke:"vocals" };
+    const part = Object.hasOwn(parts,mix) ? parts[mix] : null;
+    if (!tabasco && (part === "bass" || part === "other")) return;
+    const profile = (tabasco && ["blend","dense","live"].includes(mix)) || (mix === "dub" && humanFlyDubSupported());
+    if (!profile && !part) return;
+    linkedStemPrefs = {
+      mastering: originalMastering,
+      toggles: Object.fromEntries(STEM_NAMES.map(stem => [stem, $("br-toggle-stem-" + stem)?.checked !== false]))
+    };
+    if (tabasco || part !== "vocals") setOriginalMastering(profile ? mix : "blend", true);
+    if (part === "vocals") setStemKaraokeActive(true);
+    else applyStemPracticePart(part || "all");
+  }
+
   function syncStemPracticeControls() {
     const part = selectedStemPracticePart();
+    if (stemPracticeReady && currentMode === "stems") window.dispatchEvent(new CustomEvent("band-room:listening-change"));
     for (const [action, value] of Object.entries(stemPracticeActions)) {
       document.querySelector(`[data-toggle-all="${action}"]`)?.setAttribute("aria-pressed", String(part === value));
     }
@@ -10006,7 +10029,8 @@
     ["vocals", "drums", "bass", "other"].forEach((stem) => {
       const el = $("br-toggle-stem-" + stem);
       if (!el) return;
-      el.addEventListener("change", () => {
+      el.addEventListener("change", event => {
+        if (linkedStemPrefs && event.isTrusted) linkedStemPrefs.toggles = null;
         if (drumTurnsSession && !drumTurnsApplyingMix) {
           const chosen = el.checked;
           cancelDrumTurns();
@@ -10023,11 +10047,16 @@
     });
 
     for (const [id, profile] of [["br-dub-listen", "dub"], ["br-dub-compare", "blend"]]) {
-      $(id)?.addEventListener("click", () => { setOriginalMastering(profile, true); schedulePrefsSave(); });
+      $(id)?.addEventListener("click", () => {
+        if (linkedStemPrefs) linkedStemPrefs.mastering = null;
+        setOriginalMastering(profile, true);
+        schedulePrefsSave();
+      });
     }
 
     // Vocal FX sliders (chorus / delay / reverb — vocal stem only)
     $("br-original-mastering")?.addEventListener("change", (event) => {
+      if (linkedStemPrefs) linkedStemPrefs.mastering = null;
       setOriginalMastering(event.target.value, true);
       schedulePrefsSave();
     });
@@ -10314,6 +10343,7 @@
       btn.addEventListener("click", async () => {
         cancelDrumTurns();
         const action = btn.dataset.toggleAll;
+        if (linkedStemPrefs && Object.hasOwn(stemPracticeActions, action)) linkedStemPrefs.toggles = null;
         if (["synth-on", "synth-off", "synth-default"].includes(action)) {
           synthBulkToggleDepth++;
           try {
@@ -11849,7 +11879,7 @@
     try {
       const prefs = {
         bandId: state.currentBandId,
-        originalMastering,
+        originalMastering: linkedStemPrefs?.mastering ?? originalMastering,
         stemMixVersion: 1,
         storageSchemaVersion: BANDROOM_STORAGE_SCHEMA_VERSION,
         mixPrefsVersion: MIX_PREFS_VERSION,
@@ -11873,7 +11903,8 @@
       document.querySelectorAll('#br-main input[type="checkbox"]').forEach((el) => {
         if (el.id && !togglePreferenceIsSessionOnly(el.id)) {
           const stem = el.id.startsWith("br-toggle-stem-") ? el.id.slice("br-toggle-stem-".length) : null;
-          prefs.toggles[el.id] = el.id === "br-toggle-voice" ? savedSinger ?? el.checked : drumTurnsSession?.mix[stem] ?? el.checked;
+          prefs.toggles[el.id] = el.id === "br-toggle-voice" ? savedSinger ?? el.checked
+            : linkedStemPrefs?.toggles?.[stem] ?? drumTurnsSession?.mix[stem] ?? el.checked;
         }
       });
       // Don't let a band with a fixed palette (HAZAMA) leak its palette-driven
@@ -12907,16 +12938,7 @@
     // `mix=karaoke` is an explicit, session-only deep link. Apply it after
     // saved prefs so a stale local vocal toggle cannot override the requested
     // 01/02 human-take lane. It is intentionally not persisted.
-    if (currentMode === "stems" && directKaraokeRequested()) {
-      setStemKaraokeActive(true);
-    }
-    const linkedMix = new URLSearchParams(window.location.search).get("mix");
-    if (currentMode === "stems" && (linkedMix === "drums-only" || linkedMix === "minus-drums")) {
-      setOriginalMastering("blend");
-      applyStemPracticePart(linkedMix === "drums-only" ? "drums-only" : "drums");
-    }
-    if (linkedMix === "dub" &&
-        humanFlyDubSupported() && currentMode === "stems") setOriginalMastering("dub", true);
+    applyLinkedStemMix(new URLSearchParams(window.location.search).get("mix"));
     window.dispatchEvent(new CustomEvent("band-room:transport-ready", { detail: {
       drumLeadInSecond,
       rehearseDrums,
@@ -12926,7 +12948,9 @@
         position: state.started ? playbackContentElapsedSec() : state.pendingSeekOffsetSec,
         duration: playbackDurationSec(),
         drumLoop: drumRehearsalLoop(),
-        mix: shareableStemMix()
+        mix: shareableStemMix(),
+        mastering: currentMode === "stems" ? originalMastering : null,
+        practice: currentMode === "stems" ? selectedStemPracticePart(drumTurnsSession?.mix) : null
       }),
       seek: seconds => {
         if (bootSong && !state.started && !state.starting && !state.pendingSeekOffsetSec) seekToPlaybackSecond(seconds);

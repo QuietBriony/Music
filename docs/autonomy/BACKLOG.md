@@ -689,6 +689,11 @@ Claude と Codex が同時に回す前提。item の取り合いと shared file 
 
 ## Done
 
+### BL-055 — 各アプリの試聴から同じ場所へ戻る、Namimaの景色と応答 ✅ 2026-12-20
+- repo: stack / scope: cross-repo / agent: codex / status: done
+- source: 本人の景色の違い、音と余韻、全体でのフィードバック統合の希望。
+- detail: 既存Listenと試聴メモで、演奏先・残す点・調整・再生不具合を区別。調整と不具合を一件ずつ確認し、必要な感想を手動で渡せる。Namimaは5景色で応答の音程と間を変えた。FMの音声経路と和音の発音判定を修正。実機の聴感は別途、[一巡の手順](../cross-repo-listening-review-round.md)へ。
+
 ### BL-052 — 旧試作の正式archiveと既存入口の用途別統合 ✅ 2026-10-01
 - repo: stack / scope: docs / GitHub archive settings
 - source: 本人「半端な分は統合して整理やアーカイブしてっていいよ」

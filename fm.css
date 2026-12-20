@@ -907,11 +907,14 @@ body[data-fm-genre="piano"]   #mandala-container { --ident-hue: -20deg; --ident-
 }
 
 .fm-app-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-size: 11px;
   letter-spacing: 0.24em;
   color: var(--text-sub);
   text-decoration: none;
-  opacity: 0.55;
+  opacity: 0.8;
   transition: opacity 0.3s;
   text-transform: lowercase;
 }

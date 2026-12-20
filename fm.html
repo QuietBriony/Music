@@ -7,7 +7,7 @@
   <meta name="description" content="Hazama FM — generative focus radio powered by the UCM Mandala Engine. Press start and listen for hours." />
 
     <link rel="stylesheet" href="style.css?v=fm-28" />
-  <link rel="stylesheet" href="fm.css?v=fm-54" />
+  <link rel="stylesheet" href="fm.css?v=fm-55" />
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest" />
@@ -22,15 +22,18 @@
 
   <script src="https://unpkg.com/tone@14.8.49/build/Tone.js"></script>
   <script>
-    // BL-022 fix 2 — 放送モード context。fm.html はラジオ用途で低レイテンシ不要:
-    // latencyHint "playback" で出力バッファを広げ、lookAhead 0.3s で scheduler の
-    // 先読み余裕を増やし、同時起動音の CPU スパイク時の音詰まりに耐える。
-    // index.html (rig) はタップ楽器なので従来の interactive context のまま。
-    // engine.js より先 (defer 群より前) に走るので、全 Tone ノードがこの context 上に乗る。
+    // Tone 14.8.49 binds Tone.context and Tone.Transport when the bundle loads.
+    // Replacing the context afterwards splits instruments, clock and stream taps
+    // between two graphs. Keep FM's lookahead on the original clock.
     (function () {
       try {
-        if (typeof Tone === "undefined" || typeof Tone.setContext !== "function" || typeof Tone.Context !== "function") return;
-        Tone.setContext(new Tone.Context({ latencyHint: "playback", lookAhead: 0.3 }));
+        if (typeof Tone === "undefined" || typeof Tone.getContext !== "function") return;
+        const clock = Tone.getContext();
+        const interval = clock.updateInterval;
+        clock.lookAhead = 0.3;
+        // Tone's lookAhead setter also changes its tick interval. Keep the
+        // original cadence so that the larger scheduling window stays useful.
+        clock.updateInterval = interval;
         window.__HAZAMA_BROADCAST_CONTEXT = true;
       } catch (error) {
         console.warn("[HazamaFM] broadcast context unavailable, using default:", error);
@@ -46,12 +49,12 @@
        the heavy CDN scripts + checkpoint (~5 MB) are fetched lazily on
        first click of #fm-ai-fill so page load stays light. -->
   <script src="audio/ai-fills.js?v=fm-71" defer></script>
-  <script src="audio/music-stack-routing.js?v=fm-119" defer></script>
-  <script src="audio/music-focus-modulation.js?v=fm-119" defer></script>
-  <script src="audio/music-recorder.js?v=fm-119" defer></script>
-  <script src="audio/music-packet.js?v=fm-119" defer></script>
-  <script src="audio/music-hazama-feedback.js?v=fm-119" defer></script>
-  <script src="engine.js?v=fm-119" defer></script>
+  <script src="audio/music-stack-routing.js?v=fm-120" defer></script>
+  <script src="audio/music-focus-modulation.js?v=fm-120" defer></script>
+  <script src="audio/music-recorder.js?v=fm-120" defer></script>
+  <script src="audio/music-packet.js?v=fm-120" defer></script>
+  <script src="audio/music-hazama-feedback.js?v=fm-120" defer></script>
+  <script src="engine.js?v=fm-120" defer></script>
   <script src="fm.js?v=fm-72" defer></script>
   <style>
     .share-link-button{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:1200;min-height:30px;border:1px solid rgba(210,235,255,.28);border-radius:999px;background:rgba(4,14,24,.46);color:rgba(230,245,255,.78);font:11px/1 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.08em;padding:0 9px;cursor:pointer;opacity:.66;backdrop-filter:blur(8px)}
@@ -220,6 +223,7 @@
       <a class="fm-app-link" href="index.html">full mixer →</a>
       <a class="fm-app-link" id="fm-band-room-link" href="band-room.html?from=fm">band room →</a>
       <a class="fm-app-link" id="fm-drum-floor-link" href="https://quietbriony.github.io/drum-floor/?from=fm">drum floor →</a>
+      <a class="fm-app-link" href="https://music-stack.pages.dev/lyric-lab.html?tool=hazama-fm#listen-notes" target="_blank" rel="noopener noreferrer">試聴メモ ↗</a>
     </nav>
   </main>
 

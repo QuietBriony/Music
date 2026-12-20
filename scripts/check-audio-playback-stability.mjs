@@ -175,4 +175,38 @@ assert.equal(triggered.length, 1, "Released tails still count against the ceilin
 boundedPad.activeVoices = 19;
 boundedPad.triggerAttackRelease(["D3", "F3", "A3", "C4"], "1n", 13);
 assert.equal(triggered.length, 2, "A later chord plays after voice pressure falls");
-console.log("Audio playback stability checks passed: clock, STOP cleanup, genre rooms, ambient restart, pinned samples and pad admission");
+// A PolySynth hasn't allocated the two future attacks when they are
+// requested. Running their admission in clock order prevents a split chord.
+const guardState = engine.slice(engine.indexOf("const ToneScheduleGuard ="), engine.indexOf("function currentToneContextTime"));
+const jobs = [], heard = [];
+let clock = 1;
+const delayedPad = {
+  activeVoices: 20, maxPolyphony: 24, now: () => clock,
+  context: { setTimeout: (fn, delay) => jobs.push({fn, at:clock + delay}) },
+  triggerAttackRelease(notes, duration, at, velocity) {
+    heard.push([notes, duration, at, velocity]);
+    this.activeVoices += notes.length;
+    return this;
+  }
+};
+const delayed = vm.createContext({...guardSandbox, pad:delayedPad});
+vm.runInContext(`${guardState}\n${guardSource}\n${padGuardCall}`,delayed);
+const tick = () => { const job = jobs.shift(); clock = job.at; job.fn(); };
+const chord = ["D3","F3","A3"];
+assert.equal(delayedPad.triggerAttackRelease(chord,"1n",1.015,0.075),delayedPad);
+delayedPad.triggerAttackRelease(chord,"2n",1.025,0.08);
+assert.equal(heard.length,0);
+tick(); tick();
+assert.deepEqual(heard,[[chord,"1n",1.015,0.075]]);
+delayedPad.triggerAttackRelease(chord,"2n",1.045,0.08);
+delayedPad.activeVoices = 16;
+tick();
+assert.equal(heard.length,2,"Freed tails make space at the actual attack");
+delayedPad.triggerAttackRelease(chord,"2n",1.065,0.08);
+vm.runInContext("resetToneScheduleGuard()",delayed);
+tick();
+assert.equal(heard.length,2,"STOP or a fresh start cancels pending chords");
+delayedPad.triggerAttackRelease(chord,"2n",clock,0.08);
+assert.equal(heard.length,3,"An on-time chord is immediate");
+assert.equal(jobs.length,0);
+console.log("Audio playback stability checks passed: clock, STOP cleanup, genre rooms, ambient restart, pinned samples and deferred chord admission");

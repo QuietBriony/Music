@@ -1,4 +1,10 @@
-# Band Room - Changelog (v65 -> v470 compact)
+# Band Room - Changelog (v65 -> v471 compact)
+
+## v471 — 2026-12-20
+
+Hazama FMで時計と楽器が別の音声処理に分かれ、録音用とバックグラウンド用の二経路が接続できない問題を修正。FMの先読みは0.3秒のまま、既存のToneの時計を共有します。Coreと共有のパッド・ピアノは、先読みの範囲に入ったときに和音が収まるかを判定。24音の上限を保ち、停止をまたぐ予約を破棄します。
+
+「試聴メモ」からTabascoの7曲と聴き方を引き継ぎ、比較位置を固定したときだけそこに戻れます。Dubと調和、ドラムの練習、AI再現の演奏と歌の選択も区別します。調整したい音と再生の不具合は一件ずつ聴き直し、残したい音と一緒にコピーできます。端末の演奏データや歌詞、SYNCは渡しません。再生やミックスは従来どおり。共通PWA hazama-fm-v471。
 
 ## v470 — 2026-12-16
 
@@ -231,7 +237,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v470. Latest Band Room runtime change: v470 (open matching lyrics from the selected song). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v471. Latest Band Room runtime change: v471 (revisit listening notes for a selected track and pinned time). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

@@ -17,19 +17,25 @@ const sourceHref = ({ repo, path }) => `https://github.com/QuietBriony/${repo}/b
 function listeningOptions(catalog) {
   const tools = new Map(catalog.tools.map(tool => [tool.id, tool]));
   const seen = new Set();
-  const option = (href, label, pathId = "") => {
+  const option = (href, label, toolId, pathId = "") => {
     const url = new URL(href, catalog.public_navigation.bookmark).href;
     if (seen.has(url)) return "";
     seen.add(url);
-    return `<option value="${escapeHtml(url)}" data-path="${escapeHtml(pathId)}">${escapeHtml(label)}</option>`;
+    return `<option value="${escapeHtml(url)}" data-path="${escapeHtml(pathId)}" data-tool="${escapeHtml(toolId)}">${escapeHtml(label)}</option>`;
   };
   const group = (name, options) => `<optgroup label="${escapeHtml(name)}">${options.join("")}</optgroup>`;
-  const paths = catalog.public_navigation.play_paths.map(path => group(path.title, path.steps.map(step =>
-    option(step.href || tools.get(step.tool_id).href, step.label, path.id)
-  )));
+  const paths = catalog.public_navigation.play_paths.map(path => group(path.title, path.steps.flatMap(step => {
+    const tool = tools.get(step.tool_id);
+    const first = option(step.href || tool.href, step.label, tool.id, path.id);
+    const scenes = Object.entries(tool.listening_scenes || {}).map(([id, title]) =>
+      option(`${tool.href}?scene=${id}`, `${tool.title}・${title}`, tool.id, path.id));
+    const radio = tool.radio_href ? option(tool.radio_href,"Chill・ピアノラジオ",tool.id,path.id) : "";
+    const variant = step.listening_variant;
+    return [first, ...scenes, radio, variant ? option(variant.href, variant.label, tool.id, path.id) : ""];
+  })));
   const rest = catalog.public_navigation.groups.flatMap(group => group.tool_ids).map(id => {
     const tool = tools.get(id);
-    return option(tool.href, tool.title);
+    return option(tool.href, tool.title, id);
   });
   return [...paths, group("アプリ全体", rest)].join("\n");
 }
@@ -44,11 +50,11 @@ ${navigation.play_paths.map(path => `    <article class="play-path" data-play-pa
       <details><summary>曲・使い方</summary>
         <p>${escapeHtml(path.first)}</p>
         <div class="path-actions">${path.steps.slice(1).map(step => `<a href="${escapeHtml(stepHref(step))}">${escapeHtml(step.label)} <span aria-hidden="true">→</span></a>`).join("")}</div>
-        <a class="mini-link" href="lyric-lab.html?listen=${escapeHtml(path.id)}#listen-notes">このジャンルの試聴メモ →</a>
+        <a class="mini-link" href="https://music-stack.pages.dev/lyric-lab.html?listen=${escapeHtml(path.id)}#listen-notes">このジャンルの試聴メモ →</a>
       </details>
     </article>`).join("\n")}
   </div>
-  <p class="keep-moment"><a href="lyric-lab.html#listen-notes">試聴メモを開く</a>　気に入った音や直したい箇所を残して、同じ曲を聴き直せます。</p>
+  <p class="keep-moment"><a href="https://music-stack.pages.dev/lyric-lab.html#listen-notes">試聴メモ・聴き直す</a>　残したい音と直したい所を分けて記録。同じ曲や景色に戻れます。</p>
 </div>
 <h2 id="public-tools">アプリ一覧</h2>
 ${navigation.groups.map((group) => `<div class="public-box" data-public-box="${escapeHtml(group.id)}">
@@ -73,7 +79,9 @@ export function renderPublicMarkdown(catalog) {
 
 ${navigation.play_paths.map(path => `- **${mdText(path.title)}** — ${mdText(path.feel)} ${mdText(path.first)} ${path.steps.map(step => `[${mdText(step.label)}](${docHref(step.href || catalog.tools.find(tool => tool.id === step.tool_id).href)})`).join(" → ")}`).join("\n")}
 
-[試聴メモ](../lyric-lab.html#listen-notes)で聴いた曲や画面を選び、残したい音や直したい箇所を記録します。改善後は同じメモから曲を開き、聴き直した感想を追記できます。
+[試聴メモ](../lyric-lab.html#listen-notes)で「残したい」「調整したい」「再生の不具合」を書き分けます。後ろの二つは「聴き直す」に並び、聴き直してから一件ずつ確認済みにできます。感想を共有するときだけ、内容を確認してコピーしてください。
+
+Namimaからは景色と映像、Band RoomのTabascoからは曲・聴き方・自分で固定した位置を引き継ぎます。Human FlyのDubと調和、ドラムだけとドラム抜き、AI再現の「楽器を再演」と「譜面だけ」を別々に聴き直せます。演奏そのものや細かなミキサー設定は保存しません。リンクを開いてから自分で再生します。
 
 ${navigation.groups.map((group) => `### ${mdText(group.title)}
 
@@ -131,7 +139,10 @@ export function replaceBlock(text, block, begin = BEGIN, finish = END) {
 }
 
 export function guideTargets(catalog) {
+  const tracks = JSON.parse(readFileSync(resolve(ROOT, "presets/bands.json"), "utf8")).bands.tabasco.songs;
+  const songs = Object.fromEntries(tracks.map(song => [song.id, [song.title, song.original_mix.duration_s]]));
   return [
+    { path: "lyric-notebook-model.js", block: `  const listeningTracks = ${JSON.stringify(songs, null, 2).replaceAll("\n", "\n  ")};`, begin: "  // listening-tracks:begin", end: "  // listening-tracks:end" },
     { path: "lyric-lab.html", block: listeningOptions(catalog), begin: "<!-- listening-options:begin -->", end: "<!-- listening-options:end -->" },
     { path: "listen.html", block: renderHtml(catalog) },
     { path: "docs/MUSIC-STACK-SYSTEM-MANUAL.md", block: renderMarkdown(catalog) },

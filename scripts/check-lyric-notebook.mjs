@@ -12,18 +12,151 @@ class Element {
   style = {setProperty() {}}; value = ""; textContent = ""; children = []; hidden = false; dataset = {}; parentElement = {};
   append(...els) { this.children.push(...els); }
   replaceChildren(...els) { this.children = els; }
-  addEventListener() {} focus() {} click() {} removeAttribute() {} setAttribute() {}
+  addEventListener() {} focus() {} click() {} scrollIntoView() {} removeAttribute() {} setAttribute() {}
 }
-function harness(storage = new Map(), hash = "#shelf") {
+function harness(storage = new Map(), hash = "#shelf", search = "") {
   const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
+  const route = elements["ll-listen-route"];
+  route.options = route.children;
+  route.append = (o) => {
+    Object.defineProperty(o,"selected",{set:() => {route.selectedOptions=[o];}});
+    route.options.push(o);
+    if (!route.selectedOptions) o.selected=true;
+  };
+  for (const [,url,path,tool,label] of html.matchAll(/<option value="([^"]+)" data-path="([^"]*)" data-tool="([^"]+)">([^<]+)/g)) {
+    route.append({value:url.replaceAll("&amp;","&"),dataset:{path,tool},textContent:label});
+  }
   const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) };
+  const listeners = {};
   const context = vm.createContext({ console, crypto: webcrypto, Date, Intl, URL, URLSearchParams, Blob, setTimeout,
-    navigator: {}, localStorage, location: { hash }, history: { replaceState() {} },
-    window: { addEventListener() {}, scrollTo() {}, confirm: () => true },
+    navigator: {}, localStorage, location: { hash, search }, history: { replaceState() {} },
+    window: { addEventListener(name,fn) { listeners[name]=fn; }, scrollTo() {}, confirm: () => true },
     document: { getElementById: id => { assert.ok(elements[id], `missing #${id}`); return elements[id]; }, createElement: () => new Element(), querySelectorAll: () => [] }
   });
   vm.runInContext([model, readFileSync("lyric-flow.js","utf8"), readFileSync("lyric-flow-panel.js","utf8"), readFileSync("lyric-singing.js","utf8"), client].join("\n"), context);
-  return { elements, context, storage, run: code => vm.runInContext(code, context) };
+  return { elements, context, storage, listeners, run: code => vm.runInContext(code, context) };
+}
+// The same notebook is used from every app. Fresh links select a bookmark
+// without saving, opening a draft, or feeding device state into its URL.
+const memo = (search,storage) => harness(storage,"#listen-notes",search);
+const oldArrangement = "https://music-stack.pages.dev/band-room.html?band=tabasco&song=human-fly&mode=stems#br-acid-live";
+assert.equal(memo("?listen=dub").run(`listeningLink(${JSON.stringify(oldArrangement)})`)?.value, oldArrangement);
+const gardenQuery = "?listen=water&scene=garden_morning&view=orbit&trace=local&token=private";
+const garden = memo(gardenQuery);
+const bookmark = "https://quietbriony.github.io/namima/?scene=garden_morning&view=orbit";
+assert.equal(garden.elements["ll-listen-try"].href,bookmark);
+assert.equal(garden.storage.size,0);
+garden.run("openListeningNote()");
+assert.equal(garden.elements["ll-listen-replay"].href,bookmark);
+assert.match(garden.elements["ll-note"].placeholder,/指を離した/);
+const record = async (h,kind,text) => {
+  h.elements["ll-listen-kind"].value=kind;
+  h.elements["ll-note"].value=text;
+  await h.run("addNote({preventDefault(){}})");
+};
+const known = memo("?tool=band-room&band=tabasco&song=under-the-moon&mode=synth&t=172&cue=1");
+assert.match(known.elements["ll-listen-selection"].textContent,/Under the Moon.*AI再現.*2:52/);
+const compare = new Map();
+for (const [mode,variant,title] of [
+  ["original","master=live","ライブ補正"], ["original","master=original","元の仮ミックス"],
+  ["stems","mix=minus-bass","ベース抜き"], ["stems","mix=minus-guitar","ギターほか抜き"],
+  ["stems","mix=dub","Dub"], ["stems","mix=blend","調和ミックス"],
+  ["stems","mix=drums-only","ドラムだけ"], ["stems","mix=minus-drums","ドラム抜き"],
+  ["stems","mix=karaoke","歌抜き"], ["stems","mix=live","以前のライブ設定"], ["stems","mix=dense","厚め"],
+  ["synth","guitar=score&vocal=resynth","楽器を再演・再合成の歌"], ["synth","arrangement=score","譜面だけ"]
+]) {
+  const params = "band=tabasco&song=human-fly&mode="+mode+"&t=53&cue=1&"+variant;
+  const version = memo("?listen=live&tool=band-room&"+params+"&trace=private&solo=1&file=secret", compare);
+  version.run("openListeningNote()");
+  assert.ok(version.elements["ll-work-title"].textContent.includes(title));
+  assert.equal(version.elements["ll-listen-replay"].href,"https://music-stack.pages.dev/band-room.html?"+params);
+  if (variant==="mix=dub") assert.match(version.elements["ll-note"].placeholder,/エコー/);
+  assert.equal(version.run("state.working.result.notes.length"),0,"Distinct mixes must not reuse the previous notes");
+  await record(version,"adjust",title);
+}
+assert.equal(memo(gardenQuery,compare).run("state.library.length"),13);
+for(const query of ["hey&mode=stems&mix=dub","tabasco&mode=synth&vocal=resynth","hey&mode=stems&mix=constructor","human-fly&mode=original&mix=dub&vocal=resynth"]) {
+  assert.doesNotMatch(memo("?tool=band-room&band=tabasco&song="+query).elements["ll-listen-try"].href,/mix=|vocal=/);
+}
+assert.doesNotMatch(memo("?tool=band-room&band=tabasco&song=hey&mode=synth&cue=1&t=304.99").elements["ll-listen-try"].href,/cue=|&t=/);
+const shared=new Map();
+const a=memo(gardenQuery,shared), b=memo("?tool=drum-floor",shared);
+a.run("openListeningNote()");
+await record(a,"adjust","庭を少し遠く");
+// A delayed storage event must not let an old tab overwrite a new entry.
+b.run("openListeningNote()");
+await record(b,"playback","キックの頭");
+a.listeners.storage({key:a.run("NOTEBOOK_KEY")});
+assert.match(a.run("listeningReport()"),/キックの頭/);
+await record(a,"keep","葉っぱ");
+assert.equal(memo(gardenQuery,shared).run("state.library.length"),2);
+const c=memo(gardenQuery,shared);
+c.run("openListeningNote()");
+await record(a,"adjust","今の余韻");
+c.elements["ll-note"].value="まだ送っていない文";
+c.run("markDirty()");
+await c.run("addNote({preventDefault(){}})");
+assert.match(c.elements["ll-saved-state"].textContent,/別の画面/);
+assert.equal(c.elements["ll-note"].value,"まだ送っていない文");
+assert.match(memo(gardenQuery,shared).run("listeningReport()"),/今の余韻/);
+c.elements["ll-sync-token-main"].value="fixture";
+let pushes=0;
+c.context.fetch=async()=>{pushes++;return {ok:true}};
+assert.equal(await c.run("cloudPush()"),false);
+assert.equal(pushes,0,"Do not post a superseded local copy");
+await record(garden,"keep","余韻を残す");
+await record(garden,"note","個人的な感想");
+await record(garden,"adjust","返事は遠く");
+await record(garden,"playback","復帰で無音");
+assert.match(garden.elements["ll-listen-count"].textContent,/2件/);
+garden.run("state.library.push({id:'poem',title:'詩',result:{final:'秘密',notes:[{text:'詩の追記',listeningKind:'adjust'}]}})");
+garden.elements["ll-listen-kind"].value="keep";
+garden.elements["ll-note"].value="未送信の書きかけ";
+garden.run("markDirty()");
+await garden.run("markListeningCheck(state.working.result.notes[2].id)");
+assert.equal(garden.elements["ll-note"].value,"未送信の書きかけ");
+assert.equal(garden.elements["ll-listen-kind"].value,"keep");
+assert.match(garden.elements["ll-listen-count"].textContent,/1件/);
+const report=garden.run("listeningReport()");
+assert.match(report,/余韻を残す/);assert.match(report,/復帰で無音/);
+assert.doesNotMatch(report,/秘密|詩の追記|個人的|未送信|返事は遠く|token|trace/);
+assert.equal(garden.run("NB.listeningQueue(state.library,false).length"),1);
+const reopenedGarden=memo(gardenQuery,new Map(garden.storage));
+reopenedGarden.context.window.confirm=()=>{throw Error("Returning to the same scene must resume the draft");};
+reopenedGarden.run("openListeningNote()");
+assert.equal(reopenedGarden.elements["ll-note"].value,"未送信の書きかけ");
+assert.equal(reopenedGarden.elements["ll-listen-kind"].value,"keep");
+await reopenedGarden.run("markListeningCheck(state.working.result.notes[3].id)");
+assert.equal(reopenedGarden.run("listeningReport()"),"");
+await reopenedGarden.run("markListeningCheck(state.working.result.notes[2].id)");
+assert.match(reopenedGarden.run("listeningReport()"),/返事は遠く/);
+const otherScene=memo("?listen=water&scene=soft_sleep",new Map(garden.storage));
+otherScene.context.window.confirm=()=>false;
+otherScene.run("openListeningNote()");
+assert.equal(otherScene.run("state.resume.note"),"未送信の書きかけ");
+const band=memo("?tool=band-room&band=tabasco&song=hey&mode=stems&t=59.3&cue=1&token=private&loopStart=7");
+band.run("openListeningNote()");
+assert.equal(band.elements["ll-listen-replay"].href,"https://music-stack.pages.dev/band-room.html?band=tabasco&song=hey&mode=stems&t=59.3&cue=1");
+assert.match(band.elements["ll-work-title"].textContent,/Hey.*0:59.3/);
+await record(band,"adjust","打感");
+const recheck = memo("?tool=band-room&band=tabasco&song=hey&mode=stems&t=59.3&cue=1",new Map(band.storage));
+recheck.run("openListeningNote()");
+assert.equal(recheck.run("state.working.result.notes[0].text"),"打感");
+for(const url of [bookmark+"&token=bad","https://example.test/?scene=garden_morning","javascript:alert(1)",band.elements["ll-listen-replay"].href+"&trace=hidden"]) {
+  assert.equal(band.run(`listeningLink(${JSON.stringify(url)})`),null);
+}
+assert.equal(band.run("NB.bandBookmark(new URLSearchParams('band=tabasco&song=__proto__&mode=original'))"),null);
+for(const time of ["-1","1000","a","Infinity","500"]) {
+  assert.doesNotMatch(memo("?tool=band-room&band=tabasco&song=hey&mode=synth&cue=1&t="+time).elements["ll-listen-try"].href,/cue=|&t=/);
+}
+for (const [q,path] of [["chill","/chill/session.html"],["chill&page=radio","/chill/"],["drum-floor","/drum-floor/"],["desk","/openclaw/"],["core-rig","/index.html"],["hazama-fm","/fm.html"],["practice","/practice/index.html"]]) {
+  assert.equal(new URL(memo("?tool="+q).elements["ll-listen-try"].href).pathname,path);
+}
+for (const song of JSON.parse(readFileSync("presets/bands.json","utf8")).bands.tabasco.songs) {
+  for (const mode of ["original","stems","synth"]) {
+    const query="band=tabasco&song="+song.id+"&mode="+mode+"&t=0&cue=1";
+    assert.equal(memo("?tool=band-room&"+query).elements["ll-listen-try"].href,"https://music-stack.pages.dev/band-room.html?"+query);
+  }
 }
 // The singing tools do not fetch linked audio, capture the microphone or edit the cloud directly.
 assert.doesNotMatch(readFileSync("lyric-singing.js", "utf8"), /getUserMedia|MediaRecorder|fetch\s*\(|XMLHttpRequest|sendBeacon|innerHTML/);
@@ -293,4 +426,4 @@ delete draft.baseUpdatedAt;
 assert.equal((await post(draft)).status, 409, "legacy old timestamp cannot replace newer row");
 assert.equal((await post({ ...draft, updatedAt: "2099-01-01T00:00:00.000Z" })).status, 409, "legacy clients must refresh before updating existing records");
 assert.equal(JSON.parse(db.rows[0].result_json).final, "new");
-console.log("Lyric notebook: preservation, resume, quota, selective sync and SQLite concurrency passed");
+console.log("Lyric notebook: bookmarks, review, multiple tabs, preservation, resume, quota, selective sync and SQLite concurrency passed");

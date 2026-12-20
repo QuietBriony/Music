@@ -98,16 +98,20 @@ function validate(data) {
     for (const step of path.steps) {
       assert.ok(publicIds.has(step.tool_id), `Play path must use an existing public app: ${step.tool_id}`);
       assert.ok(typeof step.label === "string" && step.label.trim());
-      if (step.href) {
-        safeHref(step.href);
+      if (step.listening_variant) {
+        assert.ok(typeof step.listening_variant.label === "string" && step.listening_variant.label.trim());
+        assert.ok(step.listening_variant.href);
+      }
+      for (const href of [step.href, step.listening_variant?.href].filter(Boolean)) {
+        safeHref(href);
         const tool = data.tools.find(tool => tool.id === step.tool_id);
         const base = "https://music-stack.pages.dev/";
-        const destination = new URL(step.href, base);
+        const destination = new URL(href, base);
         const canonical = new URL(tool.href, base);
         assert.equal(destination.origin + destination.pathname, canonical.origin + canonical.pathname, "Play paths may vary a known app query, not invent a destination");
-        if (!step.href.startsWith("https://") && destination.hash) {
-          const page = step.href.split(/[?#]/)[0];
-          assert.ok(read(page).includes(`id="${destination.hash.slice(1)}"`), `Missing play panel: ${step.href}`);
+        if (!href.startsWith("https://") && destination.hash) {
+          const page = href.split(/[?#]/)[0];
+          assert.ok(read(page).includes(`id="${destination.hash.slice(1)}"`), `Missing play panel: ${href}`);
         }
       }
     }
@@ -142,17 +146,38 @@ for (const target of guideTargets(catalog)) {
 
 // Each listening return route must come from an existing public performance link.
 const notebook = read("lyric-lab.html");
-const options = [...notebook.matchAll(/<option value="([^"]+)" data-path="([^"]*)">/g)];
+for (const [page,tool] of [["index.html","core-rig"],["fm.html","hazama-fm"]]) {
+  assert.ok(read(page).includes(`href="https://music-stack.pages.dev/lyric-lab.html?tool=${tool}#listen-notes" target="_blank" rel="noopener noreferrer"`));
+}
+const options = [...notebook.matchAll(/<option value="([^"]+)" data-path="([^"]*)" data-tool="([^"]+)">/g)];
 const expected = new Set();
 const publicHref = id => catalog.tools.find(tool => tool.id === id).href;
 const canonical = href => new URL(href, catalog.public_navigation.bookmark).href;
 for (const path of catalog.public_navigation.play_paths) {
-  for (const step of path.steps) expected.add(canonical(step.href || publicHref(step.tool_id)));
-  assert.ok(html.includes(`lyric-lab.html?listen=${path.id}#listen-notes`));
+  for (const step of path.steps) {
+    expected.add(canonical(step.href || publicHref(step.tool_id)));
+    if (step.listening_variant) expected.add(canonical(step.listening_variant.href));
+  }
+  assert.ok(html.includes(`https://music-stack.pages.dev/lyric-lab.html?listen=${path.id}#listen-notes`));
   assert.ok(options.some(([, , group]) => group === path.id));
 }
 for (const group of catalog.public_navigation.groups) {
   for (const id of group.tool_ids) expected.add(canonical(publicHref(id)));
+}
+const scenes = catalog.tools.find(tool => tool.id === "namima").listening_scenes;
+const radio = catalog.tools.find(tool => tool.id === "chill").radio_href;
+assert.equal(radio, new URL(".",publicHref("chill")).href);
+expected.add(radio);
+assert.deepEqual(Object.keys(scenes).sort(), ["family_room","garden_morning","soft_sleep","transparent_evening","water_day"]);
+for (const [scene,label] of Object.entries(scenes)) {
+  expected.add(`${publicHref("namima")}?scene=${scene}`);
+  const app = resolve(ROOT,"../namima/index.html");
+  if (existsSync(app)) assert.ok(readFileSync(app,"utf8").includes(`<option value="${scene}">${label}</option>`));
+}
+for (const [, href, , id] of options) {
+  const selected = new URL(href.replaceAll("&amp;", "&")), tool = new URL(canonical(publicHref(id)));
+  if (id === "chill" && selected.href === radio) continue;
+  assert.equal(selected.origin + selected.pathname, tool.origin + tool.pathname);
 }
 assert.equal(options.length, expected.size);
 assert.deepEqual(new Set(options.map(([, value]) => value.replaceAll("&amp;", "&"))), expected);
@@ -196,6 +221,7 @@ for (const mutate of [
   (data) => { data.public_navigation.play_paths[0].steps[0].tool_id = "unknown-app"; },
   (data) => { data.public_navigation.play_paths[0].steps[0].href = "https://music-stack.pages.dev/new-portal.html"; },
   (data) => { data.public_navigation.play_paths[0].steps[0].href = "band-room.html#missing-panel"; },
+  (data) => { data.public_navigation.play_paths.find(path => path.id === "dub").steps[0].listening_variant.href = "band-room.html#missing-panel"; },
   (data) => { data.public_navigation.play_paths.push(data.public_navigation.play_paths[0]); }
 ]) {
   const fixture = structuredClone(catalog);

@@ -1,5 +1,17 @@
 # Listening Feedback Backlog
 
+## 2026-12-20　次に聴き比べるところ
+
+| 場所 | 残したい音 | 次の判断 |
+| --- | --- | --- |
+| [朝の庭](https://quietbriony.github.io/namima/?scene=garden_morning)と夕方 | タッチの気持ちよさと間 | 跳ねる二音と降りる二音を区別できるか。指を離したあとの余韻も聴く。 |
+| [Under the Moonの2:52](../band-room.html?band=tabasco&song=under-the-moon&mode=original&t=172&cue=1) | 歌が先に立ち、四人の音が一つになる感じ | 同じ位置でAI再現へ。ギターの伸び、ベースとキックの入りを原音と比べる。 |
+| Human Flyの0:53で[調和](../band-room.html?band=tabasco&song=human-fly&mode=stems&t=53&cue=1&mix=blend)と[Dub](../band-room.html?band=tabasco&song=human-fly&mode=stems&t=53&cue=1&mix=dub) | 低音の芯とドラムの勢い | 声とギターを引いたあとも、反響が次の展開をつくっているか。 |
+| [Chill](https://quietbriony.github.io/chill/session.html)と[Drum Floor](https://quietbriony.github.io/drum-floor/) | ピアノの余白、打音の輪郭 | 片方ずつ鳴らす。ベースの有無で変わる間、テンポ変更や停止の後の残音を分けて確認。 |
+| [FM](../fm.html)と[Core](../index.html) | 自走する展開と手で変える楽しさ | 場面転換で音量が飛ばないか、戻ってから再生が重くないか。 |
+
+試聴の着眼点であり、実機での合否は未判定。本人が共有した内容を受けて更新する。
+
 全体の巡回は[試聴の手順](cross-repo-listening-review-round.md)へ。Human Flyのパート別はiPhoneでサンプルレート不一致が報告され、v440で本人が再生を確認した。これは再生開始の解消記録。ミックスの聴感と車載の確認は別に扱う。
 
 This is the working backlog for ear-led Music Stack improvements.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Lyric Lab — 詩を置く</title>
 <meta name="description" content="詩を読み、ひとことを重ね、自分の言葉と音に育てるノート。" />
-<link rel="stylesheet" href="lyric-lab.css?v=notebook-7" />
+<link rel="stylesheet" href="lyric-lab.css?v=notebook-8" />
 <link rel="icon" href="icons/mixer-192.png" />
 <meta name="theme-color" content="#10110f" />
 </head>
@@ -21,17 +21,41 @@
       <button id="ll-new-draft" class="primary" type="button">＋ 言葉を置く</button></div>
     <p class="ll-intro">ひらいて読む。気になる行に、自分の言葉を重ねていく。</p>
     <details id="listen-notes" class="ll-connection">
-      <summary>音楽の試聴メモ</summary>
+      <summary>音楽の試聴メモ <span id="ll-listen-count"></span></summary>
       <label class="ll-field"><span>どの音を聴いた？</span><select id="ll-listen-route">
 <!-- listening-options:begin -->
-<optgroup label="バンド練習"><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=human-fly&amp;mode=original" data-path="live">Human Fly 原音</option><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=190&amp;cue=1&amp;mix=drums-only#br-stems" data-path="live">Human Flyの3:10でドラムを練習</option><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=hey&amp;mode=stems#br-stem-echo" data-path="live">Heyで歌とギターを掛け合う</option></optgroup>
-<optgroup label="ダブ・エコー"><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems#br-acid-live" data-path="dub">Human Fly アレンジ</option><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=electric-sheep&amp;mode=stems#br-stem-echo" data-path="dub">Electric Sheepでリフに返す</option><option value="https://quietbriony.github.io/drum-floor/" data-path="dub">リズムだけを掘る</option></optgroup>
-<optgroup label="テクノ・303"><option value="https://music-private-live-workbench.pages.dev/?stage=techno" data-path="acid">ライブセットを開く</option><option value="https://music-stack.pages.dev/index.html" data-path="acid">音の密度を探る</option><option value="https://music-stack.pages.dev/fm.html" data-path="acid">ラジオに任せる</option></optgroup>
-<optgroup label="静かな音"><option value="https://quietbriony.github.io/namima/" data-path="water">Namimaの水面へ</option><option value="https://quietbriony.github.io/chill/session.html" data-path="water">ピアノでひと息</option></optgroup>
-<optgroup label="アプリ全体"><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=under-the-moon&amp;mode=synth&amp;t=172&amp;cue=1" data-path="">Band Room / ARCB・Tabasco</option><option value="https://music-stack.pages.dev/practice/index.html" data-path="">一音ずつ — ギターと三線</option><option value="https://music-stack.pages.dev/lyric-lab.html" data-path="">Lyric Lab</option><option value="https://music-private-live-workbench.pages.dev/" data-path="">Strudel Live Workbench</option><option value="https://quietbriony.github.io/openclaw/" data-path="">OpenClaw Desk</option></optgroup>
+<optgroup label="バンド練習"><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=human-fly&amp;mode=original" data-path="live" data-tool="band-room">Human Fly 原音</option><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=190&amp;cue=1&amp;mix=drums-only#br-stems" data-path="live" data-tool="band-room">Human Flyの3:10でドラムを練習</option><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=hey&amp;mode=stems#br-stem-echo" data-path="live" data-tool="band-room">Heyで歌とギターを掛け合う</option></optgroup>
+<optgroup label="ダブ・エコー"><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=53&amp;cue=1&amp;mix=dub" data-path="dub" data-tool="band-room">Human Fly · Dub · 0:53</option><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems#br-acid-live" data-path="dub" data-tool="band-room">Human Fly アレンジ</option><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=electric-sheep&amp;mode=stems#br-stem-echo" data-path="dub" data-tool="band-room">Electric Sheepでリフに返す</option><option value="https://quietbriony.github.io/drum-floor/" data-path="dub" data-tool="drum-floor">リズムだけを掘る</option></optgroup>
+<optgroup label="テクノ・303"><option value="https://music-private-live-workbench.pages.dev/?stage=techno" data-path="acid" data-tool="strudel-workbench">ライブセットを開く</option><option value="https://music-stack.pages.dev/index.html" data-path="acid" data-tool="core-rig">音の密度を探る</option><option value="https://music-stack.pages.dev/fm.html" data-path="acid" data-tool="hazama-fm">ラジオに任せる</option></optgroup>
+<optgroup label="静かな音"><option value="https://quietbriony.github.io/namima/?scene=water_day" data-path="water" data-tool="namima">Namima・昼の水面</option><option value="https://quietbriony.github.io/namima/?scene=garden_morning" data-path="water" data-tool="namima">Namima・朝の庭</option><option value="https://quietbriony.github.io/namima/?scene=transparent_evening" data-path="water" data-tool="namima">Namima・透きとおる夕方</option><option value="https://quietbriony.github.io/namima/?scene=family_room" data-path="water" data-tool="namima">Namima・灯りの部屋</option><option value="https://quietbriony.github.io/namima/?scene=soft_sleep" data-path="water" data-tool="namima">Namima・月あかり</option><option value="https://quietbriony.github.io/chill/session.html" data-path="water" data-tool="chill">Chill・ピアノトリオ</option><option value="https://quietbriony.github.io/chill/" data-path="water" data-tool="chill">Chill・ピアノラジオ</option></optgroup>
+<optgroup label="アプリ全体"><option value="https://music-stack.pages.dev/band-room.html?band=tabasco&amp;song=under-the-moon&amp;mode=synth&amp;t=172&amp;cue=1" data-path="" data-tool="band-room">Band Room / ARCB・Tabasco</option><option value="https://music-stack.pages.dev/practice/index.html" data-path="" data-tool="practice">一音ずつ — ギターと三線</option><option value="https://music-stack.pages.dev/lyric-lab.html" data-path="" data-tool="lyric-lab">Lyric Lab</option><option value="https://music-private-live-workbench.pages.dev/" data-path="" data-tool="strudel-workbench">Strudel Live Workbench</option><option value="https://quietbriony.github.io/namima/" data-path="" data-tool="namima">Namima</option><option value="https://quietbriony.github.io/openclaw/" data-path="" data-tool="desk">OpenClaw Desk</option></optgroup>
 <!-- listening-options:end -->
       </select></label>
-      <button type="button" id="ll-listen-open">この音のメモを開く</button>
+      <p id="ll-listen-selection" hidden aria-live="polite"></p>
+      <label id="ll-listen-view-field" class="ll-field" hidden><span>映像</span><select id="ll-listen-view">
+        <option value="water">水の波紋</option><option value="orbit">光の軌道</option>
+      </select></label>
+      <div class="ll-actions">
+        <button type="button" id="ll-listen-open" class="primary">この音のメモを開く</button>
+        <a id="ll-listen-try" target="_blank" rel="noopener noreferrer">聴きにいく ↗</a>
+      </div>
+      <p id="ll-listen-guide" class="ll-help"></p>
+      <section class="ll-revisit" id="ll-revisit" hidden aria-labelledby="ll-revisit-title">
+        <div class="ll-queue-head">
+          <h2 id="ll-revisit-title">聴き直す</h2>
+          <select id="ll-listen-filter" aria-label="試聴メモの絞り込み">
+            <option value="waiting">調整・不具合</option>
+            <option value="all">すべての試聴メモ</option>
+          </select>
+        </div>
+        <div id="ll-listen-queue"></div>
+        <details id="ll-listen-report">
+          <summary>調整点と残したい音をまとめる</summary>
+          <p class="ll-help">未確認の項目がある曲・景色だけをまとめます。下の内容を確認し、必要な部分をコピーしてください。</p>
+          <textarea id="ll-report-text" rows="7" readonly aria-label="コピーする調整点と残したい音"></textarea>
+          <button type="button" id="ll-copy-report">この内容をコピー</button>
+        </details>
+      </section>
     </details>
     <div class="ll-sync-row"><span id="ll-cloud-state-main"></span><button id="ll-cloud-pull-main" type="button">最新を読む</button><button id="ll-cloud-push-main" type="button">未同期を送る</button></div>
     <details id="ll-cloud-settings-main" class="ll-connection">
@@ -130,6 +154,9 @@
       <section class="ll-notes" aria-labelledby="ll-note-heading"><h2 id="ll-note-heading">ひとこと足す</h2>
         <p class="ll-help" id="ll-note-help">言い直し、引っかかった行、浮かんだ音。まとまらないままで。</p>
         <form id="ll-note-form">
+          <label class="ll-field" id="ll-listen-kind-field" hidden><span>聴いてみて</span>
+            <select id="ll-listen-kind"><option value="note">ひとこと</option><option value="keep">残したい</option><option value="adjust">調整したい</option><option value="playback">再生の不具合</option></select>
+          </label>
           <label class="ll-field" id="ll-note-line-field"><span>どこに書く？</span><select id="ll-note-line"><option value="">詩全体に</option></select></label>
           <label class="ll-field"><span class="sr-only">追記する言葉</span><textarea id="ll-note" rows="3" placeholder="今の自分の言葉を、ここに。"></textarea></label>
           <button id="ll-add-note" class="primary" type="submit">追記を残す</button>
@@ -310,10 +337,10 @@
     </details>
   </section>
 </main>
-<script src="lyric-notebook-model.js?v=notebook-3"></script>
+<script src="lyric-notebook-model.js?v=notebook-4"></script>
 <script src="lyric-flow.js?v=2"></script>
 <script src="lyric-flow-panel.js?v=3"></script>
 <script src="lyric-singing.js?v=1"></script>
-<script src="lyric-lab.js?v=notebook-7"></script>
+<script src="lyric-lab.js?v=notebook-8"></script>
 </body>
 </html>

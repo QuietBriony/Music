@@ -32,5 +32,94 @@
     copy.settings = { ...copy.settings, forkedFrom: item.id };
     return copy;
   }
-  root.LyricNotebook = { clone, body, checkpoint, mergeCloud, fork };
+  // listening-tracks:begin
+  const listeningTracks = {
+    "tabasco": [
+      "TABASCO",
+      44.721633
+    ],
+    "hey": [
+      "Hey",
+      304.924444
+    ],
+    "i-got-a-feeling": [
+      "I got a feeling",
+      368.73288
+    ],
+    "under-the-moon": [
+      "Under the Moon",
+      313.330068
+    ],
+    "electric-sheep": [
+      "Electric Sheep",
+      150.093787
+    ],
+    "human-fly": [
+      "Human Fly",
+      239.490612
+    ],
+    "sister": [
+      "Sister",
+      281.286531
+    ]
+  };
+  // listening-tracks:end
+  const listeningModes = { original:"ライブ原音", stems:"パート別・再ミックス", synth:"AI再現" };
+  const listeningMixes = { blend:"調和ミックス", dub:"Dub", live:"以前のライブ設定", dense:"厚め", karaoke:"歌抜き", "drums-only":"ドラムだけ", "minus-drums":"ドラム抜き", "minus-bass":"ベース抜き", "minus-guitar":"ギターほか抜き" };
+  const listeningKinds = { note:"ひとこと", keep:"残したい", adjust:"調整したい", playback:"再生の不具合" };
+  const listeningKind = note => Object.hasOwn(listeningKinds,note?.listeningKind) ? note.listeningKind : "note";
+  const actionable = note => ["adjust","playback"].includes(listeningKind(note));
+  const waiting = note => actionable(note) && !note.checkedAt;
+
+  // Construct a public bookmark from known keys. No arbitrary return URL,
+  // private query, transport state or text ever passes through this function.
+  function bandBookmark(query) {
+    const song = query.get("song"), mode = query.get("mode");
+    if (query.get("band") !== "tabasco" || !Object.hasOwn(listeningTracks,song) || !Object.hasOwn(listeningModes,mode)) return null;
+    const [title,duration] = listeningTracks[song];
+    const params = new URLSearchParams({band:"tabasco",song,mode});
+    const raw = query.get("t");
+    let position = "";
+    if (query.get("cue") === "1" && /^\d{1,3}(?:\.\d{1,6})?$/.test(raw) && Number(raw) <= duration) {
+      const t = Number(raw);
+      params.set("t",String(t)); params.set("cue","1");
+      const s = String(Number((t % 60).toFixed(6))).split(".");
+      position = ` · ${Math.floor(t/60)}:${s[0].padStart(2,"0")}${s[1] ? "."+s[1] : ""}`;
+    }
+    const instrumental = song === "tabasco" || song === "electric-sheep";
+    let version = listeningModes[mode];
+    const master = query.get("master");
+    if (mode === "original" && (master === "live" || master === "original")) {
+      params.set("master",master);
+      version = master === "live" ? "ライブ補正" : "元の仮ミックス";
+    }
+    const mix = query.get("mix");
+    if (mode === "stems" && Object.hasOwn(listeningMixes,mix) && (mix !== "dub" || song === "human-fly")) {
+      params.set("mix",mix);
+      version = instrumental && mix === "karaoke" ? "分離の残りを消音" : listeningMixes[mix];
+    }
+    if (mode === "synth") {
+      if (query.get("arrangement") === "score") {
+        params.set("arrangement","score");
+        version += "・譜面だけ";
+      } else {
+        if (query.get("guitar") === "score") {
+          params.set("guitar","score");
+          version += "・楽器を再演";
+        }
+        if (!instrumental && query.get("vocal") === "resynth") {
+          params.set("vocal","resynth");
+          version += "・再合成の歌";
+        }
+      }
+    }
+    return {value:`https://music-stack.pages.dev/band-room.html?${params}`, label:`${title} · ${version}${position}`, tool:"band-room"};
+  }
+
+  function listeningQueue(items,onlyWaiting=true) {
+    return items.filter(item => item.result?.listeningRoute && Array.isArray(item.result.notes))
+      .map(item => ({item,notes:item.result.notes.filter(note => !onlyWaiting || waiting(note))}))
+      .filter(row => row.notes.length);
+  }
+  root.LyricNotebook = { clone, body, checkpoint, mergeCloud, fork, listeningKinds, listeningKind, actionable, waiting, bandBookmark, listeningQueue };
 })(globalThis);

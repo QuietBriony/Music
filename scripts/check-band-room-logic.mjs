@@ -467,8 +467,8 @@ assert.equal(normalizedDrumFloorSection("verse-1"), "verse");
 
 const migratePrefsForCurrentMix = windowMock.BandRoomTestHooks?.migratePrefsForCurrentMix;
 assert.equal(typeof migratePrefsForCurrentMix, "function", "migratePrefsForCurrentMix should be exposed");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-300-lyric-shelf", "Band Room should expose the current app version");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v470", "Band Room should expose the current user-facing release version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-301-listening-notes", "Band Room should expose the current app version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v471", "Band Room should expose the current user-facing release version");
 assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_STORAGE_SCHEMA_VERSION, 2, "Band Room should expose the current storage schema version");
 const performanceBpm = windowMock.BandRoomTestHooks.transcribedPerformanceBpm;
 const originalCeiling = windowMock.BandRoomTestHooks.originalOutputCeiling;
@@ -1113,14 +1113,14 @@ assert.match(verticalRoomPreset, /warmth:\s*12/, "vertical-room should add floor
 assert.match(verticalRoomPreset, /loudness:\s*-1/, "vertical-room should not raise startup loudness");
 assert.doesNotMatch(verticalRoomPreset, /synth_profile|chord_instrument|bass_instrument|guitar_instrument|voice_instrument|kit_source|guitar_on/, "vertical-room should be mastering-only and not alter AI instruments");
 assert.match(html, /data-preset="vertical-room">live room<\/button>/, "Band Room should expose the live-room preset button");
-assert.match(html, /band-room\.css\?v=br-116/, "Band Room HTML should reference the current CSS cache marker");
-assert.match(html, /band-room\.js\?v=br-300/, "Band Room HTML should reference the current JS cache marker");
+assert.match(html, /band-room\.css\?v=br-117/, "Band Room HTML should reference the current CSS cache marker");
+assert.match(html, /band-room\.js\?v=br-301/, "Band Room HTML should reference the current JS cache marker");
 const swVersion = sw.match(/const VERSION = "(hazama-fm-v\d+)";/)?.[1];
 const latestChangelogVersion = changelog.match(/hazama-fm-v\d+/)?.[0];
 assert.match(swVersion || "", /^hazama-fm-v\d+$/, "Service worker should carry a well-formed cache version");
 assert.equal(swVersion, latestChangelogVersion, "Service worker cache version should match the latest changelog entry");
-assert.match(sw, /band-room\.css\?v=br-116/, "Service worker should precache the current Band Room CSS marker");
-assert.match(sw, /band-room\.js\?v=br-300/, "Service worker should precache the current Band Room JS marker");
+assert.match(sw, /band-room\.css\?v=br-117/, "Service worker should precache the current Band Room CSS marker");
+assert.match(sw, /band-room\.js\?v=br-301/, "Service worker should precache the current Band Room JS marker");
 // v344: AI synth timbre uplift (bass sub / voice 3rd-formant+body / chord fat+filter-LFO / polish-bus body)
 assert.match(source, /sub\.triggerAttackRelease\(f, dur, time/, "AI bass should layer a clean sub-oscillator for body (v344)");
 assert.match(source, /const formant3 = new Tone\.Filter/, "AI vocal should add a 3rd formant for presence (v344)");
@@ -1397,6 +1397,44 @@ assert.deepEqual({ ...windowMock.BandRoomTestHooks.practiceStemToggleState("drum
 assert.equal(windowMock.BandRoomTestHooks.practiceStemToggleState("invalid"), null);
 assert.ok(Object.values(windowMock.BandRoomTestHooks.practiceStemToggleState("all")).every(Boolean));
 assert.ok(Object.values(windowMock.BandRoomTestHooks.practiceStemToggleState("off")).every((x) => !x));
+// Follow a notebook link after an earlier rehearsal muted the bass.
+// Changing a volume later must not save temporary stems or mastering.
+for (const [mix,profile,part] of [
+  ["blend","blend","all"], ["dub","dub","all"], ["dense","dense","all"], ["live","live","all"],
+  ["minus-bass","blend","bass"], ["minus-guitar","blend","other"], ["minus-drums","blend","drums"],
+  ["drums-only","blend","drums-only"], ["karaoke","blend","vocals"], ["__proto__",null,null]
+]) {
+  const stems = ["vocals","bass","drums","other"];
+  const boxes = Object.fromEntries(stems.map(stem => ["br-toggle-stem-"+stem,{id:"br-toggle-stem-"+stem,checked:stem !== "bass"}]));
+  let saved, chosen;
+  const fixture = {
+    state:{currentBandId:"tabasco"}, currentMode:"stems", originalMastering:"live", linkedStemPrefs:null, drumTurnsSession:null,
+    currentBand:()=>({}), humanFlyDubSupported:()=>true, STEM_NAMES:stems, $:id=>boxes[id],
+    document:{querySelectorAll:selector=>selector.includes("checkbox")?Object.values(boxes):[]},
+    setOriginalMastering:value=>{fixture.originalMastering=value;}, togglePreferenceIsSessionOnly:()=>false,
+    applyStemPracticePart:value=>{
+      chosen=value;
+      const settings=windowMock.BandRoomTestHooks.practiceStemToggleState(value);
+      for (const stem of stems) boxes["br-toggle-stem-"+stem].checked=settings[stem];
+    },
+    setStemKaraokeActive:()=>fixture.applyStemPracticePart("vocals"),
+    BANDROOM_STORAGE_SCHEMA_VERSION:1, MIX_PREFS_VERSION:1, PREFS_KEY:"prefs", BANDROOM_STORAGE_SCHEMA_KEY:"schema",
+    safeLocalStorageSet:(k,v)=>{if(k==="prefs")saved=JSON.parse(v);}
+  };
+  vm.runInNewContext(sourceSection("function applyLinkedStemMix(","function syncStemPracticeControls(")+
+    sourceSection("function savePrefs()","function applyPrefs("),fixture);
+  fixture.applyLinkedStemMix(mix);
+  assert.equal(chosen??null,part);
+  assert.equal(fixture.originalMastering,profile??"live");
+  fixture.savePrefs();
+  assert.equal(saved.originalMastering,"live");
+  assert.equal(saved.toggles["br-toggle-stem-bass"],false);
+  assert.equal(saved.toggles["br-toggle-stem-drums"],true);
+  fixture.linkedStemPrefs=null;
+  fixture.savePrefs();
+  assert.equal(saved.originalMastering,profile??"live");
+  assert.equal(saved.toggles["br-toggle-stem-bass"],boxes["br-toggle-stem-bass"].checked);
+}
 for (const action of ["synth-on", "synth-off"]) {
   assert.match(bindUiSource, new RegExp(`action === "${action}"[\\s\\S]{0,300}\\[[^\\]]*"arp"[^\\]]*\\]`), `${action} should include the HAZAMA arp lane so layer-isolation listening is truthful`);
 }

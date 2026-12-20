@@ -1154,10 +1154,12 @@ const ToneScheduleGuard = {
   // clears the quantum and lets the audio thread land the note cleanly. Still
   // well within Tone's 100ms lookAhead, so on-time notes are never touched.
   nowLeadSec: 0.03,
+  epoch: 0,
   lastByVoice: new Map()
 };
 
 function resetToneScheduleGuard() {
+  ToneScheduleGuard.epoch += 1;
   ToneScheduleGuard.lastByVoice.clear();
 }
 
@@ -1214,12 +1216,26 @@ function guardToneTriggerReleaseSchedule(voiceKey, source, timeArgIndex, options
       if (args[timeArgIndex] == null || Number.isFinite(Number(args[timeArgIndex]))) {
         args[timeArgIndex] = safeToneScheduleTime(scheduleKey, args[timeArgIndex]);
       }
-      if (
-        Number.isFinite(options.maxActiveVoices) &&
-        Number.isFinite(source.activeVoices) &&
-        source.activeVoices + estimateTriggeredNoteCount(args[0]) > options.maxActiveVoices
-      ) {
-        return source;
+      if (Number.isFinite(options.maxActiveVoices) && Number.isFinite(source.activeVoices)) {
+        // Tone 14 allocates PolySynth voices only inside the look-ahead
+        // window. Check a whole chord there, when earlier attacks count.
+        // Use Tone's own clock in place of its deferred attack. No polling.
+        const play = () => {
+          if (source.disposed || source.activeVoices + estimateTriggeredNoteCount(args[0]) > options.maxActiveVoices) return source;
+          return originalTriggerAttackRelease.apply(this, args);
+        };
+        const time = args[timeArgIndex];
+        if (Number.isFinite(time) && typeof source.now === "function" && source.context) {
+          const delay = time - source.now();
+          if (delay > 0) {
+            const epoch = ToneScheduleGuard.epoch;
+            source.context.setTimeout(() => {
+              if (epoch === ToneScheduleGuard.epoch) play();
+            }, delay);
+            return source;
+          }
+        }
+        return play();
       }
       return originalTriggerAttackRelease.apply(this, args);
     };
