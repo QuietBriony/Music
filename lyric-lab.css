@@ -440,6 +440,27 @@ pre {
   border-color:var(--green)
 }
 
+.ll-writing {
+  margin:16px 0;
+  padding:0 16px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--panel);
+}
+.ll-writing[open] { padding-bottom:16px }
+.ll-writing summary { color:var(--green); font-size:15px; line-height:1.6 }
+.ll-writing .ll-field { margin:12px 0 }
+.ll-writing button { font-size:14px }
+.ll-pattern-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0 6px }
+.ll-pattern-row label { color:var(--muted); font-size:13px }
+.ll-pattern-row button { padding:6px 12px; color:var(--green) }
+.ll-hint { font-size:15px; color:var(--green); line-height:1.7; margin:6px 0 10px; overflow-wrap:anywhere }
+.ll-hint:empty,#ll-pattern-status:empty { display:none }
+.ll-hint-choice { display:flex; align-items:flex-start; gap:10px; margin:14px 0; font-size:15px; line-height:1.6; cursor:pointer }
+.ll-hint-choice input { width:20px; min-height:20px; flex:none; margin:2px 0; accent-color:var(--green) }
+.ll-hint-choice small { display:block; color:var(--muted); font-size:13px; margin-top:4px }
+#ll-save-pattern { margin-top:12px }
+
 .ll-notice {
   border:1px solid #a88b4d;
   background:#2a251a;

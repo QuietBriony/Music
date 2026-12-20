@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+2026-12-21　共通PWA hazama-fm-v472。Lyric Lab の JS / CSS は notebook-9。新規作成時の settings.form は gesture。問い・景色・しぐさは同じ作品の settings に保存し、本人が操作したときだけ景色としぐさを編集中の本文に足す。以前の作品に型の指定がなければ full。候補はノートの result.writingHints.question / scenery に明示した文字列の配列から個別に表示する。「残す」を選んだヒントだけを settings.writingSelection と AI 相談文に含める。他の本文や別のリポジトリを検索せず、候補を AI へ自動送信しない。Band Room は版表示のみ更新（band-room.js?v=br-302、audio/premix-preview.mjs?v=35）。同期 API と音声処理は従来どおり。
+
 2026-12-20　共通PWA hazama-fm-v471、band-room.js?v=br-301、band-room.css?v=br-117、audio/premix-preview.mjs?v=34、fm.css?v=fm-55、engine.js?v=fm-120。lyric-lab.js と CSS は notebook-8、lyric-notebook-model.js は notebook-4。Listenと試聴対象は既存のツール台帳から、Tabascoの曲名と長さは既存の7曲から生成する。別アプリからは選択肢を特定する公開情報だけを渡す。感想・確認状態は従来のノートと同じ保存先。SYNC、音声エンジンや自動再生には接続しない。
 
 2026-12-16　Band Room v470。共通PWA hazama-fm-v470、band-room.js?v=br-300、band-room.css?v=br-116、audio/premix-preview.mjs?v=33。聴いている曲から「歌詞棚」で同じ曲の作品を探せる。Lyric Labの歌唱練習は同じ歌詞棚の中で動く。録音リンクと歌った版の本文は作品内に保持し、試聴に使う端末の音声はその作品を開いている間だけ利用する。別の作品へ移ると再生を止めて参照を解放する。

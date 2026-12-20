@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v471 compact)
+# Band Room - Changelog (v65 -> v472 compact)
+
+## v472 — 2026-12-21
+
+Lyric Lab で新しい詩を書くときの基本の型を「問い → 景色 → しぐさ」に。自分で書いた景色としぐさを本文に足せます。気に入ったヒントは明示的に選んで保存と相談に使えます。保存済みの詩と試聴メモ、Band Room の音と操作はそのままです。共通PWA hazama-fm-v472。
 
 ## v471 — 2026-12-20
 
@@ -237,7 +241,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v471. Latest Band Room runtime change: v471 (revisit listening notes for a selected track and pinned time). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v472. Latest Band Room runtime change: v472 (shared release label only). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

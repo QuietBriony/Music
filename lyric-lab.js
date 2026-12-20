@@ -776,7 +776,16 @@ function section(title, lines) {
   return [`## ${title}`, "", ...lines, ""].join("\n");
 }
 
+// The question guides the writing. Only words the writer put on the page are sung.
+function gestureLines({ scenery, gestureLine }) {
+  return [scenery, gestureLine].map(text => text?.trim()).filter(Boolean).join("\n\n");
+}
+
 function buildDraft(parts, controls) {
+  if (controls.form === "gesture") {
+    const draft = gestureLines(controls) || controls.seed?.trim() || "";
+    return { title: controls.title.trim() || draft.split("\n")[0].slice(0, 64), draft, hook: "" };
+  }
   const profile = directionProfile(controls.direction);
   const taste = tasteProfile(controls.taste);
   const worldview = worldviewForControls(controls);
@@ -1208,6 +1217,10 @@ function controls() {
     worldview: $("ll-worldview").value,
     distill: $("ll-distill").value,
     form: $("ll-form").value,
+    question: $("ll-question").value,
+    scenery: $("ll-scenery").value,
+    gestureLine: $("ll-gesture-line").value,
+    writingSelection: $("ll-keep-hints").checked ? selectedHints() : null,
     voice: $("ll-voice").value,
     heat: $("ll-heat").value,
     weird: $("ll-weird").value
@@ -1257,24 +1270,45 @@ function buildAiHandoffPacket() {
   const direction = directionProfile(currentControls.direction).label;
   const taste = tasteProfile(currentControls.taste).label;
   const worldview = worldviewProfile(currentControls.worldview).label;
+  const gesture = currentControls.form === "gesture";
   const hitotobiRule = currentControls.direction === "hitotobi"
     ? "ヒトトビは必要な場合だけ残してよい。"
     : "ヒトトビを末尾や共通句として足さない。";
 
   return [
     "Lyric Labから、1曲だけを磨きます。",
-    "ゼロから別作品にせず、現在の核と強い行を残して編集してください。",
+    gesture && !currentLyric
+      ? "書きかけの断片から、声に出して読める短い詩を一篇書いてください。"
+      : "ゼロから別作品にせず、現在の核と強い行を残して編集してください。",
     "特定の既存アーティストの歌詞や言い回しは模倣しないでください。",
     "沖縄を観光記号や政治スローガンにせず、生活者の距離から扱ってください。",
-    hitotobiRule,
+    ...(gesture ? [
+      "基本の型　問い → 景色 → しぐさ",
+      "問いは声の内側に置く。場所に残る変化を一つ拾い、体が先に動いた瞬間か、口をついたひと言で切る。",
+      "声は力を抜いて、内側の思考は遠くまで。言い直しや間を消さず、結論を説明しない。英語は響くときだけ。",
+      "書かれていない体験は本人の実話として補わない。新しく想像した部分は歌詞の外で区別する。",
+      `問い（歌詞に書かずに持っておく）　${currentControls.question.trim() || "未定"}`,
+      `景色・手触り　${currentControls.scenery.trim() || "未定"}`,
+      `しぐさ・ひと言　${currentControls.gestureLine.trim() || "未定"}`,
+      ...(currentControls.writingSelection ? [
+        "本人が選んだヒント。問いと景色を重ね、本人の言葉を優先する。出典の記号は詩に入れない。",
+        currentControls.writingSelection.question,
+        currentControls.writingSelection.scenery,
+      ].filter(Boolean) : []),
+    ] : [hitotobiRule]),
     "",
-    "返答:",
-    "1. 残す行 / 弱い行",
-    "2. 本文内の違う言葉から、二音以上が響く内韻と行末の候補を出す。読みと重なる母音を添える。",
-    "同じ二行を、後ろに溜める案と次の頭を食う案で。息を空ける拍も書き、自分でラップして選べる形にする。",
-    "Hook別案を3つ。",
-    "3. 説明を減らした磨き案の全文",
-    "4. 次に本人へ聞く質問を1つ",
+    ...(gesture ? [
+      "まず詩として読める一案を。韻は口に馴染むところに少しだけ。サビは要るときだけ。",
+      "次に、しぐさの前で一拍空ける案と、言いかけて切る案を、最後の二行で試す。",
+    ] : [
+      "返答:",
+      "1. 残す行 / 弱い行",
+      "2. 本文内の違う言葉から、二音以上が響く内韻と行末の候補を出す。読みと重なる母音を添える。",
+      "同じ二行を、後ろに溜める案と次の頭を食う案で。息を空ける拍も書き、自分でラップして選べる形にする。",
+      "Hook別案を3つ。",
+      "3. 説明を減らした磨き案の全文",
+      "4. 次に本人へ聞く質問を1つ",
+    ]),
     "",
     "project:",
     `title: ${$("ll-title").value.trim() || state.result?.title || "Untitled"}`,
@@ -1316,7 +1350,7 @@ const NB = LyricNotebook;
 state.flowEdits = {};
 state.flowAt = null;
 Object.assign(state, { pending: {}, bases: {}, conflicts: {}, working: null, dirty: false, editing: false, busy: false, storageFailed: false });
-const fieldNames = { productionSource: "production-source", productionTarget: "production-target" };
+const fieldNames = { productionSource: "production-source", productionTarget: "production-target", gestureLine: "gesture-line" };
 const defaults = { productionSource: "notes", productionTarget: "ace-step", meter: "4/4", direction: "hitotobi", taste: "era-rap", dialect: "none", worldview: "gap", form: "full", voice: "collective", heat: "58", weird: "64" };
 const uid = () => `draft-${crypto.randomUUID()}`;
 function nowFor(item) {
@@ -1427,6 +1461,7 @@ function node(tag, text, className) {
   return el;
 }
 function renderLibrary() {
+  if (state.working) showPattern();
   const root = $("ll-library-main"); root.replaceChildren();
   if (state.resume) {
     const title = state.resume.title || state.resume.item?.title || "無題";
@@ -1461,23 +1496,93 @@ function renderCloudState() {
   $("ll-listen-open").disabled = state.busy;
   $("ll-copy-token").hidden = !syncTokenValue();
 }
+// Suggestions live only in private notebook entries with an explicit hint bank.
+// Never mine unrelated poems, listening notes or the clipboard for lines.
+function writingHints(field) {
+  return unique(state.library.flatMap(item => {
+    const values = item.result?.writingHints?.[field];
+    return Array.isArray(values) ? values.filter(s => typeof s === "string" && s.trim()) : [];
+  }));
+}
+function drawHint(field) {
+  const hints = writingHints(field);
+  const out = $("ll-hint-" + field);
+  out.textContent = hints.length ? hints[(hints.indexOf(out.textContent) + 1) % hints.length] : "";
+  showHintChoice();
+  if ($("ll-keep-hints").checked) {
+    if (state.editing) state.readingDirty = true;
+    markDirty();
+  }
+}
+function selectedHints() {
+  return { question: $("ll-hint-question").textContent, scenery: $("ll-hint-scenery").textContent };
+}
+function showHintChoice() {
+  const {question, scenery} = selectedHints();
+  $("ll-hint-choice").hidden = !question && !scenery;
+  $("ll-choice-label").textContent = question && scenery ? "この組み合わせを残す" : "このヒントを残す";
+}
+function showPattern() {
+  const form = $("ll-form").value;
+  const basic = form === "gesture";
+  $("ll-writing-label").textContent = basic ? "基本の型　問い → 景色 → しぐさ" : "下書きの型を選ぶ";
+  $("ll-gesture").hidden = !basic;
+  $("ll-save-pattern").hidden = state.editing;
+  $("ll-writing").hidden = Boolean(state.working?.result?.listeningRoute);
+  for (const field of ["question", "scenery"]) {
+    const hints = basic ? writingHints(field) : [];
+    $("ll-draw-" + field).hidden = !hints.length;
+    const hint = $("ll-hint-" + field);
+    if (!$("ll-keep-hints").checked && !hints.includes(hint.textContent)) hint.textContent = "";
+  }
+  showHintChoice();
+}
+function resetDraftPreview() {
+  state.generated = null;
+  state.generatedForId = null;
+  $("ll-view-draft").textContent = "";
+}
+function appendGesture() {
+  const text = gestureLines(controls());
+  const body = $("ll-view-final");
+  const message = $("ll-pattern-status");
+  if (!text) {
+    message.textContent = "景色かしぐさを一行書くと、本文に足せます。";
+    return;
+  }
+  const existing = body.value.trimEnd();
+  if (existing === text || existing.endsWith("\n" + text)) {
+    message.textContent = "この言葉はすでに本文の末尾にあります。";
+    return;
+  }
+  if (!state.editing) startEditing();
+  const gap = !existing || body.value.endsWith("\n\n") ? "" : body.value.endsWith("\n") ? "\n" : "\n\n";
+  body.value += gap + text;
+  markDirty();
+  message.textContent = "本文の末尾に足しました。読み返したら「この版を保存」で残せます。";
+  body.focus();
+}
 function setFields(item, noteLine = "") {
   state.flowAt = null; state.flowEdits = {};
-  if (state.generatedForId !== item.id) {
-    state.generated = null;
-    $("ll-view-draft").textContent = "";
-  }
+  if (state.generatedForId !== item.id) resetDraftPreview();
   $("ll-title").value = item.title === "無題" ? "" : item.title || "";
   $("ll-view-final").value = NB.body(item);
   $("ll-source-url").value = item.sourceUrl || "";
   $("ll-seed").value = item.seed || "";
   for (const key of Object.keys(controls())) {
-    if (["title", "sourceUrl"].includes(key)) continue;
+    if (["title", "sourceUrl", "writingSelection"].includes(key)) continue;
     $("ll-" + (fieldNames[key] || key)).value = item.settings?.[key] ?? defaults[key] ?? "";
   }
   $("ll-note").value = "";
   $("ll-listen-kind").value = "note";
   setNoteLines(NB.body(item), noteLine);
+  $("ll-writing").open = false;
+  $("ll-pattern-status").textContent = "";
+  for (const field of ["question", "scenery"]) {
+    const hint = item.settings?.writingSelection?.[field];
+    $("ll-hint-" + field).textContent = typeof hint === "string" ? hint : "";
+  }
+  $("ll-keep-hints").checked = Boolean(selectedHints().question || selectedHints().scenery);
   $("ll-sound-note").value = item.result?.soundNote || "";
   $("ll-audio-url").value = item.result?.audioUrl || "";
 }
@@ -1710,6 +1815,8 @@ function renderWork() {
   $("ll-work-title").textContent = item.title || "無題";
   $("ll-poem").textContent = NB.body(item) || "（本文はまだありません）";
   $("ll-editor").hidden = !state.editing;
+  $("ll-editor-heading").hidden = !state.editing;
+  showPattern();
   $("ll-reading").hidden = state.editing;
   $("ll-sound").hidden = state.editing;
   $("ll-advanced").hidden = state.editing;
@@ -1766,7 +1873,7 @@ function loadDraftFromLibrary(id) {
 }
 function startNewDraft() {
   if (!canLeave()) return;
-  state.working = { id: uid(), title: "無題", seed: "", sourceUrl: "", settings: {}, result: { final: "", draft: "", status: "working" } };
+  state.working = { id: uid(), title: "無題", seed: "", sourceUrl: "", settings: { form: "gesture", voice: "personal" }, result: { final: "", draft: "", status: "working" } };
   state.editing = true; state.dirty = false; state.resume = null;
   state.readingDirty = false;
   setFields(state.working); renderWork(); showWork(); persist(); $("ll-view-final").focus();
@@ -1850,10 +1957,15 @@ function renderProductionPreview() {
   $("ll-view-suno").textContent = [item.result?.production || item.result?.suno || "", item.result?.soundNote || "", flowSheet(item), packet].filter(Boolean).join("\n\n");
 }
 function generate() {
-  const parts = classify(splitSeed($("ll-seed").value));
+  const seed = $("ll-seed").value;
+  const parts = classify(splitSeed(seed));
   state.reroll += 1;
-  const built = buildDraft(parts, controls());
+  const built = buildDraft(parts, { ...controls(), seed });
   state.generated = built; state.generatedForId = state.working.id; $("ll-view-draft").textContent = built.draft;
+  if (!built.draft) {
+    status("景色・しぐさ・ネタ断片のどれかを一行書いてください。");
+    return;
+  }
   $("ll-view-draft").parentElement.open = true;
   status("下書きを試しました。保存中の本文はそのままです。");
 }
@@ -1948,6 +2060,14 @@ async function importLibraryJson(file) {
     renderLibrary();
   } catch (error) { status("バックアップを読み込めませんでした。JSONファイルを確認してください。"); }
 }
+function startEditing() {
+  state.readingDirty = state.dirty;
+  state.editing = true;
+  state.activeView = "final";
+  renderWork();
+  persist();
+  $("ll-view-final").focus();
+}
 function bindNotebook() {
   Singing.bind();
   $("ll-open-flow").onclick = () => { $("ll-flow").open = true; $("ll-flow").scrollIntoView({block:"start"}); $("ll-flow-line").focus({preventScroll:true}); };
@@ -1999,14 +2119,7 @@ function bindNotebook() {
     }
   };
   document.querySelectorAll("[data-open-shelf]").forEach(el => el.onclick = event => { event.preventDefault(); openShelf(); });
-  $("ll-edit").onclick = () => {
-    state.readingDirty = state.dirty;
-    state.editing = true;
-    state.activeView = "final";
-    renderWork();
-    persist();
-    $("ll-view-final").focus();
-  };
+  $("ll-edit").onclick = startEditing;
   $("ll-cancel-edit").onclick = () => {
     const item = state.working;
     const storedTitle = item.title === "無題" ? "" : item.title || "";
@@ -2034,11 +2147,26 @@ function bindNotebook() {
     item.settings = { ...item.settings, ...controls() }; return commitItem(item, "素材・設定を残しました");
   };
   $("ll-build").onclick = generate;
+  $("ll-form").onchange = () => { resetDraftPreview(); showPattern(); };
+  $("ll-writing").addEventListener("input", () => {
+    resetDraftPreview();
+    if (state.editing) state.readingDirty = true;
+    $("ll-pattern-status").textContent = "";
+  });
+  $("ll-draw-question").onclick = () => drawHint("question");
+  $("ll-draw-scenery").onclick = () => drawHint("scenery");
+  $("ll-append-gesture").onclick = appendGesture;
+  $("ll-save-pattern").onclick = $("ll-save-settings").onclick;
   $("ll-use-draft").onclick = async () => {
-    if (!state.generated || !canLeave()) return;
-    const copy = NB.fork(state.working, uid(), new Date().toISOString()); copy.result = { ...state.generated, final: state.generated.draft, status: "working" }; await commitItem(copy, "試した下書きを別作品にしました");
+    if (!state.generated?.draft || state.generatedForId !== state.working.id || !canLeave()) return;
+    const copy = NB.fork(state.working, uid(), new Date().toISOString());
+    copy.settings = { ...copy.settings, ...controls() };
+    copy.seed = $("ll-seed").value;
+    copy.result = { ...state.generated, final: state.generated.draft, status: "working" };
+    await commitItem(copy, "試した下書きを別作品にしました");
   };
   $("ll-copy-ai-handoff").onclick = () => copyText(buildAiHandoffPacket(), "AIに相談する文");
+  $("ll-copy-gesture").onclick = $("ll-copy-ai-handoff").onclick;
   $("ll-copy-production").onclick = () => { renderProductionPreview(); copyText($("ll-view-suno").textContent, "制作メモ"); };
   $("ll-copy-intake-prompt").onclick = () => copyText(INTAKE_PROMPT, "思想質問");
   $("ll-distill-to-seed").onclick = () => { const lines = distillProfile($("ll-distill").value).anchors || []; $("ll-seed").value = [$("ll-seed").value, ...lines].filter(Boolean).join("\n"); markDirty(); };

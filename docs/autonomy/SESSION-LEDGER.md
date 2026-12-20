@@ -1,5 +1,7 @@
 # Session Ledger — music-stack
 
+2026-12-21　Lyric Lab の基本の型「問い → 景色 → しぐさ」。新しい詩、旧作、作業中の同期、二重追加の防止、下書き復元、相談文と本文への反映範囲を check-lyric-notebook.mjs で確認。使い方は [Lyric Lab](../LYRIC-LAB-USAGE.md) と作詞の手引きに反映。共通PWA hazama-fm-v472。
+
 2026-12-20　BL-055。Chill v10 と Drum Floor v9。Trioではピアノで始め、BASSとDRUMSを任意に重ねる。DRUMSの初回読込を選択時に移動。自動変奏中のトリオは72 BPMを共用し、Radioは従来どおり変化する。停止・パートを抜く操作で残りの予約を取り消し、起動待ちと復帰中のSTOPも優先。PWAで指定した版のスクリプトを照合し、旧版への意図しない差し戻しを防ぐ。
 
 2026-12-20　BL-055。共通PWA hazama-fm-v471。試聴メモで「残したい」「調整したい」「再生の不具合」を記録し、一件ずつ聴き直す。Tabascoの比較位置、Namimaの景色・映像、ChillのRadio / Trioを区別。Drum Floor、FM、Core、Deskも同じメモに接続。Namima v15は五つのこだま、庭の葉と木漏れ日。FMの時計を統一し、Coreと共有する和音の発音判定は先読み範囲で行う。メモは複数タブ間での上書きに備えた。実iPhoneの聴感は未確認。

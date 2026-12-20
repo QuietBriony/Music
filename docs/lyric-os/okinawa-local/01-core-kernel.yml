@@ -10,6 +10,15 @@ stores_copied_motifs: false
 
 kernel:
   one_line: "沖縄を代表しないが、沖縄から逃げない。"
+  writing_pattern:
+    id: gesture
+    label: "問い → 景色 → しぐさ"
+    question: "Hazama の思考から、まだ答えの出ない問いをひとつ持つ。"
+    scenery: "Landscape の手入れや時間の跡、Hazama Studio の音や光から、触れられる変化をひとつ選ぶ。"
+    gesture: "自分の体が先にしたこと、言い直し、ふと出たひと言で切る。"
+    voice: "声は力を抜く。内側では遠くまで考える。少しの韻と、響くところにだけ英語。"
+    revision: "三つの順は自由。見えていることを解説する行を外し、間やノイズを残す。"
+    provenance: "出典と創作は区別する。本人が話していない体験は作例と分かるようにする。"
   writing_position:
     - "政治を叫ぶのではなく、生活から滲ませる。"
     - "沖縄記号ではなく、地元の距離、墓、造園、家族、夜、AI画面を通す。"

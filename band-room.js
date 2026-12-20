@@ -20,8 +20,8 @@
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
   if (document.documentElement?.dataset.brSurface === "original") return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-301-listening-notes";
-  const BANDROOM_RELEASE_VERSION = "v471";
+  const BANDROOM_APP_VERSION = "br-302-lyric-pattern";
+  const BANDROOM_RELEASE_VERSION = "v472";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";

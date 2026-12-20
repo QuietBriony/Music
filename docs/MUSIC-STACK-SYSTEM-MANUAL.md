@@ -51,7 +51,7 @@ Namimaからは景色と映像、Band RoomのTabascoからは曲・聴き方・�
 | [一音ずつ — ギターと三線](../practice/index.html) | ギター11曲は動画とコード図で弾き語り。三線12曲は、てぃんさぐぬ花・月ぬ美しゃ・安波節の歌詞付き内蔵工工四と、ほか9曲の教材動画で練習。赤田首里殿内・谷茶前節には伝承歌詞の読み方・意味も。 |
 | [Hazama FM](../fm.html) | ジャンルを選んで、ラジオのように流す。 |
 | [Music Core Rig](../index.html) | つまみを動かし、アシッドやIDMの音を探る。 |
-| [Lyric Lab](../lyric-lab.html) | 歌詞を磨き、仮歌・伴奏・自分の歌を聴き比べる。試聴メモでは、残したい音と直したい所を分けて、同じ曲や景色を開き直せます。 |
+| [Lyric Lab](../lyric-lab.html) | 問い、景色、しぐさから詩を書く。仮歌・伴奏・自分の歌を聴き比べ、試聴メモから同じ曲や景色を開き直せます。 |
 
 ### 試奏台 — テクノ・アシッド・アンビエント
 
@@ -163,7 +163,7 @@ cloud認証まで合格済みという意味ではありません。候補・手
 
 | 道具・入口 | 今できること／最初の一手 | 保存・境界 | 状態・実装根拠 |
 |---|---|---|---|
-| [Lyric Lab](../lyric-lab.html) | 詩や断片、推敲の履歴、声と音のメモを残す歌詞棚。童謡・ロック・ラップを選んで、歌ったときの言葉と音源のリンクに戻れます。<br>一覧から詩を開き「歌う」へ。端末の音源で練習するか、録音のリンクを歌詞に残します。新しく書くなら「＋ 言葉を置く」。 | 詩・追記・推敲履歴／歌詞と録音リンク／歌詞TXT／二行の譜割り・交代練習MIDI・歌声スタジオ用ファイル／AI相談文・制作メモ。<br>端末で選んだ音声は曲を開いている間だけ使い、録音・送信しません。歌詞と保存したリンクはこのブラウザに残り、Cloudflare版では同期キーで非公開の棚に同期できます。GitHub Pagesは端末保存のみです。 | 実装あり・実音評価は別<br>[Music/lyric-lab.js](https://github.com/QuietBriony/Music/blob/main/lyric-lab.js) / [Music/lyric-singing.js](https://github.com/QuietBriony/Music/blob/main/lyric-singing.js) / [Music/docs/LYRIC-LAB-USAGE.md](https://github.com/QuietBriony/Music/blob/main/docs/LYRIC-LAB-USAGE.md) / [Music/functions/api/lyric-drafts.js](https://github.com/QuietBriony/Music/blob/main/functions/api/lyric-drafts.js) |
+| [Lyric Lab](../lyric-lab.html) | 詩や断片、推敲の履歴、声と音のメモを残す歌詞棚。童謡・ロック・ラップを選んで、歌ったときの言葉と音源のリンクに戻れます。<br>「＋ 言葉を置く」から「基本の型」を開きます。一行だけならそのまま本文へ。練習するときは一覧から詩を開き「歌う」へ。 | 詩・追記・推敲履歴／歌詞と録音リンク／歌詞TXT／二行の譜割り・交代練習MIDI・歌声スタジオ用ファイル／AI相談文・制作メモ。<br>端末で選んだ音声は曲を開いている間だけ使い、録音・送信しません。歌詞と保存したリンクはこのブラウザに残り、Cloudflare版では同期キーで非公開の棚に同期できます。GitHub Pagesは端末保存のみです。 | 実装あり・実音評価は別<br>[Music/lyric-lab.js](https://github.com/QuietBriony/Music/blob/main/lyric-lab.js) / [Music/lyric-singing.js](https://github.com/QuietBriony/Music/blob/main/lyric-singing.js) / [Music/docs/LYRIC-LAB-USAGE.md](https://github.com/QuietBriony/Music/blob/main/docs/LYRIC-LAB-USAGE.md) / [Music/functions/api/lyric-drafts.js](https://github.com/QuietBriony/Music/blob/main/functions/api/lyric-drafts.js) |
 | [OpenClaw Desk](https://quietbriony.github.io/openclaw/) | SYNCを読み、次の行き先・確認待ち・候補の段取りを見る制作卓。<br>Core RigかFMでSYNC → 同じブラウザのDeskでlatest packetを確認。 | review・routing案・人間が実行するコマンドの提示。<br>このrepoのDeskは音を出さず、機材操作・REC・upload・mergeを自動実行しない。汎用OpenClaw製品の説明ではない。 | 実装あり・実音評価は別<br>[openclaw/index.html](https://github.com/QuietBriony/openclaw/blob/main/index.html) / [openclaw/README.md](https://github.com/QuietBriony/openclaw/blob/main/README.md) / [openclaw/AGENTS.md](https://github.com/QuietBriony/openclaw/blob/main/AGENTS.md) |
 
 ### PCで作る・仕上げる・渡す

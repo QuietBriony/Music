@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+2026-12-21　共通PWA hazama-fm-v472、lyric-lab.js?v=notebook-9、lyric-lab.css?v=notebook-9。Band Room は band-room.js?v=br-302、audio/premix-preview.mjs?v=35 の版表示を確認。スマホ幅で「＋ 言葉を置く」から基本の型を開く。問いを本文に入れず、景色としぐさを足して保存し、再表示する。旧作は選んでいた型で開き、試聴メモでは作詞の型を表示しない。
+
 2026-12-20　共通PWA hazama-fm-v471、band-room.js?v=br-301、band-room.css?v=br-117、audio/premix-preview.mjs?v=34、fm.css?v=fm-55、engine.js?v=fm-120。確認対象はBand Room、Namima、Chill、Drum Floor、FM、CoreとDeskからの試聴。
 
 Chill v10 と Drum Floor v9。TrioはSTARTでピアノから。BASS、DRUMSを別々に加え、AUTOで流れを変えても小節が揃うかを聴く。小節の途中で片方ずつ抜き、余韻の後に新しい打音がないことを確認。読込中のSTOP、再開後のPANIC、別タブの試聴メモへ移動して戻る操作を試す。演奏中の中断だけが復帰対象。DRUMSの最初の準備には接続が必要。

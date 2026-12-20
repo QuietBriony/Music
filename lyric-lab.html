@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Lyric Lab — 詩を置く</title>
 <meta name="description" content="詩を読み、ひとことを重ね、自分の言葉と音に育てるノート。" />
-<link rel="stylesheet" href="lyric-lab.css?v=notebook-8" />
+<link rel="stylesheet" href="lyric-lab.css?v=notebook-9" />
 <link rel="icon" href="icons/mixer-192.png" />
 <meta name="theme-color" content="#10110f" />
 </head>
@@ -165,8 +165,48 @@
       </section>
       <details id="ll-history" class="ll-history"><summary id="ll-history-label">原文・これまでの版</summary><div id="ll-history-list"></div></details>
     </div>
-    <section id="ll-editor" hidden aria-labelledby="ll-edit-heading">
+    <div id="ll-editor-heading" hidden>
       <h1 id="ll-edit-heading">言葉を置く</h1><p class="ll-help">一行だけでも。本文を直すと、前の版は履歴に残ります。</p>
+    </div>
+    <details id="ll-writing" class="ll-writing">
+      <summary id="ll-writing-label">基本の型　問い → 景色 → しぐさ</summary>
+      <label class="ll-field">
+        <span>下書きの型</span>
+        <select id="ll-form">
+          <option value="gesture">問い → 景色 → しぐさ</option>
+          <option value="full">A/B/Hook full</option>
+          <option value="compact">compact single</option>
+          <option value="chant">chant heavy</option>
+        </select>
+      </label>
+      <div id="ll-gesture">
+        <p class="ll-help">問いは胸のうちに。見えたものと、ふと出た動きやひと言を置いてみる。どこから書いても大丈夫です。</p>
+        <div class="ll-pattern-row">
+          <label for="ll-question">問い</label>
+          <button id="ll-draw-question" type="button" hidden>問いを引く</button>
+        </div>
+        <p class="ll-hint" id="ll-hint-question" role="status"></p>
+        <input id="ll-question" type="text" placeholder="何が引っかかった？　本文には入りません" aria-describedby="ll-hint-question" />
+        <div class="ll-pattern-row">
+          <label for="ll-scenery">景色・手触り</label>
+          <button id="ll-draw-scenery" type="button" hidden>景色を引く</button>
+        </div>
+        <p class="ll-hint" id="ll-hint-scenery" role="status"></p>
+        <textarea id="ll-scenery" rows="2" placeholder="目の前の跡、光の動き、指に残った感触" aria-describedby="ll-hint-scenery"></textarea>
+        <label class="ll-field"><span>しぐさ・ひと言</span><textarea id="ll-gesture-line" rows="2" placeholder="自分の体が先にしたことや、口をついた言葉"></textarea></label>
+        <label class="ll-hint-choice" id="ll-hint-choice" hidden>
+          <input id="ll-keep-hints" type="checkbox" />
+          <span><span id="ll-choice-label">この組み合わせを残す</span><small>引いたヒントを作品の素材とAIへの相談文に含めます。本文には入りません。</small></span>
+        </label>
+        <div class="ll-actions">
+          <button id="ll-append-gesture" type="button">景色としぐさを本文に足す</button>
+          <button id="ll-copy-gesture" type="button">AIに相談する文をコピー</button>
+        </div>
+        <p class="ll-help" id="ll-pattern-status" role="status"></p>
+      </div>
+      <button id="ll-save-pattern" type="button">型と素材を保存</button>
+    </details>
+    <section id="ll-editor" hidden aria-labelledby="ll-edit-heading">
       <label class="ll-field"><span>題（あとからでも）</span><input id="ll-title" type="text" maxlength="240" autocomplete="off" placeholder="無題" /></label>
       <details id="ll-edit-notes" hidden>
         <summary>追記を見ながら書く</summary>
@@ -304,14 +344,6 @@
           </select>
         </label>
         <label class="ll-field">
-          <span>型</span>
-          <select id="ll-form">
-            <option value="full">A/B/Hook full</option>
-            <option value="compact">compact single</option>
-            <option value="chant">chant heavy</option>
-          </select>
-        </label>
-        <label class="ll-field">
           <span>声</span>
           <select id="ll-voice">
             <option value="collective">われら / anonymous</option>
@@ -341,6 +373,6 @@
 <script src="lyric-flow.js?v=2"></script>
 <script src="lyric-flow-panel.js?v=3"></script>
 <script src="lyric-singing.js?v=1"></script>
-<script src="lyric-lab.js?v=notebook-8"></script>
+<script src="lyric-lab.js?v=notebook-9"></script>
 </body>
 </html>

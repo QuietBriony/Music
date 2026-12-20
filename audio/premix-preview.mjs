@@ -456,5 +456,5 @@ async function boot() {
     }
   }
   $("br-subtitle").textContent = "Tabasco. LIVE · 分離前の仮ミックス";
-  $("br-boot-status").textContent = "release v471 · ライブ原音";
+  $("br-boot-status").textContent = "release v472 · ライブ原音";
 }

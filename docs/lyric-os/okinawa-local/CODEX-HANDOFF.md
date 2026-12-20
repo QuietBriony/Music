@@ -49,6 +49,19 @@ Core sentence:
 
 > Do not represent Okinawa. Do not flee from Okinawa. Do not turn politics into a slogan. Let politics leak through local distance, family risk, work, graves, greenery, AI screens, and the fading left ear.
 
+## 作詞の基本　問い → 景色 → しぐさ
+
+新しい詩を頼まれたら、まずこの組み合わせを一案試す。本人の断片があれば、その言葉から始める。
+曲ごとの希望を優先し、同じ落ちや風景を使い回さない。
+
+1. **Hazama** から、答えを決めきれない問いを一つ拾う。記憶や認識のずれがどこにあるか、声の内側で考える。
+2. **Landscape** から、手入れや人の動き、時間が残した跡を一つ拾う。Hazama Studio の光や音にも置き換えられる。地名や案件の固有情報は要らない。
+3. **本人の日常** へ返す。頭より先に動いた体、言い直したひと言、口をつぐんだ間で切る。足りない場面は創作案と区別する。
+
+問いを抜いても、景色としぐさだけで何かが引っかかるか、声に出して確かめる。
+声は力を抜き、内側は急に広がってもいい。韻は少し、英語は音が要る場所だけ。先に詩として読めるところまで。
+本人用の採集メモを使えるときは出典を確かめ、問いと景色を別々に選ぶ。原文、歌詞案、個人リンクは非公開のノート側に保つ。
+
 ## Active persona kernel
 
 - roots: Shuri / Ishimine
