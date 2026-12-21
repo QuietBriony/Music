@@ -164,19 +164,78 @@ export async function localPack(action, file) {
     req.onsuccess = () => (blocked ? req.result.close() : resolve(req.result));
     req.onerror = () => reject(req.error);
   });
-  try {
-    return await new Promise((resolve, reject) => {
+  // Some WebKit stores accept ArrayBuffer but reject even tiny Blobs.
+  // Queue every write synchronously so an incomplete file cannot replace
+  // the previous one, even if a transaction fails halfway through.
+  const span = 4 * 1024 * 1024;
+  function transaction(chunks) {
+    return new Promise((resolve, reject) => {
       const tx = db.transaction("local", action === "get" ? "readonly" : "readwrite");
       const store = tx.objectStore("local");
-      const op =
-        action === "get"
-          ? store.get("active")
-          : action === "put"
-            ? store.put(file, "active")
-            : store.delete("active");
-      tx.oncomplete = () => resolve(op.result);
+      let result;
+      const fail = (err) => {
+        reject(err);
+        try {
+          tx.abort();
+        } catch {}
+      };
+      tx.oncomplete = () => resolve(result);
       tx.onabort = () => reject(tx.error);
+      tx.onerror = (event) => reject(event.target.error);
+      try {
+        if (action === "get") {
+          const active = store.get("active");
+          active.onsuccess = () => {
+            const entry = active.result;
+            if (entry?.format !== "blocks-v1") {
+              result = entry;
+              return;
+            }
+            if (!Number.isInteger(entry.bytes) || entry.bytes < 1 || entry.bytes > sizeLimit)
+              return fail(new Error("Invalid saved size"));
+            const blobs = [];
+            function next(at) {
+              const part = store.get("block:" + at);
+              part.onsuccess = () => {
+                try {
+                  const bytes = part.result;
+                  check(
+                    bytes instanceof ArrayBuffer && bytes.byteLength === Math.min(span, entry.bytes - at),
+                  );
+                  blobs.push(new Blob([bytes]));
+                  if (at + span < entry.bytes) next(at + span);
+                  else result = new Blob(blobs);
+                } catch (e) {
+                  fail(e);
+                }
+              };
+            }
+            next(0);
+          };
+          return;
+        }
+        check(action === "put" || action === "delete");
+        store.delete(IDBKeyRange.bound("block:", "block:\uffff"));
+        if (action === "delete") store.delete("active");
+        else {
+          store.put({ format: "blocks-v1", bytes: file.size }, "active");
+          for (let i = 0; i < chunks.length; i++) {
+            store.put(chunks[i], "block:" + i * span);
+            chunks[i] = null;
+          }
+        }
+      } catch (e) {
+        fail(e);
+      }
     });
+  }
+  try {
+    if (action !== "put") return await transaction();
+    check(file instanceof Blob && file.size > 0 && file.size <= sizeLimit);
+    const chunks = [];
+    for (let at = 0; at < file.size; at += span)
+      chunks.push(await file.slice(at, at + span).arrayBuffer());
+    return await transaction(chunks);
   } finally {
     db.close();
   }

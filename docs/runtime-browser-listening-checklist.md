@@ -1,6 +1,6 @@
 # Runtime Browser Listening Checklist
 
-2026-12-21　共通PWA hazama-fm-v473、band-room.js?v=br-303、band-room.css?v=br-118、audio/premix-entry.js?v=2、audio/premix-preview.mjs?v=36。「4つの音・新曲」で月下2:52から01〜04を切り替え、12秒反復、ベースだけ録音、ソロとDub、端末ファイルを選んだ後の同じ比較位置、インストの歌欄なし、3人の新曲を確認。操作前の無音、画面を離れると一時停止、共有に端末固有の情報がないことも確認する。実機での音色とブラウザの計測は分けて記録。
+2026-12-21　共通PWA hazama-fm-v473、band-room.js?v=br-303、band-room.css?v=br-118、audio/premix-entry.js?v=2、audio/premix-preview.mjs?v=36。「4つの音・新曲」で月下2:52から01〜04を切り替え、12秒反復、ベースだけ録音、ソロとDub、端末ファイルを選んだ後の同じ比較位置、インストの歌欄なし、3人の新曲を確認。操作前の無音、画面を離れると一時停止、共有に端末固有の情報がないことも確認する。保存を選んだ場合は再読み込み後も同じ曲・時刻から比較できること、壊れたファイルや保存の中断で以前の保存を失わないこと、取り外しで端末に保存した分だけ消えることを確認する。実機での音色とブラウザの計測は分けて記録。
 
 2026-12-21　共通PWA hazama-fm-v472、lyric-lab.js?v=notebook-9、lyric-lab.css?v=notebook-9。Band Room は band-room.js?v=br-302、audio/premix-preview.mjs?v=35 の版表示を確認。スマホ幅で「＋ 言葉を置く」から基本の型を開く。問いを本文に入れず、景色としぐさを足して保存し、再表示する。旧作は選んでいた型で開き、試聴メモでは作詞の型を表示しない。
 

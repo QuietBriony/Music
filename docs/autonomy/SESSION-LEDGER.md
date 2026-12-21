@@ -1,6 +1,6 @@
 # Session Ledger — music-stack
 
-2026-12-21　Band Room v473 の「4つの音・新曲」。Tabascoの7曲で原曲・リマスター・ハイブリッド・パート別再合成を同じ時刻で聴き比べる。12秒反復と手動のミックス、3人で演奏する新曲に対応。音源を選択しても自動再生しない。端末のファイルや感想を共有リンクに含めない。検証は scripts/check-band-room-session.mjs。共通PWA hazama-fm-v473。
+2026-12-21　Band Room v473 の「4つの音・新曲」。Tabascoの7曲で原曲・リマスター・ハイブリッド・パート別再合成を同じ時刻で聴き比べる。12秒反復と手動のミックス、3人で演奏する新曲に対応。音源を選択しても自動再生しない。端末のファイルや感想を共有リンクに含めない。検証は scripts/check-band-room-session.mjs。端末への任意保存はWebKitとChromiumで、再読み込み、書き込み中断時の復元、取り外し後にデータが残らないことを確認。実機の聴感は別途確認する。共通PWA hazama-fm-v473。
 
 2026-12-21　Lyric Lab の基本の型「問い → 景色 → しぐさ」。新しい詩、旧作、作業中の同期、二重追加の防止、下書き復元、相談文と本文への反映範囲を check-lyric-notebook.mjs で確認。使い方は [Lyric Lab](../LYRIC-LAB-USAGE.md) と作詞の手引きに反映。共通PWA hazama-fm-v472。
 

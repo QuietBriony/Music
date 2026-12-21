@@ -1,6 +1,6 @@
 # Hazama FM — システム全体像
 
-2026-12-21　共通PWA hazama-fm-v473、band-room.js?v=br-303、band-room.css?v=br-118、audio/premix-entry.js?v=2、audio/premix-preview.mjs?v=36。Band Room の mode=stage は通常の練習用トランスポートと排他的。audio/physical-band/session-panel.mjs から手動開始し、Workerが端末で音色を推定。6秒ごとに先読みし、重なる120msを同一 AudioContext の時計でクロスフェードする。端末で追加した演奏の任意保存は専用の IndexedDB に限る。Lyric Lab、SYNC、他の端末には送らない。
+2026-12-21　共通PWA hazama-fm-v473、band-room.js?v=br-303、band-room.css?v=br-118、audio/premix-entry.js?v=2、audio/premix-preview.mjs?v=36。Band Room の mode=stage は通常の練習用トランスポートと排他的。audio/physical-band/session-panel.mjs から手動開始し、Workerが端末で音色を推定。6秒ごとに先読みし、重なる120msを同一 AudioContext の時計でクロスフェードする。端末で追加した演奏の任意保存は専用の IndexedDB に限る。Blobの保存を受け付けない環境を考慮し、最大4 MiBのバイナリに分けて、入れ替えを一つのトランザクションで行う。読み込み時はサイズと各パートのハッシュを再確認する。Lyric Lab、SYNC、他の端末には送らない。
 
 2026-12-21　共通PWA hazama-fm-v472。Lyric Lab の JS / CSS は notebook-9。新規作成時の settings.form は gesture。問い・景色・しぐさは同じ作品の settings に保存し、本人が操作したときだけ景色としぐさを編集中の本文に足す。以前の作品に型の指定がなければ full。候補はノートの result.writingHints.question / scenery に明示した文字列の配列から個別に表示する。「残す」を選んだヒントだけを settings.writingSelection と AI 相談文に含める。他の本文や別のリポジトリを検索せず、候補を AI へ自動送信しない。Band Room は版表示のみ更新（band-room.js?v=br-302、audio/premix-preview.mjs?v=35）。同期 API と音声処理は従来どおり。
 

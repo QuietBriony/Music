@@ -386,7 +386,8 @@ export async function mountSession(slot) {
       if (!restoring) {
         if (remember) {
           try {
-            await localPack("put", new Blob([file]));
+            packStatus("このブラウザに保存しています…");
+            await localPack("put", file);
             stored = true;
             earlierFile = false;
           } catch {
@@ -436,8 +437,10 @@ export async function mountSession(slot) {
     lockFile(true);
     try {
       const save = el("remember").checked;
-      if (save) await localPack("put", new Blob([activeFile]));
-      else await localPack("delete");
+      if (save) {
+        packStatus("このブラウザに保存しています…");
+        await localPack("put", activeFile);
+      } else await localPack("delete");
       stored = save;
       earlierFile = false;
       packStatus(save ? "このブラウザに保存しました。" : "保存を解除しました。このタブだけで使えます。");
