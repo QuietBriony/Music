@@ -467,8 +467,8 @@ assert.equal(normalizedDrumFloorSection("verse-1"), "verse");
 
 const migratePrefsForCurrentMix = windowMock.BandRoomTestHooks?.migratePrefsForCurrentMix;
 assert.equal(typeof migratePrefsForCurrentMix, "function", "migratePrefsForCurrentMix should be exposed");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-302-lyric-pattern", "Band Room should expose the current app version");
-assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v472", "Band Room should expose the current user-facing release version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_APP_VERSION, "br-303-stage", "Band Room should expose the current app version");
+assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_RELEASE_VERSION, "v473", "Band Room should expose the current user-facing release version");
 assert.equal(windowMock.BandRoomTestHooks?.BANDROOM_STORAGE_SCHEMA_VERSION, 2, "Band Room should expose the current storage schema version");
 const performanceBpm = windowMock.BandRoomTestHooks.transcribedPerformanceBpm;
 const originalCeiling = windowMock.BandRoomTestHooks.originalOutputCeiling;
@@ -1113,14 +1113,14 @@ assert.match(verticalRoomPreset, /warmth:\s*12/, "vertical-room should add floor
 assert.match(verticalRoomPreset, /loudness:\s*-1/, "vertical-room should not raise startup loudness");
 assert.doesNotMatch(verticalRoomPreset, /synth_profile|chord_instrument|bass_instrument|guitar_instrument|voice_instrument|kit_source|guitar_on/, "vertical-room should be mastering-only and not alter AI instruments");
 assert.match(html, /data-preset="vertical-room">live room<\/button>/, "Band Room should expose the live-room preset button");
-assert.match(html, /band-room\.css\?v=br-117/, "Band Room HTML should reference the current CSS cache marker");
-assert.match(html, /band-room\.js\?v=br-302/, "Band Room HTML should reference the current JS cache marker");
+assert.match(html, /band-room\.css\?v=br-118/, "Band Room HTML should reference the current CSS cache marker");
+assert.match(html, /band-room\.js\?v=br-303/, "Band Room HTML should reference the current JS cache marker");
 const swVersion = sw.match(/const VERSION = "(hazama-fm-v\d+)";/)?.[1];
 const latestChangelogVersion = changelog.match(/hazama-fm-v\d+/)?.[0];
 assert.match(swVersion || "", /^hazama-fm-v\d+$/, "Service worker should carry a well-formed cache version");
 assert.equal(swVersion, latestChangelogVersion, "Service worker cache version should match the latest changelog entry");
-assert.match(sw, /band-room\.css\?v=br-117/, "Service worker should precache the current Band Room CSS marker");
-assert.match(sw, /band-room\.js\?v=br-302/, "Service worker should precache the current Band Room JS marker");
+assert.match(sw, /band-room\.css\?v=br-118/, "Service worker should precache the current Band Room CSS marker");
+assert.match(sw, /band-room\.js\?v=br-303/, "Service worker should precache the current Band Room JS marker");
 // v344: AI synth timbre uplift (bass sub / voice 3rd-formant+body / chord fat+filter-LFO / polish-bus body)
 assert.match(source, /sub\.triggerAttackRelease\(f, dur, time/, "AI bass should layer a clean sub-oscillator for body (v344)");
 assert.match(source, /const formant3 = new Tone\.Filter/, "AI vocal should add a 3rd formant for presence (v344)");
@@ -1314,8 +1314,10 @@ const switchPlaybackModeSource = sourceSection("async function switchPlaybackMod
 const bindUiSource = sourceSection("function bindUI()", "// ---- Band registry loader", 100000);
 const bridgeSingleFlightSource = sourceSection("function startBackgroundAudioBridge(options = {})", "async function startBackgroundAudioBridgeAttempt(options = {})");
 const bridgeStartSource = sourceSection("async function startBackgroundAudioBridgeAttempt(options = {})", "function stopBackgroundAudioBridge()");
-const domBootStart = source.indexOf('window.addEventListener("DOMContentLoaded", async () => {');
-assert.ok(domBootStart >= 0, "Band Room DOM boot listener should exist");
+const domBootStart = source.indexOf("async function bootBandRoom() {");
+assert.ok(domBootStart >= 0, "Band Room DOM boot function should exist");
+assert.ok(source.includes('window.addEventListener("DOMContentLoaded", bootBandRoom, {once:true})'), "The practice player must wait for the DOM if it loads early");
+assert.ok(source.includes('document.readyState === "complete") bootBandRoom()'), "The ordered practice loader can finish after DOMContentLoaded");
 const domBootSource = source.slice(domBootStart, domBootStart + 10000);
 assert.match(source, /async function preparePlaybackAssetsForCurrentMode\(/, "START should delegate to mode-specific asset preparation");
 assert.match(source, /async function prepareSynthPlaybackAssets\(/, "AI playback assets should have a dedicated lazy prep path");

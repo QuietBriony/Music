@@ -6,8 +6,8 @@
 <title>Band Room — Air Rock Connect Box</title>
 <meta name="description" content="Tabasco LIVE revival — drum-floor groove + click + lyrics for solo vocal practice and band jam." />
 
-<script src="audio/premix-entry.js?v=1"></script>
-<link rel="stylesheet" href="band-room.css?v=br-117" />
+<script src="audio/premix-entry.js?v=2"></script>
+<link rel="stylesheet" href="band-room.css?v=br-118" />
 <link rel="manifest" href="manifest-band-room.webmanifest?v=br-icon-1" />
 <link rel="apple-touch-icon" href="icons/band-room-apple-touch-icon.png" />
 <meta name="theme-color" content="#05090b" />
@@ -15,25 +15,35 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="Band Room" />
 
-<!-- perf: warm the CDN socket for the eagerly-loaded Tone.js, and hint the
-     on-demand sample / Magenta CDNs so AI-fill + real-instrument fetches start
-     their DNS/TLS earlier. (plain <script> fetch = no-cors, so the Tone
-     preconnect omits crossorigin to match it.) -->
-<link rel="preconnect" href="https://unpkg.com" />
-<link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
-<link rel="dns-prefetch" href="https://tonejs.github.io" />
-<!-- Tone.js — deferred so it no longer blocks first paint. It stays first among
-     the deferred scripts, so window.Tone is ready before audio-safety.js /
-     band-room.js (also deferred) run. -->
-<script src="https://unpkg.com/tone@14.8.49/build/Tone.js" defer></script>
-<script src="audio/audio-safety.js?v=br-68" defer></script>
+<!-- Keep the external practice player off the local mixing surface.
+     Scripts inside the template are inert, including for the preload scanner. -->
+<template id="br-practice-runtime">
+  <script src="https://unpkg.com/tone@14.8.49/build/Tone.js"></script>
+  <script src="audio/audio-safety.js?v=br-68"></script>
+  <script src="band-room.js?v=br-303"></script>
+</template>
+<script>
+  if (document.documentElement.dataset.brSurface !== "stage") {
+    const practice = document.getElementById("br-practice-runtime").content;
+    for (const asset of practice.querySelectorAll("script")) {
+      const script = document.createElement("script");
+      // Dynamic classic scripts with async=false execute in insertion order.
+      script.async = false;
+      script.src = asset.getAttribute("src");
+      if (script.src.includes("band-room.js")) {
+        document.addEventListener("DOMContentLoaded", () => document.head.append(script), {once:true});
+      } else {
+        document.head.append(script);
+      }
+    }
+  }
+</script>
 <!-- Magenta DrumsRNN and @tonejs/midi are loaded on demand by band-room.js. -->
 <script src="audio/dub-arrangement.js?v=4" defer></script>
 <script src="audio/dub-mix.js?v=8" defer></script>
 <link rel="modulepreload" href="audio/acid-live-fx.mjs?v=2" />
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script src="band-room.js?v=br-302" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=35"></script>
+<script type="module" src="audio/premix-preview.mjs?v=36"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -183,6 +193,7 @@
       <a data-mode="original" data-label="ライブ原音" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=original">ライブ原音</a>
       <a data-mode="stems" data-label="パート別・再ミックス" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems">パート別・再ミックス</a>
       <a data-mode="synth" data-label="AI再現" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=synth">AI再現</a>
+      <a data-mode="stage" data-label="4つの音・新曲" href="band-room.html?band=tabasco&amp;song=under-the-moon&amp;mode=stage">4つの音・新曲</a>
       <button id="br-cue-pin" type="button" aria-pressed="false" disabled>比較位置を固定</button>
       <button id="br-cue-return" type="button" hidden>固定位置に戻る</button>
       <button type="button" data-share-link>この位置のリンク</button>
@@ -190,6 +201,102 @@
       <a id="br-lyric-shelf" href="lyric-lab.html#shelf" target="_blank" rel="noopener noreferrer">歌詞棚 ↗</a>
       <span role="status" data-share-link-status hidden></span>
     </nav>
+    <div id="br-stage-slot" hidden role="region" aria-label="演奏と比較">準備しています…</div>
+    <template id="br-stage-template">
+      <section id="br-stage" aria-label="4つの音とミキサー" hidden>
+        <div id="session-dock" hidden><button type="button" id="session-up">↑ 再生位置</button><button type="button" id="session-pause">Ⅱ 一時停止</button></div>
+        <div class="session-top">
+          <label for="session-song" class="session-caption" id="session-source">TABASCO　/　4つの音</label>
+          <button type="button" id="session-pack-link">手元の音源</button>
+        </div>
+        <div class="session-song-row">
+          <select id="session-song" aria-label="演奏する曲"></select>
+          <button type="button" id="session-write" aria-expanded="false" aria-controls="session-sketch">＋ 新曲</button>
+        </div>
+        <div id="session-sketch" hidden>
+          <div class="session-form">
+            <label>曲調<select id="session-style"><option value="rock">高架下のロック</option><option value="dub">明け方のダブ</option><option value="funk">夜更けのファンク</option></select></label>
+            <label>キー<select id="session-key"><option value="28">Em</option><option value="30">F♯m</option><option value="31">Gm</option><option value="33">Am</option><option value="35">Bm</option></select></label>
+            <label>BPM<input type="number" id="session-bpm" required min="72" max="160" value="126" inputmode="numeric"></label>
+          </div>
+          <div class="session-row">
+            <label>演奏番号 <input type="number" id="session-variation" required min="1" max="99" value="1" inputmode="numeric"></label>
+            <button type="button" id="session-compose">32小節を作る</button>
+          </div>
+          <p id="session-influence"></p>
+        </div>
+        <section class="session-deck" aria-label="再生と比較">
+          <div class="session-row">
+            <button type="button" id="session-play" disabled>▶ 再生</button>
+            <div class="session-clock">
+              <div class="session-row"><output id="session-time" for="session-seek">0:00</output><span id="session-length"></span></div>
+              <input type="range" id="session-seek" min="0" max="1" step=".01" value="0" aria-label="再生位置">
+            </div>
+          </div>
+          <div class="session-actions">
+            <button type="button" id="session-home">先頭</button>
+            <button type="button" id="session-jump">聴きどころ</button>
+            <button type="button" id="session-repeat" aria-pressed="false">12秒反復</button>
+          </div>
+          <div id="session-versions" role="group" aria-label="同じ位置で聴き比べる">
+            <button type="button" data-version="original"><span>01</span>原曲</button>
+            <button type="button" data-version="master"><span>02</span>リマスター</button>
+            <button type="button" data-version="hybrid"><span>03</span>ハイブリッド</button>
+            <button type="button" data-version="ai"><span>04</span>AI再現</button>
+          </div>
+          <p id="session-info" role="status" aria-live="polite"></p>
+          <label class="session-volume">音量<input id="session-volume" type="range" min="0" max="100" value="78"><output for="session-volume" id="session-percent">78%</output></label>
+        </section>
+        <div class="session-mix">
+          <div class="session-row">
+            <button type="button" id="session-mix" aria-pressed="false">自分のミックス</button>
+            <button type="button" id="session-reset">調整を戻す</button>
+          </div>
+          <p id="session-hint">パートを触ると自分のミックスに切り替わります。</p>
+          <div id="session-parts"></div>
+          <div class="session-chips">
+            <button type="button" id="session-take">全員を録音に</button>
+            <button type="button" id="session-ai">全員を再合成に</button>
+            <button type="button" id="session-minus">歌なし</button>
+          </div>
+          <div class="session-effects">
+            <label>Dub <output for="session-dub" id="session-echo-value">0%</output><input type="range" id="session-dub" min="0" max="100" value="0"></label>
+            <label>響き <output for="session-room" id="session-room-value">0%</output><input type="range" id="session-room" min="0" max="100" value="0"></label>
+          </div>
+        </div>
+        <section id="session-output" aria-label="作った伴奏を保存" hidden>
+          <button type="button" disabled id="session-wav">伴奏のWAVを作る</button>
+          <a hidden id="session-download" download>WAVを保存</a>
+          <p role="status" id="session-wav-status"></p>
+        </section>
+        <details id="session-feedback">
+          <summary>この箇所の感想・要望</summary>
+          <button type="button" id="session-mark">今の位置と設定を記入</button>
+          <label for="session-text">書き足してからチャットに貼れます。曲を離れる前にコピーしてください。ミックスの設定は共有リンクに含めません。</label>
+          <textarea id="session-text" rows="4" maxlength="1800" placeholder="ベースをもう少し短く、など"></textarea>
+          <button type="button" id="session-copy">コピー</button>
+          <span id="session-copied" role="status"></span>
+        </details>
+        <details id="session-install">
+          <summary>手元の音源を使う</summary>
+          <p>「ファイル」に保存した .brmix を選びます。収録曲だけ制作版に切り替わり、新曲も選べます。</p>
+          <label for="session-file">この端末のファイルを選択</label>
+          <input type="file" id="session-file">
+          <label><input type="checkbox" id="session-remember"> このブラウザに保存して、次回も使う</label>
+          <p id="session-pack-status" role="status"></p>
+          <button type="button" id="session-ready" hidden>曲を選ぶ ↑</button>
+          <button type="button" id="session-use-pack" hidden>端末の軽量版に戻す</button>
+          <button type="button" id="session-remove" hidden>このブラウザから外す</button>
+          <p>選んだファイルは送信しません。保存はこのブラウザ内の1組のみ。端末の空き容量やサイトデータの削除で消えることがあります。元のファイルは残してください。</p>
+        </details>
+        <details id="session-guide">
+          <summary>4つの音と新曲の作り方</summary>
+          <p>01 はライブの仮ミックス。02 は低域と輪郭を調整。03 は打音とベースの倍音を加えた仕上げ。04 は楽器と歌の音をパートごとに作り直した演奏です。</p>
+          <p>標準は端末で作る軽量版です。元の演奏の細かな強弱、音程と位相の動きを利用します。分離した音には、ほかのパートが少し混ざる場合があります。制作版を読み込んだ曲では、そのファイルの仕上げを使います。</p>
+          <p>「＋ 新曲」は選んだ曲の打点と音色を参考に、3人で新しい伴奏を演奏します。同じ曲、設定、演奏番号なら同じ伴奏になります。作った伴奏だけ、再生後に全編をWAVで保存できます。ミックスの調整と感想は曲を離れる前にコピーできます。</p>
+        </details>
+      </section>
+    </template>
     <section id="br-premix" aria-labelledby="br-premix-heading">
       <p class="br-premix-eyebrow">TABASCO. LIVE · 7 TRACKS</p>
       <h2 id="br-premix-heading">あのライブを、聴きやすく。</h2>

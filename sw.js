@@ -7,7 +7,7 @@
    - Bypasses Range requests (audio streams) and non-GET.
 ========================================================= */
 
-const VERSION = "hazama-fm-v472";
+const VERSION = "hazama-fm-v473";
 const CACHE_PREFIX = "hazama-fm-";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
@@ -31,8 +31,8 @@ const PRECACHE_URLS = [
   "lyric-lab.js?v=notebook-9",
   "lyric-notebook-model.js?v=notebook-4",
   "band-room.html",
-  "band-room.css?v=br-117",
-  "band-room.js?v=br-302",
+  "band-room.css?v=br-118",
+  "band-room.js?v=br-303",
   "audio/acid-live-state.mjs?v=4",
   "audio/acid-live.mjs?v=4",
   "audio/acid-live-panel.mjs?v=5",
@@ -47,11 +47,20 @@ const PRECACHE_URLS = [
   "audio/dub-arrangement.js?v=4",
   "audio/dub-mix.js?v=8",
   "audio/stem-live-mix.js?v=10",
-  "audio/premix-entry.js?v=1",
-  "audio/premix-preview.mjs?v=35",
+  "audio/premix-entry.js?v=2",
+  "audio/premix-preview.mjs?v=36",
   "audio/premix-player.mjs?v=3",
   "audio/premix-mastering.mjs?v=1",
   "presets/tabasco-premix/provenance.json",
+  "audio/physical-band/session-panel.mjs?v=1",
+  "audio/physical-band/session-media.mjs?v=1",
+  "audio/physical-band/session-source.mjs?v=1",
+  "audio/physical-band/session-synthesis.mjs?v=1",
+  "audio/physical-band/session-score.mjs?v=1",
+  "audio/physical-band/session-tone.mjs?v=1",
+  "audio/physical-band/session-worker.mjs?v=1",
+  "audio/physical-band/session-mixer.mjs?v=1",
+  "audio/physical-band/session-player.mjs?v=1",
   "audio/physical-band/preview.mjs?v=5",
   "audio/physical-band/guitar-audition.mjs?v=2",
   "audio/physical-band/electric-string.mjs?v=1",

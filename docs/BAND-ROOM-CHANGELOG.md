@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v472 compact)
+# Band Room - Changelog (v65 -> v473 compact)
+
+## v473 — 2026-12-21
+
+Band Room v473 の「4つの音・新曲」。Tabascoの7曲で原曲・リマスター・ハイブリッド・パート別再合成を同じ時刻で聴き比べる。12秒反復と手動のミックス、3人で演奏する新曲に対応。音源を選択しても自動再生しない。端末のファイルや感想を共有リンクに含めない。共通PWA hazama-fm-v473。
 
 ## v472 — 2026-12-21
 
@@ -241,7 +245,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v472. Latest Band Room runtime change: v472 (shared release label only). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v473. Latest Band Room runtime change: v473 (in-place comparison, mixing and original trio sketches). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

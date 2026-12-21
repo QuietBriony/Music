@@ -166,6 +166,7 @@ function refreshModeLinks() {
     shelf.href = lyrics.href;
   }
   for (const a of document.querySelectorAll("#br-listening-mode a[data-mode]")) {
+    if (a.dataset.mode === "stage") a.hidden = band !== "tabasco";
     const isOriginal = a.dataset.mode === "original";
     const useTabasco = isOriginal && band !== "tabasco";
     const url = new URL("band-room.html", location.href);
@@ -177,6 +178,8 @@ function refreshModeLinks() {
     if (cue !== null) stampPosition(url, cue, true);
     a.href = url.href;
     a.textContent = isOriginal && useTabasco ? "Tabascoのライブ原音" : a.dataset.label;
+    if (mode === "stage" && a.dataset.mode === "synth") a.textContent = "従来のAI再現";
+    if (mode === "stage" && a.dataset.mode === "stems") a.textContent = "パート別";
     if (a.dataset.mode === mode) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
@@ -286,6 +289,12 @@ function passageUrl(useCue = false) {
   const url = new URL(location.href);
   if (readTransport) {
     const { position, mix, profile, practice, mastering } = readTransport();
+    if (selection.mode === "stage") {
+      // A shared public cue contains no personal track, file or mix metadata.
+      url.search = ""; url.hash = "";
+      const sound = readTransport().sound;
+      if (["original","master","hybrid","ai"].includes(sound)) url.searchParams.set("sound",sound);
+    }
     for (const key of ["bandId", "songId", "mix", "master"]) url.searchParams.delete(key);
     for (const [key, value] of Object.entries(selection)) url.searchParams.set(key, value);
     if (mix) url.searchParams.set("mix", mix);
@@ -355,6 +364,14 @@ shareButton.addEventListener("click", async () => {
   shareStatus.textContent = message;
   shareTimer = setTimeout(() => { shareStatus.hidden = true; }, 4200);
 });
+
+if (document.documentElement.dataset.brSurface === "stage") {
+  const slot = $("br-stage-slot");
+  slot.hidden = false;
+  import("./physical-band/session-panel.mjs?v=1").then(m => m.mountSession(slot)).catch(() => {
+    slot.textContent = "4つの音を開けませんでした。「更新を確認」から再度お試しください。";
+  });
+}
 
 if (original) boot().catch(() => {
   $("br-premix-status").textContent = "曲一覧を読み込めませんでした。接続を確認してページを開き直してください。";
@@ -456,5 +473,5 @@ async function boot() {
     }
   }
   $("br-subtitle").textContent = "Tabasco. LIVE · 分離前の仮ミックス";
-  $("br-boot-status").textContent = "release v472 · ライブ原音";
+  $("br-boot-status").textContent = "release v473 · ライブ原音";
 }

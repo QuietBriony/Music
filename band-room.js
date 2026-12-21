@@ -18,10 +18,10 @@
   "use strict";
 
   if (typeof window === "undefined" || typeof window.Tone === "undefined") return;
-  if (document.documentElement?.dataset.brSurface === "original") return;
+  if (["original","stage"].includes(document.documentElement?.dataset.brSurface)) return;
   const Tone = window.Tone;
-  const BANDROOM_APP_VERSION = "br-302-lyric-pattern";
-  const BANDROOM_RELEASE_VERSION = "v472";
+  const BANDROOM_APP_VERSION = "br-303-stage";
+  const BANDROOM_RELEASE_VERSION = "v473";
   const HAZAMA_SAFETY_DRUM_SOURCE = "tabasco/human-fly";
   let physicalArcb = null, physicalArcbAbort = null, physicalArcbModule = null;
   let physicalGuitarTone = "crunch";
@@ -12821,7 +12821,7 @@
     };
   }
 
-  window.addEventListener("DOMContentLoaded", async () => {
+  async function bootBandRoom() {
     const followPanel = prepareLinkedPanel();
     const storageStatus = applyBandRoomStorageBootPolicy();
     bindUI();
@@ -12971,6 +12971,8 @@
       m.addEventListener("input", schedulePrefsSave);
       m.addEventListener("change", schedulePrefsSave);
     }
-  });
+  }
+  if (document.readyState === "interactive" || document.readyState === "complete") bootBandRoom();
+  else window.addEventListener("DOMContentLoaded", bootBandRoom, {once:true});
 
 })();

@@ -1,5 +1,7 @@
 # Codex CLI Handoff — Music Stack
 
+2026-12-21　共通PWA hazama-fm-v473、band-room.js?v=br-303、band-room.css?v=br-118、audio/premix-entry.js?v=2、audio/premix-preview.mjs?v=36。「4つの音・新曲」は band-room.html の mode=stage。本人用ファイルの読み込みはブラウザ内のみ。実音源、個人用の曲名、ファイルへのリンクは公開しない。手順は [Band Room](BAND-ROOM-MANUAL.md) を参照。
+
 2026-12-21　新しい詩の基本は「問い → 景色 → しぐさ」。本人の言葉と指定した型を優先し、[作詞の手引き](lyric-os/okinawa-local/CODEX-HANDOFF.md)を参照する。Lyric Lab は「＋ 言葉を置く」から。本人用メモの候補や本文は公開ファイルに置かない。共通PWA hazama-fm-v472。
 
 2026-12-20　共通PWA hazama-fm-v471。Listen → 試聴メモ → 聴き直す。Tabascoの比較位置とNamimaの景色は各画面から戻せる。残したい音・調整・不具合を分け、本人が選んで共有した感想から次の変更を決める。端末の下書きや非公開の作品を収集しない。試聴の順は [一巡の手順](cross-repo-listening-review-round.md) を参照。

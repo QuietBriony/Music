@@ -1,0 +1,275 @@
+// Bounds, timing, routing and DSP invariants. Browser playback is checked
+// separately: a passing score test alone does not tell us how the band sounds.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { catalog, locateMix } from "../audio/physical-band/session-source.mjs";
+import { versions, parts, openStream, openPack } from "../audio/physical-band/session-media.mjs";
+import { levels, freshMix } from "../audio/physical-band/session-mixer.mjs";
+import { createPlayer, stereoWave } from "../audio/physical-band/session-player.mjs";
+import { timing, arrange, styles, duration, perform } from "../audio/physical-band/session-score.mjs";
+import { rebuild, renderParts } from "../audio/physical-band/session-synthesis.mjs";
+import { learn } from "../audio/physical-band/session-tone.mjs";
+const bytes = (f) => readFileSync(new URL("../" + f, import.meta.url));
+const read = (f) => bytes(f).toString("utf8");
+const surface = read("audio/premix-entry.js");
+for (const [search, expected] of [
+  ["", "original"],
+  ["?mode=original", "original"],
+  ["?band=tabasco&mode=stage", "stage"],
+  ["?band=hazama&mode=stage", "practice"],
+  ["?mode=stage&safe", "practice"],
+  ["?mode=stage&mix", "practice"],
+  ["?mode=practice", "practice"],
+]) {
+  const dataset = {};
+  runInNewContext(surface, {
+    location: { search, hash: "" },
+    document: { documentElement: { dataset } },
+    URLSearchParams,
+  });
+  assert.equal(dataset.brSurface, expected, search);
+}
+const html = read("band-room.html");
+const block = html.match(
+  /<template id="br-practice-runtime">([\s\S]*?)<\/template>\s*<script>([\s\S]*?)<\/script>/,
+);
+assert(block);
+assert(!/<script[^>]+src="https?:/.test(html.replace(block[0], "")));
+const paths = Array.from(block[1].matchAll(/<script src="([^"]+)"/g), (m) => m[1]);
+assert.equal(paths.length, 3);
+for (const brSurface of ["practice", "stage"]) {
+  const added = [],
+    ready = [];
+  const list = paths.map((src) => ({ getAttribute: () => src }));
+  const document = {
+    documentElement: { dataset: { brSurface } },
+    getElementById: () => ({ content: { querySelectorAll: () => list } }),
+    createElement: () => ({}),
+    head: {
+      append: (s) => {
+        assert.equal(s.async, false);
+        added.push(s.src);
+      },
+    },
+    addEventListener: (event, fn) => {
+      assert.equal(event, "DOMContentLoaded");
+      ready.push(fn);
+    },
+  };
+  runInNewContext(block[2], { document });
+  ready.forEach((fn) => fn());
+  assert.deepEqual(added, brSurface === "stage" ? [] : paths);
+}
+const sw = read("sw.js");
+for (const name of [
+  "source",
+  "player",
+  "media",
+  "mixer",
+  "panel",
+  "score",
+  "synthesis",
+  "worker",
+  "tone",
+]) {
+  const path = "audio/physical-band/session-" + name + ".mjs";
+  assert.match(sw, new RegExp(path.replace(".", "\\.") + "\\?v=\\d+"));
+  for (const m of read(path).matchAll(/["']\.\/(session-\w+\.mjs\?v=\d+)["']/g))
+    assert(sw.includes("audio/physical-band/" + m[1]), m[1]);
+}
+assert.deepEqual(versions, ["original", "master", "hybrid", "ai"]);
+assert.equal(catalog.length, 7);
+const mics = { drums: "drums", bass: "bass", guitar: "other", voice: "vocals" };
+const voices = [];
+const energies = (x) => {
+  let s = 0,
+    p = 0;
+  for (const v of x) {
+    s += v * v;
+    p = Math.max(Math.abs(v), p);
+  }
+  return { rms: Math.sqrt(s / x.length), peak: p };
+};
+let reference;
+for (const song of catalog) {
+  const groove = JSON.parse(read("presets/arcb-groove/" + song.id + ".json"));
+  assert.equal(song.seconds, groove.length_ms / 1000);
+  assert(song.trims.length === song.parts.length && song.cue >= 0 && song.cue < song.seconds);
+  assert(groove.beats_ms.every((p, i, b) => !i || p > b[i - 1]));
+  assert(groove.drums.every((p, i, b) => !i || p[0] >= b[i - 1][0]));
+  const feel = timing(groove);
+  assert.equal(feel.length, 12);
+  for (const [bias, spread] of feel) assert(Math.abs(bias) <= 16 && spread <= 11 && spread >= 0);
+  if (song.id === "under-the-moon") reference = feel;
+  if (song.parts.includes("voice")) voices.push(song.id);
+  for (const k of song.parts) {
+    const data = bytes("presets/tabasco-stems/" + song.id + "/" + mics[k] + ".mp3");
+    const stream = openStream(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), 44100);
+    assert(Math.abs(stream.length / 44100 - song.seconds) < 0.09, song.id + " " + k);
+  }
+  const mix = freshMix(song);
+  assert.equal(mix.view, "hybrid");
+  mix.parts.drums.source = "take";
+  mix.parts.bass.muted = true;
+  mix.parts.drums.db = -6;
+  const pick = (view) => levels(song, { ...mix, view });
+  assert(pick("original").original > 0 && pick("original").master === 0);
+  assert(pick("master").master > 0 && pick("master").accents === 0);
+  assert(pick("hybrid").master > 0 && pick("hybrid").accents === 1);
+  const packed = levels({ ...song, audio: new Map() }, mix);
+  assert.equal(packed.hybrid, 1);
+  assert.equal(packed.master + packed.accents, 0);
+  assert.equal(pick("ai")["ai-bass"], 1);
+  assert.equal(pick("ai")["take-drums"], 0);
+  assert.equal(pick("mix")["ai-bass"], 0);
+  assert.equal(pick("mix")["take-drums"], 10 ** (-6 / 20));
+  mix.solo = "bass";
+  assert.equal(pick("mix")["take-drums"], 0);
+  assert.equal(pick("mix")["ai-bass"], 1);
+}
+assert.deepEqual(voices, ["hey", "i-got-a-feeling", "under-the-moon", "human-fly", "sister"]);
+const wave = Float32Array.from(
+  { length: 44100 },
+  (_, i) => 0.17 * Math.sin(0.1 * i) + 0.04 * Math.cos(0.00043 * i * i),
+);
+const blank = new Float32Array(wave.length);
+const mixBuffer = new Float32Array(3 * wave.length);
+mixBuffer.set(wave, 44100 - 820);
+assert.equal(
+  locateMix({ sampleRate: 44100, getChannelData: () => mixBuffer }, { bass: wave }, 1),
+  -820 / 44100,
+);
+for (const k of parts) assert.equal(energies(rebuild(blank.slice(), k)).peak, 0);
+const regenerated = renderParts(
+  { drums: wave.slice(), bass: wave.slice(), guitar: wave.slice() },
+  [-3, -3, -3],
+);
+assert(!("ai-voice" in regenerated));
+for (const k of parts) {
+  const a = regenerated["ai-" + k][0],
+    b = regenerated["take-" + k][0];
+  assert.equal(a.length, b.length);
+  assert.notDeepEqual(a, b);
+  const { rms, peak } = energies(a);
+  assert(rms > 0.01 && rms < 0.26 && peak <= 1, k);
+}
+const timbres = learn({ bass: wave });
+assert.deepEqual(Object.keys(timbres.bass), ["attack", "body"]);
+for (const x of Object.values(timbres.bass))
+  assert(Array.isArray(x) && x.length < 32 && x.every(Number.isFinite));
+const config = { style: "funk", bpm: 160, root: 33, variation: 7 };
+for (const invalid of [{ style: "__proto__" }, { root: 36 }, { variation: 100 }, { bpm: 71 }, { bpm: NaN }])
+  assert.throws(() => arrange({ ...config, ...invalid }, reference));
+for (const style of Object.keys(styles)) {
+  for (const bpm of [72, 160]) {
+    const plan = { ...config, style, bpm };
+    const events = arrange(plan, reference);
+    assert.deepEqual(events, arrange(plan, reference));
+    assert.notDeepEqual(events, arrange({ ...plan, variation: 1 }, reference));
+    assert.deepEqual(new Set(events.map((e) => e.part)), new Set(parts));
+    assert(
+      events.every(
+        (e, i) =>
+          e.at >= 0 &&
+          e.at < duration(bpm) &&
+          (!i || events[i - 1].at <= e.at) &&
+          e.vel > 0 &&
+          e.vel <= 1 &&
+          e.hold > 0,
+      ),
+    );
+  }
+}
+const result = perform(config, reference, null, timbres);
+assert.deepEqual(
+  Object.keys(result.channels),
+  parts.map((k) => "ai-" + k),
+);
+for (const [role, lanes] of Object.entries(result.channels)) {
+  assert.equal(lanes.length, role === "ai-bass" ? 1 : 2);
+  for (const lane of lanes) {
+    assert.equal(lane.length, Math.round(result.rate * duration(config.bpm)));
+    const { rms, peak } = energies(lane);
+    assert(rms > 0.01 && peak < 1);
+  }
+}
+const riff = await stereoWave({
+  sampleRate: 44100,
+  length: wave.length,
+  getChannelData: (i) => (i ? blank : wave),
+}).arrayBuffer();
+assert.equal(Buffer.from(riff).toString("ascii", 0, 4), "RIFF");
+assert.equal(new DataView(riff).getUint32(40, true), 4 * wave.length);
+// Generate frame headers only. The file parser must reject truncation,
+// unexpected roles, untrusted titles, bad digests and out-of-bounds lengths.
+const frame = Buffer.alloc(384);
+frame.set([255, 251, 148, 0]); // 128 kbps, 48 kHz
+const body = Buffer.concat(Array(43).fill(frame));
+const sha256 = createHash("sha256").update(body).digest("hex");
+const audio = parts.map((k) => ({ key: "ai-" + k, kbps: 128, bytes: body.byteLength, sha256 }));
+function file(overrides = {}, suffix = "") {
+  const data = {
+    version: 1,
+    tracks: [{ id: "new-1", title: "Trio", frames: 48000, cue: 0, bpm: 120, audio, ...overrides }],
+  };
+  const header = Buffer.from(JSON.stringify(data));
+  const length = Buffer.alloc(4);
+  length.writeUInt32LE(header.length);
+  return new Blob(["BRMIX01\n", length, header, body, body, body, suffix]);
+}
+const track = (await openPack(file(), catalog)).get("new-1");
+assert.equal(track.privateSong, true);
+assert.equal(track.audio.size, 3);
+assert.equal(freshMix(track).view, "ai");
+for (const bad of [
+  file({ frames: 0 }),
+  file({ title: "<b>" }),
+  file({ id: "../x" }),
+  file({}, "junk"),
+  file({ audio: [audio[0], audio[0], audio[1]] }),
+  file({ audio: audio.map((x) => ({ ...x, sha256: "f".repeat(64) })) }),
+  file({ id: "electric-sheep" }),
+  file().slice(0, -1),
+  new Blob([frame]),
+])
+  await assert.rejects(openPack(bad, catalog));
+assert.throws(() => openStream(new Uint8Array(frame), 44100));
+// Closing during an asynchronous read cannot restart a song or arm audio.
+let count = 0,
+  started = false,
+  signal;
+const player = createPlayer({
+  song: catalog[0],
+  mix: freshMix(catalog[0]),
+  context: {
+    resume: async () => {
+      count++;
+    },
+  },
+  notify: (event) => {
+    if (event.state === "playing") started = true;
+  },
+  reader: (_song, token) =>
+    new Promise((_resolve, reject) => {
+      signal = token;
+      token.addEventListener("abort", () => reject(new Error("cancel")));
+    }),
+});
+player.seek(42);
+player.repeat();
+assert.equal(count, 0);
+assert.equal(player.now(), catalog[0].seconds - 12);
+const pending = player.toggle();
+await Promise.resolve();
+player.close();
+await pending;
+assert.equal(signal.aborted, true);
+assert.equal(started, false);
+assert.equal(count, 1);
+assert.equal(player.canExport, false);
+await assert.rejects(player.backing());
+console.log(
+  "Band Room: 7 song clocks, 4 mix paths, isolated local file, part synthesis, trio and manual start OK",
+);

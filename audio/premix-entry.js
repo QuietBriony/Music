@@ -6,5 +6,6 @@
   const mode = p.get("mode");
   const original = band === "tabasco" && !p.has("safe") && !p.has("mix") &&
     (mode === "original" || (!mode && !location.hash));
-  document.documentElement.dataset.brSurface = original ? "original" : "practice";
+  const stage = band === "tabasco" && mode === "stage" && !p.has("safe") && !p.has("mix");
+  document.documentElement.dataset.brSurface = stage ? "stage" : original ? "original" : "practice";
 })();
