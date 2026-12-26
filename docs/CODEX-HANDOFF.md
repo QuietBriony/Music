@@ -1,5 +1,7 @@
 # Codex CLI Handoff — Music Stack
 
+2026-12-26 練習PWA v58。三線の全画面工工四で、お手本の速さを再生中も変更できます。半分の速さと目で追える4カウントを追加し、通常画面と設定を共有します。歌詞の行が変わらない間は同じ表示の書き直しを省きます。楽曲・歌詞の追加やマイクの自動開始はありません。
+
 2026-12-21　共通PWA hazama-fm-v473、band-room.js?v=br-303、band-room.css?v=br-118、audio/premix-entry.js?v=2、audio/premix-preview.mjs?v=36。「4つの音・新曲」は band-room.html の mode=stage。本人用ファイルの読み込みはブラウザ内のみ。実音源、個人用の曲名、ファイルへのリンクは公開しない。手順は [Band Room](BAND-ROOM-MANUAL.md) を参照。
 
 2026-12-21　新しい詩の基本は「問い → 景色 → しぐさ」。本人の言葉と指定した型を優先し、[作詞の手引き](lyric-os/okinawa-local/CODEX-HANDOFF.md)を参照する。Lyric Lab は「＋ 言葉を置く」から。本人用メモの候補や本文は公開ファイルに置かない。共通PWA hazama-fm-v472。

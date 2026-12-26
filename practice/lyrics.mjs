@@ -1,7 +1,7 @@
-import { renderLyricReference } from './score-lyrics.mjs?v=57';
-import { CHORDS } from './chords.mjs?v=57';
-import { normalizeLyricNotes, readParallelNotes } from './lyric-notes.mjs?v=57';
-import {packLyricRecord,migratePresetCopy} from './lyric-storage.mjs?v=57';
+import { renderLyricReference } from './score-lyrics.mjs?v=58';
+import { CHORDS } from './chords.mjs?v=58';
+import { normalizeLyricNotes, readParallelNotes } from './lyric-notes.mjs?v=58';
+import {packLyricRecord,migratePresetCopy} from './lyric-storage.mjs?v=58';
 export const LYRIC_LIMIT=20000;
 export function readLyrics(text){
  if(typeof text!=='string'||text.length>LYRIC_LIMIT)throw new Error('歌詞は2万字までです。');
@@ -83,13 +83,21 @@ export function mountLyrics({defaults={},onImport,onDisplay=()=>{},prefix='',tim
   const licenseLabel=preset?.license?.includes('/publicdomain/zero/')?'CC0':preset?.license?.includes('/by-sa/4.0/')?'CC BY-SA 4.0':'利用条件';
   for(const [label,url] of [['歌詞の出所',preset?.source],['旋律・工工四の出所',preset?.scoreSource],[licenseLabel,preset?.license],['出所と変更','songs/lyrics-provenance.json']])if(url){const a=document.createElement('a');a.textContent=label+' ↗';a.href=url;a.target='_blank';a.rel='noopener';links.append(a);}
  }
- function render(){
-  $('session-lyrics').dataset.empty=String(!data.lines.length&&!hint);
-  $('session-lyrics').dataset.hasLyrics=String(!!data.lines.length);$('session-lyrics').dataset.following=String(follow&&data.cues.length>0);
+ // The guide ticks about 40 times a second. A clock tick within the same
+ // line only changes the editor time. Edits and display changes always render.
+ let previousPosition;
+ function render(clockTick=false){
   const current=follow?lyricAt(data.cues,currentTime):manual;
   const active=current<0?0:Math.min(data.lines.length-1,current);
-  const preset=defaults[key],aligned=follow&&samePreset()&&JSON.stringify(data.cues)===JSON.stringify(normalizeCues(preset?.cues,data.lines.length));
-  const phase=aligned&&preset?.singing?(currentTime+.001<preset.singing.start?'intro':currentTime+.001>=preset.singing.end?'outro':''):'';
+  const preset=defaults[key],previous=clockTick?previousPosition:null;
+  const presetTiming=previous?.presetTiming??(samePreset()&&JSON.stringify(data.cues)===JSON.stringify(normalizeCues(preset?.cues,data.lines.length)));
+  const phase=follow&&presetTiming&&preset?.singing?(currentTime+.001<preset.singing.start?'intro':currentTime+.001>=preset.singing.end?'outro':''):'';
+  const timeLabel=`${timelineLabel}の位置 ${currentTime.toFixed(2)} 秒`;
+  if($('lyric-time').textContent!==timeLabel)$('lyric-time').textContent=timeLabel;
+  if(previous?.active===active&&previous.phase===phase&&previous.timelineLabel===timelineLabel)return;
+  previousPosition={active,phase,timelineLabel,presetTiming};
+  $('session-lyrics').dataset.empty=String(!data.lines.length&&!hint);
+  $('session-lyrics').dataset.hasLyrics=String(!!data.lines.length);$('session-lyrics').dataset.following=String(follow&&data.cues.length>0);
   $('session-lyric-current').textContent=data.lines[active]||hint?.primary||'歌詞を入れると、演奏に合わせてここに表示できます。';
   $('session-lyric-next').textContent=data.lines.length?data.lines[active+1]||'':hint?.secondary||'';
   const annotation=data.notes?.[active],hasNotes=data.notes?.some(n=>n.reading||n.meaning);
@@ -111,11 +119,10 @@ export function mountLyrics({defaults={},onImport,onDisplay=()=>{},prefix='',tim
   $('session-lyric-follow').hidden=!data.cues.length||follow;
   $('session-lyric-manual').hidden=!data.lines.length||!!data.cues.length;
   $('lyric-follow').checked=follow;$('lyric-mark').disabled=!data.lines.length;
-  $('lyric-time').textContent=`${timelineLabel}の位置 ${currentTime.toFixed(2)} 秒`;
   if(samePreset()){const edited=JSON.stringify(normalizeLyricNotes(data.notes,data.lines))!==JSON.stringify(normalizeLyricNotes(preset.notes,data.lines));credit=preset.credit+(edited?' · 読み方・意味はこの端末の保存内容':'');}
   $('lyric-credit').textContent=credit;
   $('lyric-overview-credit').textContent=credit;
-  onDisplay({sheet:{lines:data.lines,cues:data.cues,notes:data.notes,follow,manualLine:follow?null:manual,presetTiming:samePreset()&&JSON.stringify(data.cues)===JSON.stringify(normalizeCues(preset?.cues,data.lines.length)),singing:samePreset()?preset?.singing:null,lineEnds:samePreset()?preset?.lineEnds:null,syllables:samePreset()&&JSON.stringify(data.cues)===JSON.stringify(normalizeCues(preset?.cues,data.lines.length))?preset?.syllables||emptySyllables:emptySyllables},hasLyrics:!!data.lines.length,status:$('session-lyric-status').textContent,current:$('session-lyric-current').textContent,next:$('session-lyric-next').textContent,reading:$('session-lyric-reading').hidden?'':$('session-lyric-reading').textContent,meaning:$('session-lyric-meaning').hidden?'':$('session-lyric-meaning').textContent});
+  onDisplay({sheet:{lines:data.lines,cues:data.cues,notes:data.notes,follow,manualLine:follow?null:manual,presetTiming,singing:samePreset()?preset?.singing:null,lineEnds:samePreset()?preset?.lineEnds:null,syllables:presetTiming?preset?.syllables||emptySyllables:emptySyllables},hasLyrics:!!data.lines.length,status:$('session-lyric-status').textContent,current:$('session-lyric-current').textContent,next:$('session-lyric-next').textContent,reading:$('session-lyric-reading').hidden?'':$('session-lyric-reading').textContent,meaning:$('session-lyric-meaning').hidden?'':$('session-lyric-meaning').textContent});
  }
  function editor(){
   $('lyric-line').replaceChildren(...data.lines.map((line,i)=>new Option(`${i+1}. ${line.slice(0,50)}`,i)));selected=Math.min(selected,Math.max(0,data.lines.length-1));$('lyric-line').value=selected;
@@ -160,7 +167,7 @@ export function mountLyrics({defaults={},onImport,onDisplay=()=>{},prefix='',tim
    // A late digest must never replace an edit or a different song.
    void migratePresetCopy(next,original,preset).then(record=>{if(record!==original&&key===next&&revision===own){apply(record);persist();}}).catch(()=>{});
   },
-  position(time,label=timelineLabel){timelineLabel=label;currentTime=Math.max(0,Number(time)||0);render();},
+  position(time,label=timelineLabel){timelineLabel=label;currentTime=Math.max(0,Number(time)||0);render(true);},
   followScore(){if(data.cues.length){follow=true;persist();render();}},
   hint(value){hint=value;render();},
   import(value){data={lines:readLyrics(value.text).lines,cues:normalizeCues(value.cues,readLyrics(value.text).lines.length)};follow=true;manual=selected=0;credit='この端末で入力した歌詞';$('lyric-input').value=value.text;persist();editor();},

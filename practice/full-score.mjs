@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=57';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=57';
-import {scoreSungLines,adjacentSungLine,sungLineCue,ListeningDisplay} from './full-score-support.mjs?v=57';
+import { noteName } from './music.mjs?v=58';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=58';
+import {scoreSungLines,adjacentSungLine,sungLineCue,ListeningDisplay} from './full-score-support.mjs?v=58';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.
@@ -23,7 +23,60 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
   const $=id=>document.getElementById(`full-score-${id}`),dialog=$('dialog');
   let state=null,renderedNotes=null,renderedIndex=null,renderedKind='',entries=[],sheet={},annotationNotes=null,annotationLines=null,annotationCues=null,annotationSyllables=null,referenceLines=null,referenceNotes=null;
   const listening=new ListeningDisplay(),text=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
-  function focus(value){dialog.dataset.focus=String(!!value);$('focus').setAttribute('aria-pressed',String(!!value));$('focus').textContent=value?'設定':'譜面を広く';$('mic-adjust').hidden=true;renderMicControl();requestAnimationFrame(()=>{fit();reveal(true,false);});}
+  const tempo=document.getElementById('tempo'),countIn=document.getElementById('count-in');
+  const pace=$('pace'),pacePanel=$('pace-panel');
+  const rates=Array.from(tempo.options,option=>{
+    const label=document.createElement('label'),radio=document.createElement('input');
+    radio.type='radio';radio.name='score-tempo';radio.value=option.value;
+    label.append(radio,option.textContent);
+    $('rates').append(label);
+    radio.onchange=()=>{
+      tempo.value=radio.value;
+      tempo.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    return radio;
+  });
+  $('count-in').onchange=()=>{
+    countIn.checked=$('count-in').checked;
+    countIn.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  function syncPace(){
+    const name=tempo.selectedOptions[0].textContent;
+    text($('pace-value'),name);
+    pace.setAttribute('aria-label',`お手本の速さ ${name}、4カウント${countIn.checked?'あり':'なし'}`);
+    for(const radio of rates)radio.checked=tempo.value===radio.value;
+    $('count-in').checked=countIn.checked;
+  }
+  for(const input of [tempo,countIn])input.addEventListener('change',syncPace);
+  function showPace(open){
+    pacePanel.hidden=!open;
+    pace.setAttribute('aria-expanded',String(open));
+    if(open){
+      $('mic-adjust').hidden=true;
+      renderMicControl();
+      syncPace();
+    }
+  }
+  pace.onclick=()=>showPace(pacePanel.hidden);
+  dialog.addEventListener('cancel',event=>{
+    if(!pacePanel.hidden){event.preventDefault();showPace(false);pace.focus();}
+  });
+  function showCountIn(remaining){
+    const row=$('countdown');
+    row.hidden=!remaining||state?.instrument!=='sanshin';
+    $('level').hidden=!row.hidden;
+    for(const step of row.children)step.classList.toggle('active',Number(step.textContent)===remaining);
+  }
+  function focus(value){
+    dialog.dataset.focus=String(!!value);
+    $('focus').setAttribute('aria-pressed',String(!!value));
+    $('focus').textContent=value?'設定':'譜面を広く';
+    $('mic-adjust').hidden=true;
+    showPace(false);
+    syncPace();
+    renderMicControl();
+    requestAnimationFrame(()=>{fit();reveal(true,false);});
+  }
   $('focus').onclick=()=>focus(dialog.dataset.focus!=='true');
   $('size').onchange=()=>{dialog.dataset.size=$('size').value;fit();reveal(true,false);};
   const duration=beats=>Number.isFinite(beats)?`${Number(beats.toFixed(2))}拍`:'';
@@ -37,7 +90,8 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
   function reveal(force=false,smooth=true){
     if(!dialog.open||!state||(!force&&!$('follow').checked))return;
     const cell=$('sheet').querySelector('[aria-current="true"]');if(!cell)return;
-    const viewport=$('sheet'),v=viewport.getBoundingClientRect(),c=cell.getBoundingClientRect(),b=cell.closest('.sheet-block').getBoundingClientRect(),context=Math.min(65,v.height/4);
+    const viewport=$('sheet'),v=viewport.getBoundingClientRect(),c=cell.getBoundingClientRect(),b=cell.closest('.sheet-block').getBoundingClientRect();
+    const context=Math.max(0,Math.min(65,v.height/4,(v.height-c.height)/2));
     if(!force&&c.top>=v.top+context&&c.bottom<=v.bottom-context&&c.left>=v.left&&c.right<=v.right)return;
     const target=b.height+20<=v.height?b.top-8:c.top-context;
     viewport.scrollTo({top:viewport.scrollTop+target-v.top,left:viewport.scrollLeft+(c.right>v.right?c.right-v.right:c.left<v.left?c.left-v.left:0),behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
@@ -49,7 +103,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     const room=viewport.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-(rows-1)*parseFloat(style.rowGap||'0')-rows*heading;
     const fragments=[...viewport.querySelectorAll('.score-note-lyric[data-kind="syllable"]')];
     const short=matchMedia('(max-height:500px) and (orientation:landscape)').matches;
-    const minimum=Math.max(44,...fragments.map(n=>(short?16:20)+Math.min(4,[...n.textContent].length)*parseFloat(getComputedStyle(n).fontSize)));
+    const minimum=Math.max(44,...fragments.map(n=>(short?18:20)+Math.min(4,[...n.textContent].length)*parseFloat(getComputedStyle(n).fontSize)));
     const size=Math.max(Math.ceil(minimum),Math.min(68,Math.floor(room/(rows*4))));viewport.style.setProperty('--sheet-cell-height',size+'px');
   }
   new ResizeObserver(()=>{fit();reveal(false,false);}).observe($('sheet'));
@@ -176,6 +230,8 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     if(picker.open&&state?.notes!==next.notes)picker.close();
     if(state?.mode!==next.mode)listening.reset();state=next;if(!dialog.open)return;
     const guitar=state.instrument==='guitar';dialog.dataset.instrument=guitar?'guitar':'sanshin';dialog.dataset.chords=String(!!state.chords);dialog.dataset.mode=state.mode;dialog.dataset.done=String(!!state.done);
+    pace.hidden=guitar;
+    if(guitar)showPace(false);
     $('title').textContent=`${state.title} · ${guitar?state.chords?'コード譜と歌詞':'TABと歌詞':'工工四'}`;
     $('tuning').closest('label').hidden=guitar;$('reading').textContent=guitar?(state.chords?'コードを左から右へ。枠を押すと、そのコードから練習できます。':'TABは左から右へ。数字はフレット、0は開放弦です。枠を押すと、その音から練習できます。'):'各段の右上から下へ、次は左の列。色の枠が今の音です。枠を押すと、その音から練習できます。';
     $('tuning').value=state.tuning;
@@ -235,7 +291,14 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     $('stop').disabled=state.mode==='idle';
     renderMicControl();
     if(!guitar)text($('adjust-target'),`今は「${note.symbol}」 ${note.position}（${noteName(note.midi)}）`);
-    if(state.mode!=='mic'){$('level').querySelector('span').style.width='0%';$('level').setAttribute('aria-valuenow','0');$('heard').textContent=state.mode==='pending'?'マイクを準備中':state.done?'演奏を確認しました · マイク停止':'マイクは押したときだけ始まります';$('accepted').textContent='';dialog.dataset.listening=state.done?'matched':'idle';}
+    if(state.mode!=='mic'){
+      $('level').querySelector('span').style.width='0%';
+      $('level').setAttribute('aria-valuenow','0');
+      text($('heard'),state.mode==='pending'?'マイクを準備中':state.done?'演奏を確認しました · マイク停止':
+        playing?'お手本を再生中':'マイクは押したときだけ始まります');
+      $('accepted').textContent='';
+      dialog.dataset.listening=state.done?'matched':'idle';
+    }
     $('soft-input').hidden=guitar;$('soft-input').disabled=$('mic-boost').value==='16';
     $('status').textContent=state.mode==='pending'?'マイクを準備しています。':state.mode==='demo'?'ガイドに合わせて音と歌詞が進みます。':state.mode==='mic'?'正しい音を弾くと、演奏位置が自動で見えるように進みます。':'ガイドかマイクで始めると、演奏位置が自動で見えるように進みます。';
     $('range').textContent=state.start===0&&state.end===state.notes.length?'全体を練習':`${state.start+1}〜${state.end}音の反復中（全体はすべて表示）`;
@@ -247,6 +310,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
   $('next').onclick=()=>navigate(1);
   $('guide').onclick=()=>onGuide(false);
   $('mic').onclick=()=>{
+    showPace(false);
     if(state?.mode!=='mic'){onMic();return;}
     $('mic-adjust').hidden=!$('mic-adjust').hidden;
     renderMicControl();
@@ -266,7 +330,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     text($('heard'),referenceStatus || (state?.instrument==='sanshin'?result.heard:detection.name?`聴こえたコード ${detection.name}`:detection.frequency?`聴こえた音 ${noteName(Math.round(69+12*Math.log2(detection.frequency/440)))}`:'音を聴いています'));
     text($('accepted'),result.accepted);dialog.dataset.listening=result.state;
   }
-  return{update,reading:showReading,accepted(midi,now){if(state?.instrument!=='sanshin')return;listening.accepted(midi,now);if(dialog.open){text($('accepted'),`○ ${noteName(midi)} OK`);dialog.dataset.listening='matched';}},resetListening(){listening.reset();if(dialog.open){$('accepted').textContent='';dialog.dataset.listening='waiting';}},lyrics(display){
+  return{update,countIn:showCountIn,reading:showReading,accepted(midi,now){if(state?.instrument!=='sanshin')return;listening.accepted(midi,now);if(dialog.open){text($('accepted'),`○ ${noteName(midi)} OK`);dialog.dataset.listening='matched';}},resetListening(){listening.reset();if(dialog.open){$('accepted').textContent='';dialog.dataset.listening='waiting';}},lyrics(display){
     if(picker.open&&(sheet.lines!==display.sheet.lines||sheet.cues!==display.sheet.cues))picker.close();
     fallbackNext=display.next||'';
     sheet=display.sheet;

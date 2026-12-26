@@ -1,4 +1,5 @@
 import {lyricManualLine} from '../practice/lyrics.mjs';
+import {GuideClock,guideTempo,countInBeats,guideQueue} from '../practice/guide-clock.mjs';
 import {scoreSungLines,adjacentSungLine,sungLineCue,guidePauseIndex,sanshinResumeDetail} from '../practice/full-score-support.mjs';
 import {packLyricRecord,migratePresetCopy} from '../practice/lyric-storage.mjs';
 import {createHash} from 'node:crypto';
@@ -98,7 +99,7 @@ await assert.rejects(()=>readLyricFile({size:80001,text:async()=>{throw new Erro
 await assert.rejects(()=>readLyricFile({size:20001,text:async()=> 'x'.repeat(20001)}),/2万字/);
 await assert.rejects(()=>readLyricFile({size:5,text:async()=> '\0binary'}),/UTF-8/);
 await assert.rejects(()=>readLyricFile({size:5,text:async()=> '\uFFFD'}),/UTF-8/);
-const sw=readFileSync('practice/sw.js','utf8');for(const path of ['lyric-notes.mjs?v=57','songs/learning-provenance.json','progress.mjs?v=57','songs/tokiyo-study.json','session.css?v=57','lyrics.mjs?v=57','lyric-presets.mjs?v=57','songs/lyrics-provenance.json','polyphonic.mjs?v=57'])assert.ok(sw.includes(path),path);
+const sw=readFileSync('practice/sw.js','utf8');for(const path of ['lyric-notes.mjs?v=58','songs/learning-provenance.json','progress.mjs?v=58','songs/tokiyo-study.json','session.css?v=58','lyrics.mjs?v=58','lyric-presets.mjs?v=58','songs/lyrics-provenance.json','polyphonic.mjs?v=58'])assert.ok(sw.includes(path),path);
 
 const ahaData=ahaMidi(),ahaModel=parseMidi(ahaData),ahaScore=scoreNotes(ahaModel,ahaModel.groups[0].id,'sanshin').notes,aha=LYRIC_PRESETS['song:aha'];
 assert.deepEqual(Buffer.from(ahaData),readFileSync('practice/songs/aha.mid'),'The generated elementary Aha score is reproducible');
@@ -174,6 +175,41 @@ assert.equal(lyricRights.texts.find(t=>t.id==='tancha').refrain_source,'https://
 assert.ok(folkRights.decisions.every(d=>d.sources.every(s=>s.url&&s.use)),'Each cited source has an explicit use');
 assert.ok(!LYRIC_PRESETS['video:sanshin:akata'].credit.includes('文化庁'),'An unavailable source is not credited as an active reference');
 const sung=scoreSungLines(ahaScore,ahaSheet);assert.equal(sung.length,4);
+{
+ const tempoOptions=[...readFileSync('practice/index.html','utf8').match(/<select id="tempo">(.+?)<\/select>/)[1].matchAll(/value="([\d.]+)"/g)].map(m=>Number(m[1]));
+ assert.deepEqual(tempoOptions,[42.5,60,85,110]);
+ assert.deepEqual(tempoOptions.map(guideTempo),tempoOptions);
+ for(const invalid of [null,'',-3,0,100,Infinity])assert.equal(guideTempo(invalid),85);
+ const clock=new GuideClock(.06,4,85);
+ assert.equal(countInBeats(clock.frame(0,85).position,1,4),4,'A short start delay never displays a fifth beat');
+ assert.deepEqual([-3.9,-3,-2,-1,0,.2].map(t=>countInBeats(t,1,4)),[4,3,2,1,0,0]);
+ assert.equal(countInBeats(-.01,1,0),0);
+ assert.ok(Math.abs(clock.schedule(-4)-.06)<1e-9);
+ assert.equal(clock.frame(3.06,42.5).position,-1);
+ assert.ok(Math.abs(clock.frame(4.06,42.5).position+.5)<1e-9);
+ assert.ok(Math.abs(clock.schedule(0)-5.06)<1e-9);
+ const waiting=clock.frame(5,110);
+ assert.equal(waiting.rate,.5);
+ assert.equal(waiting.through,waiting.position,'Keep the onset already queued, without adding more at the old rate');
+ const faster=clock.frame(5.07,110);
+ assert.ok(Math.abs(faster.position-.005)<1e-9);
+ assert.equal(faster.rate,110/85);
+ const next=clock.schedule(1);
+ assert.ok(Math.abs(next-(5.07+.995*85/110))<1e-9);
+ assert.ok(Math.abs(clock.frame(next,60).position-1)<1e-9,'Tempo changes never reset the timeline');
+ const starts=[],events=[{time:0},{time:.5}];
+ const queue=guideQueue(events,1,(_,t)=>starts.push(t));
+ queue(0,.7,true);
+ queue(0,1.07,true);
+ assert.deepEqual(starts,[0,.5,1],'The next first beat is already queued before the wrap');
+ queue(1,1.12,true);
+ assert.deepEqual(starts,[0,.5,1],'The visual wrap does not schedule a second attack');
+ queue(3,3.6,true);
+ assert.deepEqual(starts,[0,.5,1,3,3.5],'Do not replay completed loops after an interruption');
+ const preview=[];
+ guideQueue(events,1,(_,t)=>preview.push(t))(0,1.12,false);
+ assert.deepEqual(preview,[0,.5],'A single preview never queues another pass');
+}
 const guide={instrument:'sanshin',mode:'demo',previewLine:null,loop:false,index:sung[1].start,count:ahaScore.length};
 assert.equal(guidePauseIndex(guide),sung[1].start);
 assert.equal(guidePauseIndex({...guide,index:0}),0);

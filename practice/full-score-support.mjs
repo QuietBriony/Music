@@ -1,5 +1,5 @@
-import {centsFrom,noteName} from './music.mjs?v=57';
-import {lyricPhraseRange} from './score-lyrics.mjs?v=57';
+import {centsFrom,noteName} from './music.mjs?v=58';
+import {lyricPhraseRange} from './score-lyrics.mjs?v=58';
 
 // Single-line examples and loops keep their own practice start.
 export function guidePauseIndex({instrument,mode,previewLine,loop,index,count}){

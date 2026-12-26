@@ -49,8 +49,46 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
 .sheet-input{display:grid;grid-template-columns:minmax(65px,110px) minmax(0,1fr);gap:4px 9px;align-items:center;min-width:0}.sheet-input #full-score-live{grid-column:1/-1;min-height:1.5em}.sheet-input #full-score-status,.sheet-input #full-score-range{grid-column:1/-1}
 #full-score-heard{font-size:.68rem;line-height:1.5;color:var(--muted)}#full-score-live{font-weight:550;overflow-wrap:anywhere}
 .sheet-target-note{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;min-width:0}
+#full-score-dialog[data-instrument=sanshin] .sheet-target-note{flex-wrap:nowrap}
+#full-score-dialog[data-instrument=sanshin] #full-score-position{min-width:0;line-height:1.3;text-wrap:balance}
+#full-score-dialog[data-instrument=sanshin] .sheet-target-note button{flex:none;white-space:nowrap}
 #full-score-note-tone{min-height:44px;padding:5px 10px;font-size:.75rem;color:var(--ink);border-color:#9caf9b;background:#fffdf8}
 #full-score-note-tone[aria-pressed=true]{color:#fff;background:#285d47}
+#full-score-pace:not([hidden]){
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ margin-left:auto;font-size:.78rem;white-space:nowrap;min-height:44px;padding:5px 10px;
+ background:#fffdf8;border-color:#9caf9b;color:#254d3c
+}
+#full-score-pace span{font-size:.71rem;color:#526456}
+#full-score-pace strong{min-width:4em}
+#full-score-pace::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+#full-score-pace[aria-expanded=true]{background:#e6eee1;border-color:#285d47}
+#full-score-pace[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+#full-score-pace-panel:not([hidden]){
+ grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+ gap:10px;width:100%;max-width:640px;justify-self:center
+}
+#full-score-rates{display:grid;grid-template-columns:1fr 1.25fr 1fr 1fr;gap:3px;background:#e9ede4;padding:3px;border-radius:12px}
+#full-score-pace-panel label{
+ position:relative;display:flex;flex-direction:row;align-items:center;justify-content:center;
+ font-size:.83rem;font-weight:600;line-height:1.2;min-height:44px;cursor:pointer;white-space:nowrap;
+ gap:5px;border-radius:9px;margin:0;color:#315341
+}
+#full-score-rates input{position:absolute;width:1px;height:1px;min-height:0;clip-path:inset(50%);overflow:hidden;margin:0}
+#full-score-rates label:has(:checked){background:#285d47;color:white}
+#full-score-rates label:has(:focus-visible){outline:2px solid #ae421c;outline-offset:2px}
+#full-score-count-in{width:19px;height:19px;min-height:0;accent-color:#285d47;margin:0}
+#full-score-countdown:not([hidden]){display:flex;gap:2px;align-items:center;justify-content:space-between}
+#full-score-countdown span{display:grid;place-items:center;flex:1;max-width:22px;background:#efece3;color:#625d50;font-size:.75rem;line-height:1.6;border-radius:5px;font-weight:650}
+#full-score-countdown .active{background:#a2401b;color:white}
+@media(max-width:380px),(max-height:500px) and (orientation:landscape){
+ #full-score-dialog .sheet-target-note{column-gap:4px}
+ #full-score-note-tone{padding-inline:6px}
+ #full-score-pace:not([hidden]){padding-inline:6px;gap:4px;font-size:.73rem}
+ #full-score-pace-panel:not([hidden]){gap:5px}
+ #full-score-pace-panel label{font-size:.73rem;gap:3px}
+ #full-score-rates{grid-template-columns:1fr 1.2fr 1fr 1fr;gap:2px;padding:2px}
+}
 #full-score-dialog[data-done=true] #full-score-position{color:#276652}
 #full-score-dialog[data-instrument=sanshin]{inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:0 0 var(--practice-safe-bottom,0px)}
 #full-score-dialog[data-instrument=sanshin] header{padding: max(6px,var(--practice-safe-top,0px)) max(10px,var(--practice-safe-right,0px)) 6px max(10px,var(--practice-safe-left,0px))}
@@ -67,7 +105,7 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
 #full-score-dialog[data-focus=true] #full-score-lyric-status,#full-score-dialog[data-focus=true] #full-score-lyric-next{display:none}
 #full-score-dialog[data-focus=true] #full-score-lyrics{max-height:55px;padding:5px 14px}#full-score-dialog[data-focus=true] #full-score-lyric-current{font-size:.9rem;line-height:1.5;margin:0}
 @media(max-height:500px) and (orientation:landscape){
- #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-controls{grid-template-columns:minmax(110px,.6fr) minmax(290px,1fr);column-gap:12px;padding-top:4px;padding-bottom:4px}
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-controls{grid-template-columns:minmax(0,1fr) minmax(248px,1fr);column-gap:8px;padding-top:4px;padding-bottom:4px}
  #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-input{grid-column:1/-1;grid-template-columns:80px 100px minmax(0,1fr)}
  #full-score-dialog[data-instrument=sanshin][data-focus=true] #full-score-live{grid-column:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #full-score-dialog[data-instrument=sanshin] .sheet-column-grid{grid-template-rows:repeat(4,clamp(44px,calc((100dvh - 160px)/4),68px))}
@@ -75,6 +113,8 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
 }
 @media(max-width:650px){#full-score-dialog[data-instrument=sanshin] .sheet-block{flex-basis:245px;max-width:380px}#full-score-dialog[data-instrument=sanshin] .sheet-controls p{font-size:.73rem}#full-score-dialog[data-instrument=sanshin] .sheet-buttons button{font-size:.75rem}#full-score-dialog[data-instrument=sanshin] #full-score-mic-boost{font-size:16px}.sheet-header-actions button{font-size:.72rem;padding-inline:8px}}
 #full-score-dialog[data-instrument=sanshin]:not([data-size=large]) .sheet-column-grid{grid-template-rows:repeat(4,var(--sheet-cell-height,68px))}
+#full-score-dialog[data-instrument=sanshin]:not([data-size=large]) .sheet-cell{padding-block:2px}
+#full-score-dialog[data-instrument=sanshin]:not([data-size=large]) .sheet-cell strong{font-size:min(1.65rem,calc(var(--sheet-cell-height,68px) - 21px))}
 
 .sheet-header-actions .minyo-verse-choice{margin:0}.sheet-header-actions .minyo-verse-choice>span{display:none}.sheet-header-actions .minyo-verse-choice select{max-width:76px;background:#fffdf8}
 
@@ -131,13 +171,23 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
 #full-score-adjust-target{flex:1 1 145px;font-weight:600}
 #full-score-mic-adjust label{display:flex;flex-flow:row wrap;align-items:center;gap:2px 6px;min-width:0;max-width:100%;font-size:.75rem}
 #full-score-quick-gain{height:44px;min-height:44px;width:auto;max-width:100%;padding:4px 24px 4px 8px;font-size:16px}
-@media(max-height:380px) and (orientation:landscape){
+@media(max-height:380px) and (orientation:landscape),(max-height:600px) and (orientation:portrait){
+ #full-score-dialog[data-instrument=sanshin] header{padding-block:max(2px,var(--practice-safe-top,0px)) 2px}
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-controls{row-gap:3px;padding-block:2px}
  #full-score-dialog[data-focus=true] .sheet-target-note{column-gap:4px}
  #full-score-mic-adjust:not([hidden]){padding-block:0}
 }
+@media(max-height:600px) and (orientation:portrait){
+ #full-score-mic-adjust label{width:100%;flex-wrap:nowrap;white-space:nowrap}
+ #full-score-quick-gain{flex:1;min-width:0}
+}
 @media(max-width:650px){.sheet-lyric-copy{flex-basis:100%}.sheet-lyric-actions{width:100%}.sheet-lyric-actions [data-score-phrase]{flex:1}.sheet-lyric-actions button{font-size:.72rem;padding-inline:6px}}
+@media(max-width:350px){
+ .sheet-lyric-actions{gap:3px}
+ .sheet-lyric-actions button{padding-inline:3px;font-size:.69rem}
+}
 @media(min-width:740px) and (min-height:600px){
- #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-controls{grid-template-columns:minmax(240px,2fr) minmax(360px,3fr);column-gap:16px}
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-controls{grid-template-columns:minmax(345px,2fr) minmax(0,3fr);column-gap:16px}
  #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-input{grid-column:1/-1;grid-template-columns:90px minmax(180px,1fr) minmax(0,2fr)}
  #full-score-dialog[data-instrument=sanshin][data-focus=true] #full-score-live{grid-column:auto}
  #full-score-dialog[data-instrument=sanshin][data-focus=true] #full-score-lyrics{padding:10px 18px}

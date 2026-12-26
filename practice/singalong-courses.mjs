@@ -1,7 +1,7 @@
-import { TOKIYO_STEPS,normalizeSingState } from './singalong-core.mjs?v=57';
-import { TOKIYO_VIDEO_ID,TOKIYO_TIMES,TOKIYO_END } from './video-cues.mjs?v=57';
-import { JIGSAW_STEPS,JIGSAW_TIMES,JIGSAW_END,JIGSAW_VIDEO_ID } from './jigsaw-cues.mjs?v=57';
-import { ESTIMATED_COURSES } from './estimated-courses.mjs?v=57';
+import { TOKIYO_STEPS,normalizeSingState } from './singalong-core.mjs?v=58';
+import { TOKIYO_VIDEO_ID,TOKIYO_TIMES,TOKIYO_END } from './video-cues.mjs?v=58';
+import { JIGSAW_STEPS,JIGSAW_TIMES,JIGSAW_END,JIGSAW_VIDEO_ID } from './jigsaw-cues.mjs?v=58';
+import { ESTIMATED_COURSES } from './estimated-courses.mjs?v=58';
 
 export const PREPARED_COURSES={
  ...ESTIMATED_COURSES,
