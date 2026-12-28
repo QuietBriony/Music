@@ -76,14 +76,18 @@
     "play_paths": [
       {
         "id": "live",
-        "title": "バンド練習",
-        "feel": "打感と、部屋の余韻。",
-        "first": "Human Flyの3:10からお手本を聴き、約2小節の助走つきで同じ箇所を叩けます。同じサビを2回タップして反復区間にすると、1周聴いて次の周は自分で叩けます。区間と速さは曲ごとに保存できます。",
+        "title": "ARCB 原曲",
+        "feel": "ライブの7曲を、最初から最後まで。",
+        "first": "「再生」で TABASCO から Sister まで順に聴けます。曲名を押すとその曲から。「リテイク検討」は別の盤です。下の練習用リンクからは、Human Fly のドラムや Hey の歌とギターを試せます。",
         "steps": [
           {
             "tool_id": "band-room",
-            "label": "Human Fly 原音",
-            "href": "band-room.html?band=tabasco&song=human-fly&mode=original"
+            "label": "Tabasco 全7曲",
+            "href": "band-room.html",
+            "listening_variant": {
+              "label": "Human Fly 原音",
+              "href": "band-room.html?band=tabasco&song=human-fly&mode=original"
+            }
           },
           {
             "tool_id": "band-room",

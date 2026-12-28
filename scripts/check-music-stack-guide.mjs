@@ -153,6 +153,14 @@ const options = [...notebook.matchAll(/<option value="([^"]+)" data-path="([^"]*
 const expected = new Set();
 const publicHref = id => catalog.tools.find(tool => tool.id === id).href;
 const canonical = href => new URL(href, catalog.public_navigation.bookmark).href;
+// Start a casual listen with the record. Deep links remain available for rehearsal and old notes.
+const livePath = catalog.public_navigation.play_paths.find(path => path.id === "live");
+assert.equal(livePath.steps[0].tool_id,"band-room");
+assert.equal(livePath.steps[0].href,"band-room.html");
+assert.match(html,/data-play-path="live">\s*<h3><a class="path-primary" href="band-room\.html">/);
+assert.ok(livePath.steps.slice(1).some(step => step.href.includes("mix=drums-only")));
+assert.ok(livePath.steps.slice(1).some(step => step.href.includes("song=hey")));
+assert.ok(options.some(([_, href]) => href.includes("song=human-fly") && href.includes("mode=original")));
 for (const path of catalog.public_navigation.play_paths) {
   for (const step of path.steps) {
     expected.add(canonical(step.href || publicHref(step.tool_id)));
