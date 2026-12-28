@@ -10,8 +10,9 @@ export function premixMediaUrl(path, pageHref = globalThis.location?.href || "ht
     ? new URL(path, "https://quietbriony.github.io/Music/").href : path;
 }
 
-export function createPremixPlayer({ media, getContext, onChange = () => {} }) {
+export function createPremixPlayer({ media, getContext, onChange = () => {}, onEnded = () => {} }) {
   let context, source, output, mastering, song, token = 0, volume = 1, graphReady = false;
+  let localUrl;
   let profile = "live";
   let phase = "idle", error = "", offset = 0, loaded = false;
   media.preload = "none";
@@ -36,6 +37,7 @@ export function createPremixPlayer({ media, getContext, onChange = () => {} }) {
     const value = Number(second);
     if (!Number.isFinite(value)) return;
     offset = Math.max(0, Math.min(snapshot().duration, value));
+    if (phase === "ended" && offset < snapshot().duration) phase = "idle";
     if (loaded && media.readyState > 0) media.currentTime = offset;
     notify();
   }
@@ -44,7 +46,19 @@ export function createPremixPlayer({ media, getContext, onChange = () => {} }) {
     if (!next?.id || !/^presets\/tabasco-premix\/[a-z-]+\.m4a$/.test(next.original_mix?.url || "")) {
       throw new Error("原音の登録情報が不正です。");
     }
+    loadSong(next);
+  }
+  // Only accept a Blob supplied by the album reader. Never accept a caller's URL.
+  function selectLocal(blob, duration) {
+    if (!(blob instanceof Blob) || !(duration > 0) || !Number.isFinite(duration)) throw new TypeError("album");
+    loadSong({ id: "retakes", original_mix: { duration_s: duration } });
+    localUrl = URL.createObjectURL(blob);
+    setProfile("original");
+  }
+  function loadSong(next) {
     pause();
+    if (localUrl) URL.revokeObjectURL(localUrl);
+    localUrl = null;
     loaded = false; offset = 0; error = ""; song = next;
     mastering?.configure(song.id, profile, false);
     media.removeAttribute("src"); media.load();
@@ -67,7 +81,7 @@ export function createPremixPlayer({ media, getContext, onChange = () => {} }) {
         });
       }
       if (!graphReady) throw new Error("音声出力を準備できません。ページを開き直してください。");
-      if (!loaded) { loaded = true; media.src = premixMediaUrl(song.original_mix.url); }
+      if (!loaded) { loaded = true; media.src = localUrl || premixMediaUrl(song.original_mix.url); }
       if (media.ended) seek(0);
       gain(volume);
       // Both calls remain inside the user's gesture, including iOS.
@@ -88,9 +102,17 @@ export function createPremixPlayer({ media, getContext, onChange = () => {} }) {
   media.addEventListener("loadedmetadata", () => { if (loaded) seek(offset); });
   media.addEventListener("timeupdate", notify);
   media.addEventListener("pause", () => {
-    if (media.paused && phase === "playing") pause();
+    // Browsers queue a pause event immediately before ended. A user pause cancels the queue.
+    if (media.paused && !media.ended && phase === "playing") pause();
   });
-  media.addEventListener("ended", () => { pause(); phase = "ended"; notify(); });
+  media.addEventListener("ended", () => {
+    if (!loaded || !media.ended || phase !== "playing") return;
+    ++token;
+    gain(0);
+    phase = "ended";
+    notify();
+    onEnded(song.id);
+  });
   media.addEventListener("error", () => {
     if (!loaded || !media.error) return;
     pause(); error = "仮ミックスを読み込めません。接続を確認して再生し直してください。";
@@ -108,5 +130,5 @@ export function createPremixPlayer({ media, getContext, onChange = () => {} }) {
     mastering?.configure(song?.id, profile);
     notify();
   }
-  return { play, pause, stop, seek, select, setVolume, setProfile, snapshot };
+  return { play, pause, stop, seek, select, selectLocal, setVolume, setProfile, snapshot };
 }

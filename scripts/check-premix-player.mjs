@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import vm from "node:vm";
+import { chapterAt } from "../audio/band-album.mjs";
+import { readChapters } from "../audio/retake-chapters.mjs";
 import { createPremixPlayer, PREMIX_GAIN, premixMediaUrl } from "../audio/premix-player.mjs";
 import { createPremixMastering, premixMasterSettings, PREMIX_EQ } from "../audio/premix-mastering.mjs";
 
@@ -217,6 +219,7 @@ for (const [url, expected] of [
   ["https://test/band-room.html", "original"],
   ["https://test/band-room.html?band=tabasco&song=hey", "original"],
   ["https://test/band-room.html?band=tabasco&mode=original", "original"],
+  ["https://test/band-room.html?mode=retakes", "original"],
   ["https://test/band-room.html?mode=stems", "practice"],
   ["https://test/band-room.html?mode=synth", "practice"],
   ["https://test/band-room.html?mix=karaoke", "practice"],
@@ -228,6 +231,7 @@ for (const [url, expected] of [
   const document = { documentElement: { dataset: {} } };
   vm.runInNewContext(entry, { document, location: new URL(url), URLSearchParams });
   assert.equal(document.documentElement.dataset.brSurface, expected, url);
+  assert.equal(document.documentElement.dataset.brAlbum === "retakes", url.endsWith("?mode=retakes"));
 }
 
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
@@ -311,3 +315,67 @@ assert.equal(gains.at(-1).gain.value, 0);
 assert.equal(gains.at(-2).gain.value, 10 ** (-2.9 / 20));
 assert.equal(PREMIX_EQ.length, 3);
 console.log("PASS: seven immutable original assets; routing, streaming lifecycle, seek, mute, cancellation and failure isolation");
+
+// Natural end follows a browser pause event; a manual pause, a late event or
+// a network error must never start the next song. Keep one output graph.
+{
+  context.state = "running";
+  const on = {}, finished = [];
+  const element = {
+    paused:true, ended:false, readyState:0, duration:NaN, currentTime:0,
+    addEventListener(type,cb) { on[type] = cb; },
+    play() { this.paused = this.ended = false; return Promise.resolve(); },
+    pause() { this.paused = true; },
+    removeAttribute() { this.src = ""; },
+    load() { this.readyState = 0; this.ended = false; }
+  };
+  const transport = createPremixPlayer({ media:element, getContext:() => context,
+    onEnded:id => finished.push(id) });
+  const start = sources;
+  for (const song of catalog) {
+    transport.select(song);
+    assert.equal(element.src, "");
+    await transport.play();
+    element.paused = element.ended = true;
+    on.pause();
+    on.ended();
+    on.ended();
+    assert.equal(transport.snapshot().phase, "ended");
+  }
+  assert.equal(sources - start, 1);
+  assert.deepEqual(finished, catalog.map(song => song.id));
+  transport.select(catalog[1]);
+  await transport.play();
+  transport.pause();
+  element.ended = true;
+  on.ended();
+  assert.equal(finished.length, 7);
+  assert.throws(() => transport.selectLocal("https://example.com/test.mp3",20));
+  transport.selectLocal(new Blob(["local"]),20);
+  await transport.play();
+  assert.match(element.src,/^blob:/);
+  transport.select(catalog[0]);
+  assert.equal(element.src,"");
+}
+
+// Synthetic metadata only: no songs, file names, identifiers or network calls.
+{
+  const uint = value => { const b = Buffer.alloc(4); b.writeUInt32BE(value); return b; };
+  const frame = (name, data) => Buffer.concat([Buffer.from(name),uint(data.length),Buffer.alloc(2),data]);
+  const chap = (title, a, b) => frame("CHAP",Buffer.concat([
+    Buffer.from("c"+a+"\0"),uint(a),uint(b),Buffer.alloc(8,255),
+    frame("TIT2",Buffer.concat([Buffer.from([3]),Buffer.from(title)]))
+  ]));
+  function album(a,b) {
+    const body = Buffer.concat([chap("二",a,b),chap("一",0,12000)]);
+    assert.ok(body.length < 128);
+    return new Blob([Buffer.from([73,68,51,4,0,0]),uint(body.length),body,new Uint8Array(12)]);
+  }
+  const songs = await readChapters(album(12000,25000));
+  assert.deepEqual(songs.map(s => s.title),["一","二"]);
+  assert.deepEqual([0,11.99,12,25].map(t => chapterAt(songs,t)),[0,0,1,1]);
+  await assert.rejects(readChapters(album(11000,24000)));
+  await assert.rejects(readChapters(album(12000,11999)));
+  await assert.rejects(readChapters(new Blob(["no chapter tag"])));
+}
+console.log("PASS: album boundaries, cancellation, local-only playback and chapter validation");

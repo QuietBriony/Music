@@ -4,11 +4,12 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Band Room — Air Rock Connect Box</title>
-<meta name="description" content="Tabasco LIVE revival — drum-floor groove + click + lyrics for solo vocal practice and band jam." />
+<meta name="description" content="ARCB「Tabasco」のライブ原音を全7曲、曲順に連続再生。聴き比べ、演奏、リテイク検討もここから。" />
 
-<script src="audio/premix-entry.js?v=2"></script>
-<link rel="stylesheet" href="band-room.css?v=br-118" />
+<script src="audio/premix-entry.js?v=3"></script>
+<link rel="stylesheet" href="band-room.css?v=br-119" />
 <link rel="manifest" href="manifest-band-room.webmanifest?v=br-icon-1" />
+<link rel="icon" href="icons/band-room-96.png" />
 <link rel="apple-touch-icon" href="icons/band-room-apple-touch-icon.png" />
 <meta name="theme-color" content="#05090b" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,10 +21,10 @@
 <template id="br-practice-runtime">
   <script src="https://unpkg.com/tone@14.8.49/build/Tone.js"></script>
   <script src="audio/audio-safety.js?v=br-68"></script>
-  <script src="band-room.js?v=br-303"></script>
+  <script src="band-room.js?v=br-304"></script>
 </template>
 <script>
-  if (document.documentElement.dataset.brSurface !== "stage") {
+  if (document.documentElement.dataset.brSurface === "practice") {
     const practice = document.getElementById("br-practice-runtime").content;
     for (const asset of practice.querySelectorAll("script")) {
       const script = document.createElement("script");
@@ -43,7 +44,7 @@
 <script src="audio/dub-mix.js?v=8" defer></script>
 <link rel="modulepreload" href="audio/acid-live-fx.mjs?v=2" />
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=36"></script>
+<script type="module" src="audio/premix-preview.mjs?v=37"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -133,6 +134,7 @@
     <h1>BAND ROOM</h1>
     <p class="br-brandline">Air Rock Connect Box</p>
     <p class="br-subtitle" id="br-subtitle">loading bands…</p>
+    <a class="br-album-return" href="band-room.html">原曲を1曲目から</a>
     <a class="br-listen-link" href="listen.html#public-pages">← Listenで音を選ぶ</a>
     <button id="br-update-check" type="button" hidden>更新を確認</button>
     <span id="br-update-status" role="status" aria-live="polite"></span>
@@ -190,7 +192,7 @@
 
   <main id="br-main">
     <nav id="br-listening-mode" aria-label="聴き方">
-      <a data-mode="original" data-label="ライブ原音" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=original">ライブ原音</a>
+      <a data-mode="original" data-label="原曲アルバム" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=original">原曲アルバム</a>
       <a data-mode="stems" data-label="パート別・再ミックス" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems">パート別・再ミックス</a>
       <a data-mode="synth" data-label="AI再現" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=synth">AI再現</a>
       <a data-mode="stage" data-label="4つの音・新曲" href="band-room.html?band=tabasco&amp;song=under-the-moon&amp;mode=stage">4つの音・新曲</a>
@@ -298,30 +300,71 @@
       </section>
     </template>
     <section id="br-premix" aria-labelledby="br-premix-heading">
-      <p class="br-premix-eyebrow">TABASCO. LIVE · 7 TRACKS</p>
-      <h2 id="br-premix-heading">あのライブを、聴きやすく。</h2>
-      <p>残っていた、分離前の仮ミックス。バンドの強弱と余韻を保ちながら、低域の重なりと輪郭を少し整えました。</p>
-      <label for="br-premix-song">曲を選ぶ</label>
-      <select id="br-premix-song" disabled aria-label="ライブ原音の曲"></select>
-      <label for="br-premix-mastering">仕上げを聴き比べる</label>
-      <select id="br-premix-mastering" disabled>
-        <option value="live">ライブ補正 · こもりと輪郭を整える</option>
-        <option value="original">元の仮ミックス · 比較用の音量調整のみ</option>
-      </select>
-      <audio id="br-premix-audio" preload="none"></audio>
-      <div class="br-premix-transport">
-        <button id="br-premix-prev" type="button" aria-label="前の曲を選ぶ">前の曲</button>
-        <button id="br-premix-play" type="button" disabled>再生</button>
-        <button id="br-premix-stop" type="button" disabled>停止・先頭へ</button>
-        <button id="br-premix-next" type="button" aria-label="次の曲を選ぶ">次の曲</button>
+      <nav class="album-tabs" aria-label="アルバム">
+        <a href="band-room.html" id="album-live">原曲アルバム</a>
+        <a href="band-room.html?mode=retakes" id="album-retakes">リテイク検討</a>
+      </nav>
+      <div class="album-grid">
+        <div class="album-side">
+          <div class="album-sleeve">
+            <div class="album-art" aria-hidden="true">
+              <span>ARCB</span><span class="album-lines"></span><span id="album-print">LIVE</span>
+            </div>
+            <div class="album-copy">
+              <p class="album-artist">AIR ROCK CONNECT BOX</p>
+              <h2 id="br-premix-heading">Tabasco</h2>
+              <p id="album-count">ライブ原音 · 全7曲</p>
+            </div>
+          </div>
+          <div id="album-deck" class="album-deck">
+            <audio id="br-premix-audio" preload="none" playsinline></audio>
+            <div class="album-now" aria-live="polite" aria-atomic="true">
+              <span id="album-number">01</span><strong id="album-current">TABASCO</strong>
+            </div>
+            <div class="album-transport">
+              <button id="br-premix-prev" type="button" aria-label="前の曲" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.5v14H5zm14.5 0v14L9 12z"/></svg>
+              </button>
+              <button id="br-premix-play" type="button" disabled>再生</button>
+              <button id="br-premix-next" type="button" aria-label="次の曲" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5h-2.5v14H19zM4.5 5v14L15 12z"/></svg>
+              </button>
+            </div>
+            <input id="br-premix-seek" type="range" min="0" max="0" value="0" step="0.1" aria-label="再生位置" />
+            <div class="album-readout">
+              <output id="br-premix-time" for="br-premix-seek">0:00 / 0:00</output>
+              <span id="album-up-next"></span>
+            </div>
+            <p id="br-premix-status" role="status" aria-live="polite">曲一覧を準備しています…</p>
+          </div>
+          <div id="album-import" hidden>
+            <p id="album-message" role="status"></p>
+            <label for="album-file" class="album-pick">検討盤のMP3を選ぶ</label>
+            <input type="file" id="album-file" accept=".mp3,audio/mpeg" />
+            <p>試聴ガイドから保存したチャプター付きの通し音源を選びます。音源はこの端末にだけ保存します。</p>
+            <button id="album-clear" type="button" hidden>この端末の保存を解除</button>
+          </div>
+        </div>
+        <div class="album-tracks">
+          <div class="album-track-head"><span>曲順</span><span id="album-order">最後まで連続再生</span></div>
+          <ol id="album-list" aria-label="曲を選んで再生"></ol>
+        </div>
       </div>
-      <label for="br-premix-seek">再生位置 <output id="br-premix-time">0:00 / 0:00</output></label>
-      <input id="br-premix-seek" type="range" min="0" max="0" value="0" step="0.1" />
-      <label for="br-premix-volume">音量 <output id="br-premix-volume-value">100%</output></label>
-      <input id="br-premix-volume" type="range" min="0" max="100" value="100" step="1" />
-      <p id="br-premix-status" role="status" aria-live="polite">曲一覧を準備しています…</p>
-      <p class="br-help">原ファイルはそのまま、再生時だけ補正します。強い圧縮や残響の追加はせず、2つの仕上げは曲ごとに音量をそろえて比較できます。元からのにじみ・歪みは残ります。</p>
-      <p class="br-help">パートを消して練習するなら「パート別」、採譜した音符を合成音で鳴らすなら「AI再現」。同じ曲なら切り替え先で同じ位置から再生できます。原音はオンラインで1曲ずつ読み込みます。</p>
+      <details id="album-settings">
+        <summary>音量・再生の設定</summary>
+        <label for="br-premix-volume">音量 <output id="br-premix-volume-value">100%</output></label>
+        <input id="br-premix-volume" type="range" min="0" max="100" value="100" step="1" />
+        <button id="br-premix-stop" type="button" disabled>停止して曲の先頭へ</button>
+        <div id="album-master">
+          <label for="br-premix-mastering">仕上げ</label>
+          <select id="br-premix-mastering" disabled>
+            <option value="original">元の仮ミックス · 音量補正のみ</option>
+            <option value="live">ライブ補正 · 低域と輪郭を調整</option>
+          </select>
+          <p>分離前の録音を曲順に読み込みます。仕上げは再生中でも切り替えられます。</p>
+        </div>
+      </details>
+      <button id="album-tools" type="button" aria-expanded="false" aria-controls="br-listening-mode">聴き比べ・演奏・メモ</button>
     </section>
 
     <!-- ===== CORE (always visible) ===== -->

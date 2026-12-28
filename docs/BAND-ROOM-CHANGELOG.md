@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v473 compact)
+# Band Room - Changelog (v65 -> v474 compact)
+
+## v474 — 2026-12-28
+
+Band Roomを開くと「Tabasco」の原曲アルバムが並びます。「再生」で全7曲、曲名を選べばその曲から最後まで再生します。リテイク検討は端末で選んだチャプター付きMP3の別盤です。原曲と検討盤をまたいで再生することはありません。曲一覧の下から4つの音の比較や演奏、メモを開けます。共通PWA hazama-fm-v474。
 
 ## v473 — 2026-12-21
 
@@ -245,7 +249,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v473. Latest Band Room runtime change: v473 (in-place comparison, mixing and original trio sketches). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v474. Latest Band Room runtime change: v474 (continuous live album and separate on-device retakes). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

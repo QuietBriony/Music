@@ -528,7 +528,7 @@
   <h3>Music — バンド・練習・作品棚</h3>
   <p class="guide-note">演奏・練習・作品棚を同じMusicから。ギターと三線は「一音ずつ」で練習できます。</p>
   <div class="public-grid">
-    <a class="public-entry" data-public-entry="band-room" href="band-room.html?band=tabasco&amp;song=under-the-moon&amp;mode=stage&amp;sound=ai&amp;t=172&amp;cue=1"><strong>Band Room / ARCB・Tabasco <span aria-hidden="true">→</span></strong><span>月下の2:52から原曲・リマスター・ハイブリッド・AI再現を聴き比べ。ドラムやベースだけを切り替えて、3人で新曲の伴奏も作れます。</span></a>
+    <a class="public-entry" data-public-entry="band-room" href="band-room.html"><strong>Band Room / ARCB・Tabasco <span aria-hidden="true">→</span></strong><span>ARCB「Tabasco」のライブ原音を全7曲、曲順に再生。検討中の音源は「リテイク検討」で別に聴けます。</span></a>
     <a class="public-entry" data-public-entry="practice" href="practice/index.html"><strong>一音ずつ — ギターと三線 <span aria-hidden="true">→</span></strong><span>ギター11曲は動画とコード図で弾き語り。三線12曲は、てぃんさぐぬ花・月ぬ美しゃ・安波節の歌詞付き内蔵工工四と、ほか9曲の教材動画で練習。赤田首里殿内・谷茶前節には伝承歌詞の読み方・意味も。</span></a>
     <a class="public-entry" data-public-entry="hazama-fm" href="fm.html"><strong>Hazama FM <span aria-hidden="true">→</span></strong><span>ジャンルを選んで、ラジオのように流す。</span></a>
     <a class="public-entry" data-public-entry="core-rig" href="index.html"><strong>Music Core Rig <span aria-hidden="true">→</span></strong><span>つまみを動かし、アシッドやIDMの音を探る。</span></a>
@@ -561,7 +561,10 @@
         <h2 id="return-title">続きは、ここから。</h2>
         <p class="section-note">このページをブックマークしておくと、次もここへ戻れます。</p>
       </div>
-      <p class="guide-note arcb-launch"><strong>ARCBの合奏を聴き比べる</strong><br>
+      <p class="guide-note arcb-launch"><strong>ARCB「Tabasco」</strong><br>
+        <a class="mini-link" href="band-room.html">原曲アルバムを聴く · 全7曲 →</a><br>
+        <a class="mini-link" href="band-room.html?mode=retakes">リテイク検討 →</a></p>
+      <p class="guide-note"><strong>ARCBの合奏を聴き比べる</strong><br>
         <a class="mini-link" href="band-room.html?band=tabasco&amp;song=under-the-moon&amp;mode=synth&amp;t=172&amp;cue=1">Under the Moonの歌い出しへ（2:52）→</a><br>
         STARTを押すと、歌の前でバンドが引き、キックから戻ります。「譜面だけ」に切り替えたら「2:52に戻る」で同じところを聴けます。<br>
         <a class="mini-link" href="band-room.html?band=tabasco&amp;song=electric-sheep&amp;mode=synth&amp;t=127&amp;cue=1">Electric Sheepのドラムフィルへ（2:07）→</a>
@@ -798,13 +801,13 @@
     <article class="tool-item" id="tool-band-room" data-tool-status="implemented">
       <p class="tool-status">Music · 実装あり・実音評価は別</p>
       <h3>Band Room / ARCB・Tabasco</h3>
-      <p>Tabascoの7曲を同じ位置で聴き比べ、好きなパートだけ録音に戻してミックス。歌のある5曲は声も選べます。TABASCOとElectric Sheepはインストです。</p>
+      <p>原曲を通して聴く、リテイクを聴く、演奏して比べる。Tabascoの7曲の歌と楽器をパート別に試せます。TABASCOとElectric Sheepはインストです。</p>
       <dl>
-        <dt>最初の一手</dt><dd>「再生」で月下の2:52から。「12秒反復」を選び、03 と 04 を交互に聴きます。ベースだけ「録音」にして、気になったら「この箇所の感想・要望」へ。「＋ 新曲」ではリズムを参考に別の伴奏を作れます。従来のAI再現では「再合成の歌」と「録音の歌」を同じ位置で比較できます。歌詞を変えるときは「英語で歌い替える」からファイルを選び、英語を入力して「この区間を合成」。 ライブ原音 → 再生 → 仕上げを切り替えて聴き比べ。再ミックスを聴くならパート別・再ミックス → START。「ライブエコー」の歌・ギター・ドラムはパッドに触れた瞬間の音を拾い、曲のテンポで繰り返します。Heyの0:50、Electric Sheepの0:59では、お手本と28秒の掛け合いを選べます。「あなたの番」で弾いたら「今の返し」を試聴。「保存した返し」と同じ位置から聴き比べて、好きな方を残せます。反復区間ではお手本と自分の番を1周ずつ交代。区間と速さをこの端末に保存でき、練習リンクでも開けます。「助走つきで叩く」で約2小節前から伴奏が鳴ります。全パートで戻せます。 DubはHuman Fly → パート別・再ミックス → Dubで聴く → START。Dubは冒頭から反響が加わり、約49秒からリズム主体、約1:54から2小節グルーヴの展開。調和と比べるで戻せます。 更新は画面上部の「更新を確認」→「リロード」。再生・録音は停止します。 曲アレンジはHuman Fly → パート別・再ミックス → Dub／Acidを聴く → 3版のボタンを選ぶだけで冒頭から再生。音色の調整はその下の折りたたみから。</dd>
-        <dt>残るもの</dt><dd>4つの音、パート別のミックスと設定のコピー、32小節の新しい伴奏。ライブ原音は7 M4Aを1曲ずつストリーム再生。パート別／AI再現では従来のmix REC・4 stems pack・listening note。</dd>
-        <dt>できることの境界</dt><dd>4つの音の標準は元の演奏を使う端末用の再合成。手元の制作版は本人用ファイルをブラウザで読み込みます。設定やファイルは送信しません。従来の各モードには次の違いがあります。元の録音トラックは残っていません。原ファイルは再圧縮せず、ライブ補正は再生時のEQと曲別音量のみ。元の仮ミックスとの比較音量を合わせています。元からのにじみ・歪みと分離漏れは残ります。ギター用はotherを消すため、ほかの楽器も消えます。パート別の標準は独立した調和ミックス。sound mixで基準へ復帰・旧仕上げと比較できます。旧音量設定は保存。全体RECは新ミックス、4 stems packは従来tapです。AI再現で声が鳴るのは100%のとき。「譜面だけ」と速度変更中は歌の旋律を弦で弾きます。再合成にはその曲の歌を使い、録音の歌を重ねません。歌い替えのデータは付属しません。声と編集した歌詞は共有リンクに入りません。分離したパートには他の音も少し残ります。ドラムには短い打音を使います。原音は既存GitHub Pagesから1曲ずつオンライン再生。曲変更・聴き方の切替は停止。自動連続再生・原音のRECは未対応。採譜した音程や奏法には推定が含まれます。HAZAMAは試作として公開済み。Band Room下部の専用リンクから入り、通常のTabasco選択肢には混ぜません。02のAIは01 frames共有の暫定版。実iPhoneと本人聴感は未確認。 Human Flyのライブ欄は任意ONの303×2と合成ドラム5パート。64小節の展開AUTOと場面キープ、個別固定・サイコロ・16ステップ編集、声／ギターのエコー、残響フェーダーを用意。元の4パートを同じ欄で操作し、曲のSTART／STOP・途中移動・速さと全体RECへ連動。音色・打点・固定・展開・FX・4パート・速さ・位置を端末保存し、停止して復元。旧303保存も可。初期OFF。Acid Dubの3:10〜3:20は録音の打点に合わせた譜面です。ほかの区間は一定テンポで進みます。WorkbenchのFILEは別に保存します。 Human FlyのDubは既存分離パートの別ミックス。元のベースとドラムを保ち、声・ギター・スネアの反響、帯域・左右の動きを組みます。中盤は2小節のリズムを反復。曲の長さは同じです。新しい合成演奏や音源ではありません。全体RECには反響を含み、4 stems packは従来の個別tap。 iPhoneの残響クリアは、端末のレートに合う無音バッファで行います。残響のレートがなお合わない場合は、一部の残響を省く互換再生に切り替わります。 完成アレンジ3版は64小節AUTOとは別に、曲全体の山場・ブレイク・余韻まで固定の構成で進み、完走後は停止します。</dd>
+        <dt>最初の一手</dt><dd>「再生」でTABASCOからSisterまで。曲名を押すとその曲から続きます。「リテイク検討」は初回にチャプター付きMP3を選びます。曲一覧の下の「聴き比べ・演奏・メモ」から、同じ位置で4つの音の比較、パート別の練習、AI再現へ移れます。「＋ 新曲」ではリズムを参考に別の伴奏を作れます。従来のAI再現では「再合成の歌」と「録音の歌」を同じ位置で比較できます。歌詞を変えるときは「英語で歌い替える」からファイルを選び、英語を入力して「この区間を合成」。 原曲アルバム → 音量・再生の設定 → 仕上げで音量補正のみとライブ補正を聴き比べ。再ミックスを聴くならパート別・再ミックス → START。「ライブエコー」の歌・ギター・ドラムはパッドに触れた瞬間の音を拾い、曲のテンポで繰り返します。Heyの0:50、Electric Sheepの0:59では、お手本と28秒の掛け合いを選べます。「あなたの番」で弾いたら「今の返し」を試聴。「保存した返し」と同じ位置から聴き比べて、好きな方を残せます。反復区間ではお手本と自分の番を1周ずつ交代。区間と速さをこの端末に保存でき、練習リンクでも開けます。「助走つきで叩く」で約2小節前から伴奏が鳴ります。全パートで戻せます。 DubはHuman Fly → パート別・再ミックス → Dubで聴く → START。Dubは冒頭から反響が加わり、約49秒からリズム主体、約1:54から2小節グルーヴの展開。調和と比べるで戻せます。 更新は画面上部の「更新を確認」→「リロード」。再生・録音は停止します。 曲アレンジはHuman Fly → パート別・再ミックス → Dub／Acidを聴く → 3版のボタンを選ぶだけで冒頭から再生。音色の調整はその下の折りたたみから。</dd>
+        <dt>残るもの</dt><dd>ライブ原音7曲の連続再生、別の検討盤、4つの音の聴き比べ、パート別のミックスと設定のコピー、32小節の新しい伴奏。パート別／AI再現では従来のmix REC・4 stems pack・listening note。</dd>
+        <dt>できることの境界</dt><dd>4つの音の標準は元の演奏を使う端末用の再合成。手元の制作版は本人用ファイルをブラウザで読み込みます。設定やファイルは送信しません。従来の各モードには次の違いがあります。元の録音トラックは残っていません。原ファイルは再圧縮せず、ライブ補正は再生時のEQと曲別音量のみ。元の仮ミックスとの比較音量を合わせています。元からのにじみ・歪みと分離漏れは残ります。ギター用はotherを消すため、ほかの楽器も消えます。パート別の標準は独立した調和ミックス。sound mixで基準へ復帰・旧仕上げと比較できます。旧音量設定は保存。全体RECは新ミックス、4 stems packは従来tapです。AI再現で声が鳴るのは100%のとき。「譜面だけ」と速度変更中は歌の旋律を弦で弾きます。再合成にはその曲の歌を使い、録音の歌を重ねません。歌い替えのデータは付属しません。声と編集した歌詞は共有リンクに入りません。分離したパートには他の音も少し残ります。ドラムには短い打音を使います。ライブ原音は既存GitHub Pagesから順にストリーム再生。最後の曲で停止します。別の盤や聴き方に切り替えると再生は止まります。検討盤は端末内だけに保存します。原音のRECは未対応。採譜した音程や奏法には推定が含まれます。HAZAMAは試作として公開済み。Band Room下部の専用リンクから入り、通常のTabasco選択肢には混ぜません。02のAIは01 frames共有の暫定版。実iPhoneと本人聴感は未確認。 Human Flyのライブ欄は任意ONの303×2と合成ドラム5パート。64小節の展開AUTOと場面キープ、個別固定・サイコロ・16ステップ編集、声／ギターのエコー、残響フェーダーを用意。元の4パートを同じ欄で操作し、曲のSTART／STOP・途中移動・速さと全体RECへ連動。音色・打点・固定・展開・FX・4パート・速さ・位置を端末保存し、停止して復元。旧303保存も可。初期OFF。Acid Dubの3:10〜3:20は録音の打点に合わせた譜面です。ほかの区間は一定テンポで進みます。WorkbenchのFILEは別に保存します。 Human FlyのDubは既存分離パートの別ミックス。元のベースとドラムを保ち、声・ギター・スネアの反響、帯域・左右の動きを組みます。中盤は2小節のリズムを反復。曲の長さは同じです。新しい合成演奏や音源ではありません。全体RECには反響を含み、4 stems packは従来の個別tap。 iPhoneの残響クリアは、端末のレートに合う無音バッファで行います。残響のレートがなお合わない場合は、一部の残響を省く互換再生に切り替わります。 完成アレンジ3版は64小節AUTOとは別に、曲全体の山場・ブレイク・余韻まで固定の構成で進み、完走後は停止します。</dd>
       </dl>
-      <a class="mini-link" data-tool-entry="band-room" href="band-room.html?band=tabasco&amp;song=under-the-moon&amp;mode=stage&amp;sound=ai&amp;t=172&amp;cue=1">Band Room / ARCB・Tabasco — 4つの音と新曲</a>
+      <a class="mini-link" data-tool-entry="band-room" href="band-room.html">Band Room / ARCB・Tabasco — 原曲アルバムを聴く</a>
     </article>
     <article class="tool-item" id="tool-strudel-workbench" data-tool-status="implemented">
       <p class="tool-status">Music · 実装あり・実音評価は別</p>

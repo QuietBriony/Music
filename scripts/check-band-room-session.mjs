@@ -39,7 +39,7 @@ assert(block);
 assert(!/<script[^>]+src="https?:/.test(html.replace(block[0], "")));
 const paths = Array.from(block[1].matchAll(/<script src="([^"]+)"/g), (m) => m[1]);
 assert.equal(paths.length, 3);
-for (const brSurface of ["practice", "stage"]) {
+for (const brSurface of ["practice", "stage", "original"]) {
   const added = [],
     ready = [];
   const list = paths.map((src) => ({ getAttribute: () => src }));
@@ -60,7 +60,7 @@ for (const brSurface of ["practice", "stage"]) {
   };
   runInNewContext(block[2], { document });
   ready.forEach((fn) => fn());
-  assert.deepEqual(added, brSurface === "stage" ? [] : paths);
+  assert.deepEqual(added, brSurface === "practice" ? paths : []);
 }
 const sw = read("sw.js");
 for (const name of [
