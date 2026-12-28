@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+2026-12-29　Listen の最初の選択肢は「ARCB 原曲」。公開ナビゲーションの live から曲指定なしで Band Room を開き、手動再生で全7曲を順に聴けます。従来の Human Fly 原音のURLは同じ設定の listening_variant に残し、歌詞ラボから以前の試聴位置を開けます。共通PWAは hazama-fm-v474 のままで、オンライン表示したHTMLを更新します。
+
 2026-12-26 練習PWA v58。三線の全画面工工四で、お手本の速さを再生中も変更できます。半分の速さと目で追える4カウントを追加し、通常画面と設定を共有します。歌詞の行が変わらない間は同じ表示の書き直しを省きます。楽曲・歌詞の追加やマイクの自動開始はありません。
 
 2026-12-28　共通PWA hazama-fm-v474、band-room.js?v=br-304、band-room.css?v=br-119、audio/premix-entry.js?v=3、audio/premix-preview.mjs?v=37。Band Room では音声要素を1つ使い、ライブ原音の曲末だけ次の曲に進む。リテイク検討の音源は端末内でのみ読み込み、同じ音声要素でチャプターを頭出しする。ID3v2.4 の CHAP 内で作品名が変わったところを頭出しボタンにする。Band Room の mode=stage は通常の練習用トランスポートと排他的。audio/physical-band/session-panel.mjs から手動開始し、Workerが端末で音色を推定。6秒ごとに先読みし、重なる120msを同一 AudioContext の時計でクロスフェードする。端末で追加した演奏の任意保存は専用の IndexedDB に限る。Blobの保存を受け付けない環境を考慮し、最大4 MiBのバイナリに分けて、入れ替えを一つのトランザクションで行う。読み込み時はサイズと各パートのハッシュを再確認する。Lyric Lab、SYNC、他の端末には送らない。
