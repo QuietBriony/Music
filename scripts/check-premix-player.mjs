@@ -364,7 +364,8 @@ console.log("PASS: seven immutable original assets; routing, streaming lifecycle
   const frame = (name, data) => Buffer.concat([Buffer.from(name),uint(data.length),Buffer.alloc(2),data]);
   const chap = (title, a, b) => frame("CHAP",Buffer.concat([
     Buffer.from("c"+a+"\0"),uint(a),uint(b),Buffer.alloc(8,255),
-    frame("TIT2",Buffer.concat([Buffer.from([3]),Buffer.from(title)]))
+    frame("TIT2",Buffer.concat([Buffer.from([3]),Buffer.from(title)])),
+    frame("TALB",Buffer.from([3,a === 0 ? 65 : 66]))
   ]));
   function album(a,b) {
     const body = Buffer.concat([chap("二",a,b),chap("一",0,12000)]);
@@ -373,6 +374,7 @@ console.log("PASS: seven immutable original assets; routing, streaming lifecycle
   }
   const songs = await readChapters(album(12000,25000));
   assert.deepEqual(songs.map(s => s.title),["一","二"]);
+  assert.deepEqual(songs.map(s => s.group),["A","B"]);
   assert.deepEqual([0,11.99,12,25].map(t => chapterAt(songs,t)),[0,0,1,1]);
   await assert.rejects(readChapters(album(11000,24000)));
   await assert.rejects(readChapters(album(12000,11999)));

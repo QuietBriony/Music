@@ -3380,3 +3380,13 @@ html[data-br-album="retakes"] #br-premix h2 { font-size:clamp(21px,2.6vw,28px); 
 html[data-br-surface="stage"] .br-album-return {
   display:inline-flex; align-items:center; min-height:40px; color:var(--air-soft); font-size:13px;
 }
+
+#album-groups { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+#album-groups button {
+  flex:1 1 120px; min-width:0; color:var(--sleeve); font-size:13px; font-weight:650;
+  border:1px solid var(--line); border-radius:9px; padding:7px; overflow-wrap:anywhere;
+}
+#album-groups button::before {
+  content:""; display:inline-block; width:8px; height:10px; margin-right:7px;
+  background:currentColor; clip-path:polygon(0 0,100% 50%,0 100%);
+}

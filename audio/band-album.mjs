@@ -126,8 +126,25 @@ export async function mountAlbum({ local, query, selectSong, restore, setProfile
     player.seek(t.start + Math.min(t.duration, Math.max(0, seconds)));
   }
   function rewind() { player.pause(); seekTo(0); }
+  function groupShortcuts() {
+    const groupNav = $("album-groups");
+    groupNav.replaceChildren();
+    const starts = tracks.map((song,i) => i).filter(i =>
+      tracks[i].group && tracks[i].group !== tracks[i - 1]?.group);
+    groupNav.hidden = starts.length < 2;
+    if (groupNav.hidden) return;
+    for (const i of starts) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = tracks[i].group;
+      button.setAttribute("aria-label", tracks[i].group + "を" + tracks[i].title + "から再生");
+      button.addEventListener("click", () => move(i,true));
+      groupNav.append(button);
+    }
+  }
   function showRecord() {
     list.replaceChildren();
+    groupShortcuts();
     shown = -1;
     const seconds = tracks.reduce((n,s) => n+s.duration,0);
     $("album-count").textContent = (local ? "検討盤" : "ライブ原音") + " · " + tracks.length + "曲 · " + time(seconds);

@@ -41,15 +41,17 @@ export async function readChapters(file) {
     const start = view.getUint32(pos) / 1000;
     const finish = view.getUint32(pos + 4) / 1000;
     check(finish - start >= 1 && finish <= 4 * 3600);
-    let title;
+    let title, group;
     frames(pos + 16, to, (key, a, b) => {
-      if (key !== "TIT2") return;
-      check(!title && bytes[a] === 3 && b-a < 512);
-      title = decoder.decode(bytes.subarray(a + 1,b)).replace(/\0+$/, "").trim();
-      check(title.length > 0 && title.length <= 100 && !/[\u0000-\u001f\u007f]/.test(title));
+      if (key !== "TIT2" && key !== "TALB") return;
+      check(bytes[a] === 3 && b-a < 512);
+      const text = decoder.decode(bytes.subarray(a + 1,b)).replace(/\0+$/, "").trim();
+      check(text.length > 0 && text.length <= 100 && !/[\u0000-\u001f\u007f]/.test(text));
+      if (key === "TIT2") { check(!title); title = text; }
+      else { check(!group); group = text; }
     });
     check(title);
-    tracks.push({ start, finish, title });
+    tracks.push({ start, finish, title, group });
   });
   tracks.sort((a,b) => a.start - b.start);
   check(tracks.length >= 2 && tracks[0].start === 0);
