@@ -1,4 +1,4 @@
-export const PRACTICE_VERSION = '60';
+export const PRACTICE_VERSION = '61';
 
 // An old HTML document can outlive a deployment. Do not mount the new UI into it.
 export async function ensurePracticeShell(version = PRACTICE_VERSION) {
@@ -94,6 +94,12 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
     describe(`新しい版${version ? ` v${version}` : ''}を使えます。「更新して再開」で切り替えられます。`); place();
   };
   let repairing = null;
+  const hasWorker = reg => [reg?.installing, reg?.waiting, reg?.active].some(worker => worker && worker.state !== 'redundant');
+  const needsInstall = () => !navigator.serviceWorker.controller && !hasWorker(registration);
+  const incomplete = () => {
+    if (navigator.onLine === false) offlineStatus('ネット接続後にオフライン用の保存を再開します');
+    else offlineStatus('オフライン用の保存は未完了です', 'オフライン用の保存は未完了です。通信できる場所で「更新を確認」を押してください。');
+  };
   const ready = controller => {
     offlineStatus('オフライン準備OK', 'オフライン準備OK。内蔵の譜面とお手本は通信なしで使えます。動画には通信が必要です。');
     try { controller.postMessage({ type: 'PRACTICE_CLEAN', version: PRACTICE_VERSION }); } catch { /* The controller may be leaving. */ }
@@ -103,7 +109,7 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
     if (controller !== navigator.serviceWorker.controller) return;
     if (info?.version === PRACTICE_VERSION) {
       if (info.ready === true) ready(controller);
-      else if (navigator.onLine === false) offlineStatus('ネット接続後にオフライン用の保存を再開します');
+      else if (navigator.onLine === false) incomplete();
       else if (repairing !== controller) {
         // Do not block update discovery or interrupt practice while repairing.
         repairing = controller;
@@ -113,11 +119,11 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
           repairing = null;
           if (controller !== navigator.serviceWorker.controller) return;
           if (result?.version === PRACTICE_VERSION && result.ready === true) ready(controller);
-          else if (navigator.onLine === false) offlineStatus('ネット接続後にオフライン用の保存を再開します');
-          else offlineStatus('オフライン用の保存は未完了です', 'オフライン用の保存は未完了です。通信できる場所で「更新を確認」を押してください。');
+          else incomplete();
         });
       }
-    } else if (!controller || !info) offlineStatus('オフラインの準備を確認中…');
+    } else if (needsInstall() && (registration || navigator.onLine === false)) incomplete();
+    else if (!controller || !info) offlineStatus('オフラインの準備を確認中…');
     return info?.version;
   };
   const waiting = async () => {
@@ -130,7 +136,7 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
     return version !== PRACTICE_VERSION;
   };
   const supported = 'serviceWorker' in navigator && window.isSecureContext;
-  async function check({ manual = false, force = false } = {}) {
+  async function check({ manual = false, force = false, afterRegister = false } = {}) {
     if (checking) return checking;
     if (!manual && !force && Date.now() - lastCheck < 30000) return;
     lastCheck = Date.now();
@@ -142,7 +148,13 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
         if (await waiting()) return;
       }
       if (navigator.onLine === false) { describe('オフラインのため更新を確認できません。'); return; }
-      if (supported) { if (!registration) connect(); registration?.update().catch(() => {}); }
+      // A failed first install leaves a registration object in this tab even
+      // after the browser drops its workers. update() cannot revive it.
+      // Retry on the next check, never recursively in register()'s own check.
+      if (supported) {
+        if (!registration || needsInstall()) { if (!afterRegister) connect(); }
+        else if (!registration.installing) registration.update().catch(() => { if (needsInstall()) incomplete(); });
+      }
       const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 6000);
       networkAbort = abort;
       try {
@@ -185,6 +197,7 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
   };
   const resume = event => {
     if (document.visibilityState === 'hidden') { networkAbort?.abort(); return; }
+    if (event?.type === 'online' && checking && supported && needsInstall()) connect();
     check({ force: ['visibilitychange', 'pageshow', 'online'].includes(event?.type) });
   };
   document.addEventListener?.('visibilitychange', resume);
@@ -216,13 +229,15 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
           if (worker.state === 'activated') current();
           if (worker.state === 'redundant') {
             if (navigator.serviceWorker.controller) current();
-            else offlineStatus('オンラインで利用できます');
+            else if (reg === registration && !hasWorker(reg)) incomplete();
           }
         });
         reg.addEventListener('updatefound', () => watch(reg.installing)); watch(reg.installing);
       }
-      await current(); await waiting(); check({ force: true });
-    }).catch(async () => { if (await current() !== PRACTICE_VERSION) offlineStatus('オンラインで利用できます'); }).finally(() => { connecting = null; });
+      await current(); await waiting(); check({ force: true, afterRegister: true });
+    }).catch(async () => {
+      if (await current() !== PRACTICE_VERSION) offlineStatus('オンラインで利用できます', 'オフライン用の保存は未完了です。通信できる場所で「更新を確認」を押してください。');
+    }).finally(() => { connecting = null; });
     return connecting;
   }
   connect();

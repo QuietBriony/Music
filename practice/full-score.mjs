@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=60';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=60';
-import {scoreSungLines,adjacentSungLine,sungLineCue,ListeningDisplay,noteSegment,nextSegment,rangeLabel} from './full-score-support.mjs?v=60';
+import { noteName } from './music.mjs?v=61';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=61';
+import {scoreSungLines,adjacentSungLine,sungLineCue,ListeningDisplay,noteSegment,nextSegment,rangeLabel} from './full-score-support.mjs?v=61';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.

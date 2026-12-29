@@ -1,5 +1,5 @@
-import {centsFrom,noteName} from './music.mjs?v=60';
-import {lyricPhraseRange} from './score-lyrics.mjs?v=60';
+import {centsFrom,noteName} from './music.mjs?v=61';
+import {lyricPhraseRange} from './score-lyrics.mjs?v=61';
 
 // The sheet displays rests too. Endpoints are playable note indices only.
 // The second tap includes the selected note. Playback always follows the score.
