@@ -1,5 +1,5 @@
-import { estimatedCourse } from './harmony-timeline.mjs?v=59';
-import { PHRASE_COURSES } from './material-arrangements.mjs?v=59';
+import { estimatedCourse } from './harmony-timeline.mjs?v=60';
+import { PHRASE_COURSES } from './material-arrangements.mjs?v=60';
 
 // Public harmonic labels and beat positions; publisher lyrics stay in the player.
 // See songs/material-provenance.json for inspected pages and corrections.

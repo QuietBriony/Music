@@ -1,4 +1,4 @@
-export const PRACTICE_VERSION = '59';
+export const PRACTICE_VERSION = '60';
 
 // An old HTML document can outlive a deployment. Do not mount the new UI into it.
 export async function ensurePracticeShell(version = PRACTICE_VERSION) {
@@ -36,16 +36,17 @@ export async function ensurePracticeShell(version = PRACTICE_VERSION) {
   return false;
 }
 
-function workerVersion(worker) {
+function workerStatus(worker, repair = false) {
   return new Promise(resolve => {
     if (!worker) return resolve(null);
     const channel = new MessageChannel();
-    const timer = setTimeout(() => { channel.port1.close(); resolve(null); }, 1200);
-    channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); resolve(event.data?.version); };
-    try { worker.postMessage({ type: 'PRACTICE_VERSION' }, [channel.port2]); }
+    const timer = setTimeout(() => { channel.port1.close(); resolve(null); }, repair ? 30000 : 2500);
+    channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); resolve(event.data); };
+    try { worker.postMessage({ type: 'PRACTICE_VERSION', version: PRACTICE_VERSION, repair }, [channel.port2]); }
     catch { clearTimeout(timer); channel.port1.close(); resolve(null); }
   });
 }
+const workerVersion = async worker => (await workerStatus(worker))?.version;
 
 export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
   const state = document.getElementById('offline-state'), panel = document.getElementById('practice-update');
@@ -54,6 +55,13 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
   const checkButton = document.getElementById('practice-update-check'), label = document.getElementById('practice-update-label');
   const strip = document.querySelector?.('#practice-app-info');
   const describe = text => { if (result) result.textContent = text; };
+  // On phones the top bar is short, so the update dialog also shows readiness.
+  const details = document.getElementById('practice-offline-status');
+  const offlineStatus = (text, explanation = text) => {
+    if (state.textContent !== text) state.textContent = text;
+    if (details && details.textContent !== explanation) details.textContent = explanation;
+    if (details?.dataset) details.dataset.complete = String(text === 'オフライン準備OK');
+  };
   for (const id of ['practice-app-version', 'practice-info-version']) {
     const el = document.getElementById(id); if (el) el.textContent = `${id === 'practice-app-version' ? '' : '使用中 '}v${PRACTICE_VERSION}`;
   }
@@ -85,13 +93,32 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
     if (strip) strip.dataset.update = 'true';
     describe(`新しい版${version ? ` v${version}` : ''}を使えます。「更新して再開」で切り替えられます。`); place();
   };
+  let repairing = null;
+  const ready = controller => {
+    offlineStatus('オフライン準備OK', 'オフライン準備OK。内蔵の譜面とお手本は通信なしで使えます。動画には通信が必要です。');
+    try { controller.postMessage({ type: 'PRACTICE_CLEAN', version: PRACTICE_VERSION }); } catch { /* The controller may be leaving. */ }
+  };
   const current = async () => {
-    const controller = navigator.serviceWorker.controller, version = await workerVersion(controller);
-    if (version === PRACTICE_VERSION && controller === navigator.serviceWorker.controller) {
-      state.textContent = 'オフライン準備OK';
-      try { controller.postMessage({ type: 'PRACTICE_CLEAN', version }); } catch { /* The controller may be leaving. */ }
-    }
-    return version;
+    const controller = navigator.serviceWorker.controller, info = await workerStatus(controller);
+    if (controller !== navigator.serviceWorker.controller) return;
+    if (info?.version === PRACTICE_VERSION) {
+      if (info.ready === true) ready(controller);
+      else if (navigator.onLine === false) offlineStatus('ネット接続後にオフライン用の保存を再開します');
+      else if (repairing !== controller) {
+        // Do not block update discovery or interrupt practice while repairing.
+        repairing = controller;
+        offlineStatus('オフライン用に保存中…');
+        workerStatus(controller, true).then(result => {
+          if (repairing !== controller) return;
+          repairing = null;
+          if (controller !== navigator.serviceWorker.controller) return;
+          if (result?.version === PRACTICE_VERSION && result.ready === true) ready(controller);
+          else if (navigator.onLine === false) offlineStatus('ネット接続後にオフライン用の保存を再開します');
+          else offlineStatus('オフライン用の保存は未完了です', 'オフライン用の保存は未完了です。通信できる場所で「更新を確認」を押してください。');
+        });
+      }
+    } else if (!controller || !info) offlineStatus('オフラインの準備を確認中…');
+    return info?.version;
   };
   const waiting = async () => {
     const worker = registration?.waiting; if (!worker) return false;
@@ -114,7 +141,7 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
         current();
         if (await waiting()) return;
       }
-      if (navigator.onLine === false) { describe('オフラインのため更新を確認できません。保存した練習はそのまま使えます。'); return; }
+      if (navigator.onLine === false) { describe('オフラインのため更新を確認できません。'); return; }
       if (supported) { if (!registration) connect(); registration?.update().catch(() => {}); }
       const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 6000);
       networkAbort = abort;
@@ -130,7 +157,7 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
         if (version === PRACTICE_VERSION) describe(`v${PRACTICE_VERSION} は最新です。`);
         else if (Number(version) > Number(PRACTICE_VERSION)) describe(`新しい版 v${version} を準備しています。切り替える準備ができると「更新して再開」が表示されます。`);
         else describe('配信の切り替え中です。今の版で練習を続けられます。しばらくしてから確認してください。');
-      } catch { describe('通信できず更新を確認できませんでした。今の版と保存した練習はそのまま使えます。'); }
+      } catch { describe('通信できず更新を確認できませんでした。今の画面で練習を続けられます。'); }
       finally { clearTimeout(timer); if (networkAbort === abort) networkAbort = null; }
     })().finally(() => { checking = null; if (checkButton) checkButton.disabled = false; });
     return checking;
@@ -164,7 +191,7 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
   for (const event of ['focus', 'pageshow', 'online']) window.addEventListener?.(event, resume);
   for (const event of ['offline', 'pagehide']) window.addEventListener?.(event, () => networkAbort?.abort());
   window.setInterval?.(resume, 300000);
-  if (!supported) { state.textContent = 'オンラインで利用できます'; return { check }; }
+  if (!supported) { offlineStatus('オンラインで利用できます'); return { check }; }
   navigator.serviceWorker.addEventListener('controllerchange', async () => {
     const version = await current();
     if (requested) { clearTimeout(activationTimer); onPause(); location.reload(); }
@@ -187,12 +214,15 @@ export function mountPracticeUpdates({ onPause, onInfo = () => {} }) {
         const watch = worker => worker?.addEventListener('statechange', () => {
           if (worker.state === 'installed') waiting();
           if (worker.state === 'activated') current();
-          if (worker.state === 'redundant') state.textContent = 'オンラインで利用できます';
+          if (worker.state === 'redundant') {
+            if (navigator.serviceWorker.controller) current();
+            else offlineStatus('オンラインで利用できます');
+          }
         });
         reg.addEventListener('updatefound', () => watch(reg.installing)); watch(reg.installing);
       }
       await current(); await waiting(); check({ force: true });
-    }).catch(async () => { if (await current() !== PRACTICE_VERSION) state.textContent = 'オンラインで利用できます'; }).finally(() => { connecting = null; });
+    }).catch(async () => { if (await current() !== PRACTICE_VERSION) offlineStatus('オンラインで利用できます'); }).finally(() => { connecting = null; });
     return connecting;
   }
   connect();
