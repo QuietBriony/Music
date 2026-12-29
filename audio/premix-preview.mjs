@@ -366,17 +366,19 @@ shareButton.addEventListener("click", async () => {
 if (document.documentElement.dataset.brSurface === "stage") {
   const slot = $("br-stage-slot");
   slot.hidden = false;
-  import("./physical-band/session-panel.mjs?v=2").then(m => m.mountSession(slot)).catch(() => {
+  import("./physical-band/session-panel.mjs?v=3").then(m => m.mountSession(slot)).catch(() => {
     slot.textContent = "4つの音を開けませんでした。「更新を確認」から再度お試しください。";
   });
 }
 
 if (original) {
-  const local = document.documentElement.dataset.brAlbum === "retakes";
-  $("br-boot-status").textContent = "release v474 · ライブ原音";
-  $("br-subtitle").textContent = local ? "リテイク検討" : "Tabasco · ライブ原音";
-  import("./band-album.mjs?v=1").then(({ mountAlbum }) => mountAlbum({
-    local, query,
+  const album = document.documentElement.dataset.brAlbum;
+  const ideas = album === "ideas", ai = album === "ai";
+  const label = ai ? "リテイク · AI再現" : ideas ? "遊び検討" : "Tabasco · ライブ原音";
+  $("br-boot-status").textContent = album ? "release v475 · " + label : "release v475 · ライブ原音";
+  $("br-subtitle").textContent = label;
+  import("./band-album.mjs?v=2").then(({ mountAlbum }) => mountAlbum({
+    ideas, ai, query,
     selectSong(id) {
       navigation("tabasco", id, "original");
       const url = new URL(location.href);
@@ -405,7 +407,7 @@ if (original) {
       }
     }
   })).catch(() => {
-    $(local ? "album-message" : "br-premix-status").textContent =
+    $(ideas && query.get("source") === "device" ? "album-message" : "br-premix-status").textContent =
       "曲一覧を読み込めませんでした。接続を確認してページを開き直してください。";
   });
 }

@@ -284,7 +284,7 @@ export async function readTone(song, signal) {
   return result;
 }
 
-export async function loadTakes(song, signal, progress) {
+export async function loadTakes(song, signal, progress, aiOnly = false) {
   const base = new URL("../../presets/", import.meta.url);
   const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
   const decoder = new Offline(2, 1, 44100);
@@ -294,11 +294,12 @@ export async function loadTakes(song, signal, progress) {
     if (!res.ok) throw new Error("Song unavailable");
     const bytes = await res.arrayBuffer();
     check(bytes.byteLength > 128 && bytes.byteLength <= 12 * 1024 * 1024);
-    progress(++done / (song.parts.length + 1));
+    progress(++done / (song.parts.length + (aiOnly ? 0 : 1)));
     return bytes;
   }
   const sources = {};
-  const premix = request("tabasco-premix/" + song.id + ".m4a").then(async (data) => {
+  // AI-only playback needs the parts, never the full stereo recording.
+  const premix = aiOnly ? null : request("tabasco-premix/" + song.id + ".m4a").then(async (data) => {
     const context = new Offline(2, 1, 32000);
     const audio = await context.decodeAudioData(data);
     check(Math.abs(audio.duration - song.seconds) < 0.25);

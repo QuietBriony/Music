@@ -1,4 +1,4 @@
-import { createPremixPlayer } from "./premix-player.mjs?v=4";
+import { createPremixPlayer, RETAKE_IDS, retakePath } from "./premix-player.mjs?v=5";
 
 const $ = id => document.getElementById(id);
 const time = seconds => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2,"0");
@@ -21,26 +21,53 @@ export async function liveTracks() {
   return tracks;
 }
 
-export async function mountAlbum({ local, query, selectSong, restore, setProfile }) {
+export async function publishedRetakes() {
+  const response = await fetch("presets/arcb-retakes/provenance.json?v=1");
+  if (!response.ok) throw new Error("catalog");
+  const { files } = await response.json();
+  if (!Array.isArray(files) || files.length !== RETAKE_IDS.length) throw new Error("catalog");
+  return files.map((file, i) => {
+    const id = RETAKE_IDS[i], url = retakePath(id);
+    if (file.song_id !== id || file.path !== url || file.track !== String(i+1).padStart(2,"0") ||
+        typeof file.title !== "string" || !file.title.trim() || !Number.isFinite(file.duration_s) ||
+        file.duration_s <= 0) throw new Error("catalog");
+    return { id, title:file.title, track:file.track, start:0, duration:file.duration_s,
+      artist:i ? "Virtual ARCB" : "88", original_mix:{url, duration_s:file.duration_s} };
+  });
+}
+
+export async function mountAlbum({ ideas, ai, query, selectSong, restore, setProfile }) {
+  // Only the opt-in device view should ever read the user's IndexedDB album.
+  const local = ideas && query.get("source") === "device";
+  const published = ideas && !local;
+  const aiRoom = ai ? await import("./ai-album.mjs?v=1") : null;
   const play = $("br-premix-play"), seek = $("br-premix-seek"), volume = $("br-premix-volume");
   const media = $("br-premix-audio"), mastering = $("br-premix-mastering"), stop = $("br-premix-stop");
   const prev = $("br-premix-prev"), next = $("br-premix-next"), list = $("album-list");
   const tools = $("album-tools"), status = $("br-premix-status"), message = $("album-message");
   const preferenceKey = "br.premix.mastering.v1";
-  const album = local ? "リテイク検討" : "Tabasco";
+  const album = local ? "手元の検討盤" : ideas ? "遊び検討" : ai ? "Tabasco リテイク" : "Tabasco";
   const session = navigator.mediaSession;
   let tracks = [], index = -1, context, scrubbing = false, currentPhase, shown = -1;
   document.title = album + " · ARCB | Band Room";
-  $(local ? "album-retakes" : "album-live").setAttribute("aria-current", "page");
-  tools.hidden = local;
-  if (!local) $("br-premix").after($("br-listening-mode"));
+  $(ideas ? "album-ideas" : ai ? "album-ai" : "album-live").setAttribute("aria-current", "page");
+  tools.hidden = !!(ideas || ai);
+  if (ideas || ai) {
+    $("br-premix-heading").textContent = album;
+    $("album-print").textContent = ai ? "AI" : local ? "TAKES" : "PLAY";
+    $("album-count").textContent = local ? "この端末の検討盤" : ai ? "AI再現" : "いいねのうた ＋ Virtual ARCB";
+    $("album-master").hidden = true;
+    $("album-device").hidden = !published;
+    $("album-tab-back").hidden = !local;
+  } else $("br-premix").after($("br-listening-mode"));
   tools.addEventListener("click", () => {
     const open = tools.getAttribute("aria-expanded") !== "true";
     tools.setAttribute("aria-expanded", String(open));
     $("br-listening-mode").classList.toggle("album-open",open);
     if (open) $("br-listening-mode").scrollIntoView({block:"nearest"});
   });
-  const player = createPremixPlayer({ media, onChange: render, onEnded(id) {
+  const makePlayer = aiRoom?.createAIAlbumPlayer || createPremixPlayer;
+  const player = makePlayer({ media, onChange: render, onEnded(id) {
     // No wrap, no crossover to another record, and no starts on selection changes
     // from a stale stream. Only a real, uninterrupted end advances the album.
     if (!local && id === tracks[index]?.id && index + 1 < tracks.length) move(index + 1, true);
@@ -53,6 +80,11 @@ export async function mountAlbum({ local, query, selectSong, restore, setProfile
     const song = tracks[index];
     if (!song || shown === index) return;
     shown = index;
+    if (ai) {
+      const compare = $("album-compare");
+      compare.href = "band-room.html?mode=stage&sound=ai&band=tabasco&song=" + encodeURIComponent(song.id);
+      compare.hidden = false;
+    }
     $("album-current").textContent = song.title;
     $("album-number").textContent = song.track;
     $("album-up-next").textContent = tracks[index+1] ? "次は " + tracks[index+1].title : "最後の曲";
@@ -63,7 +95,7 @@ export async function mountAlbum({ local, query, selectSong, restore, setProfile
     prev.disabled = index === 0;
     next.disabled = index === tracks.length - 1;
     if (session && window.MediaMetadata) {
-      session.metadata = new MediaMetadata({ title:song.title, artist:"ARCB", album });
+      session.metadata = new MediaMetadata({ title:song.title, artist:song.artist || "ARCB", album });
     }
   }
 
@@ -81,13 +113,15 @@ export async function mountAlbum({ local, query, selectSong, restore, setProfile
       play.textContent = state.phase === "playing" ? "一時停止" :
         state.phase === "loading" ? "読み込みを中止" : complete ? "最初から再生" : "再生";
       list.dataset.playing = String(state.phase === "playing");
-      status.textContent = state.error || (complete ? "全曲を再生しました。" : "");
       if (session) session.playbackState = state.phase === "playing" ? "playing" : "paused";
     }
+    const info = state.error || state.loading || (complete ? "全曲を再生しました。" : "");
+    if (status.textContent !== info) status.textContent = info;
     seek.max = String(duration);
     if (!scrubbing) seek.value = String(position);
     $("br-premix-time").textContent = time(position) + " / " + time(duration);
-    $("br-premix-volume-value").value = Math.round(state.volume * 100) + "%";
+    volume.value = String(Math.round(state.volume * 100));
+    $("br-premix-volume-value").value = volume.value + "%";
     mastering.value = state.profile;
     if (session && duration > 0) {
       try { session.setPositionState({ duration, playbackRate:1, position }); } catch {}
@@ -104,8 +138,11 @@ export async function mountAlbum({ local, query, selectSong, restore, setProfile
       const changed = index !== target;
       index = target;
       if (changed) {
-        player.select(song);
-        selectSong(song.id);
+        if (published) player.selectRetake(song);
+        else {
+          player.select(song);
+          if (!ai) selectSong(song.id);
+        }
       } else player.seek(0);
     }
     if (playNow) player.play();
@@ -147,7 +184,7 @@ export async function mountAlbum({ local, query, selectSong, restore, setProfile
     groupShortcuts();
     shown = -1;
     const seconds = tracks.reduce((n,s) => n+s.duration,0);
-    $("album-count").textContent = (local ? "検討盤" : "ライブ原音") + " · " + tracks.length + "曲 · " + time(seconds);
+    $("album-count").textContent = (local ? "端末内" : published ? "新曲・アレンジ" : ai ? "AI再現" : "ライブ原音") + " · " + tracks.length + "曲 · " + time(seconds);
     tracks.forEach((song,i) => {
       const li = document.createElement("li"), button = document.createElement("button");
       button.type = "button";
@@ -155,6 +192,11 @@ export async function mountAlbum({ local, query, selectSong, restore, setProfile
         const span = document.createElement("span");
         span.textContent = value;
         button.append(span);
+      }
+      if (published) {
+        const artist = document.createElement("small");
+        artist.textContent = song.artist;
+        button.children[1].append(artist);
       }
       button.addEventListener("click", () => move(i,true));
       li.append(button);
@@ -192,10 +234,22 @@ export async function mountAlbum({ local, query, selectSong, restore, setProfile
     }
   }
   if (!local) {
-    tracks = await liveTracks();
+    tracks = ai ? aiRoom.tracks : published ? await publishedRetakes() : await liveTracks();
     showRecord();
     const requestedSong = query.get("song") || query.get("songId");
     move(Math.max(0, tracks.findIndex(s => s.id === requestedSong)),false);
+    if (published) {
+      const cue = $("album-break");
+      cue.hidden = false;
+      cue.addEventListener("click", () => {
+        // Leave the tail of the vocal audible before the first guitar pickup.
+        move(0,false);
+        player.seek(105);
+        player.play();
+      });
+      return;
+    }
+    if (ai) return;
     const requested = query.get("master");
     let master = "original";
     try { master = localStorage.getItem(preferenceKey) || master; } catch {}
@@ -210,10 +264,6 @@ export async function mountAlbum({ local, query, selectSong, restore, setProfile
     return;
   }
 
-  $("br-premix-heading").textContent = album;
-  $("album-print").textContent = "TAKES";
-  $("album-count").textContent = "この端末の検討盤";
-  $("album-master").hidden = true;
   $("album-import").hidden = false;
   $("album-deck").hidden = $("album-settings").hidden = true;
   $("br-premix").classList.add("album-empty");
@@ -270,7 +320,7 @@ export async function mountAlbum({ local, query, selectSong, restore, setProfile
   try {
     const saved = await localAlbum("read");
     if (saved) await openAlbum(saved,false);
-    else message.textContent = "最初に検討盤を読み込みます。";
+    else message.textContent = "手元の通し音源を選ぶと、この端末で曲ごとに聴けます。";
   } catch { message.textContent = "端末の保存を開けません。MP3を選んでください。"; }
   finally { input.disabled = false; }
 }

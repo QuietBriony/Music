@@ -1,5 +1,7 @@
 # Codex CLI Handoff — Music Stack
 
+2026-12-29　共通PWA hazama-fm-v475、band-room.js?v=br-305、band-room.css?v=br-120、audio/premix-preview.mjs?v=38、audio/band-album.mjs?v=2、audio/premix-player.mjs?v=5。「遊び検討」は [公開3曲](../band-room.html?mode=ideas)。旧リンク mode=retakes でも開く。「リテイク」は [AI再現7曲](../band-room.html?mode=remake)。原曲7曲は [Tabasco](../band-room.html)。手元の通しMP3だけは [端末内の検討盤](../band-room.html?mode=retakes&source=device) で開く。今回の音源の公開範囲は [配信記録](../presets/arcb-retakes/provenance.json) の3ファイル。
+
 2026-12-29　Listen の左上「ARCB 原曲」とアプリ一覧の Band Room は、曲を指定せず band-room.html を開きます。どちらも「再生」で1曲目から始まります。Human Fly と Hey は「曲・使い方」から練習できます。試聴メモから Human Fly 原音へのリンクも残しています。
 
 2026-12-26 練習PWA v58。三線の全画面工工四で、お手本の速さを再生中も変更できます。半分の速さと目で追える4カウントを追加し、通常画面と設定を共有します。歌詞の行が変わらない間は同じ表示の書き直しを省きます。楽曲・歌詞の追加やマイクの自動開始はありません。

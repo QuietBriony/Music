@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v474 compact)
+# Band Room - Changelog (v65 -> v475 compact)
+
+## v475 — 2026-12-29
+
+「リテイク」は「Tabasco」と同じ7曲をAI再現で通して聴けます。「遊び検討」で「いいねのうた（満ち潮）」「Let It Turn Red」「First Ferry」を選べます。「再生」で3曲を通して聴けます。「満ち潮　ギターブレイク」は最初のギターが出る直前の1分45秒から。各アルバムは最後の曲で止まります。以前の通しMP3を聴くときは「音量・再生の設定」から「手元の検討盤」へ。共通PWA hazama-fm-v475。
 
 ## v474 — 2026-12-28
 
@@ -249,7 +253,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v474. Latest Band Room runtime change: v474 (continuous live album and separate on-device retakes). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v475. Latest Band Room runtime change: v475 (separate live, AI and new music albums, with a guitar-break cue). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

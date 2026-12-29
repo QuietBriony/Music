@@ -1,7 +1,7 @@
-import { catalog } from "./session-source.mjs?v=1";
-import { parts, versions, openPack, localPack } from "./session-media.mjs?v=1";
-import { createPlayer } from "./session-player.mjs?v=1";
-import { freshMix } from "./session-mixer.mjs?v=1";
+import { catalog } from "./session-source.mjs?v=2";
+import { parts, versions, openPack, localPack } from "./session-media.mjs?v=2";
+import { createPlayer } from "./session-player.mjs?v=2";
+import { freshMix } from "./session-mixer.mjs?v=2";
 import { duration, styles } from "./session-score.mjs?v=1";
 
 const labels = { drums: "ドラム", bass: "ベース", guitar: "ギター", voice: "歌" };
@@ -31,7 +31,7 @@ export async function mountSession(slot) {
   const panel = byId("br-stage");
   panel.hidden = false;
   byId("br-subtitle").textContent = "ARCB · 4つの音と新曲";
-  byId("br-boot-status").textContent = "release v474 · 4つの音";
+  byId("br-boot-status").textContent = "release v475 · 4つの音";
   const query = new URLSearchParams(location.search);
   const selector = el("song"),
     play = el("play"),

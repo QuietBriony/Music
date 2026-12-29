@@ -1,4 +1,4 @@
-import { loadPackTrack, loadTakes, readTone, parts, withVoice } from "./session-media.mjs?v=1";
+import { loadPackTrack, loadTakes, readTone, parts, withVoice } from "./session-media.mjs?v=2";
 
 // Small playback settings for the seven public songs. Time zero is the
 // separated-track clock. The premix leads by 1,203 frames at 48 kHz.
@@ -102,7 +102,7 @@ export function locateMix(premix, layers, start) {
   return best > 0.46 ? lag / sampleRate : known;
 }
 
-export async function sourceFor(song, signal, progress) {
+export async function sourceFor(song, signal, progress, { aiOnly = false } = {}) {
   signal.throwIfAborted();
   if (song.audio) return loadPackTrack(song, signal);
   const run = compute(signal);
@@ -126,20 +126,26 @@ export async function sourceFor(song, signal, progress) {
     return async () => take;
   }
   if (!catalog.some((s) => s.id === song.id)) throw new Error("Unknown song");
-  const takes = await loadTakes(song, signal, progress);
+  const takes = await loadTakes(song, signal, progress, aiOnly);
   let offset;
   return async (start, end) => {
     // A short run-in lets drum envelopes and the voice analysis settle.
     const from = Math.max(0, start - 0.18);
     const layers = await takes.read(from, end);
-    offset ??= locateMix(takes.original, layers, from);
+    if (!aiOnly) offset ??= locateMix(takes.original, layers, from);
     const result = await run(
       { layers, trims: song.trims },
       Object.values(layers).map((x) => x.buffer),
     );
     result.lead = start - from;
-    result.premix = takes.original;
-    result.offset = offset;
+    if (aiOnly) {
+      for (const key of Object.keys(result.channels)) {
+        if (!key.startsWith("ai-")) delete result.channels[key];
+      }
+    } else {
+      result.premix = takes.original;
+      result.offset = offset;
+    }
     return result;
   };
 }

@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+2026-12-29　共通PWA hazama-fm-v475、band-room.js?v=br-305、band-room.css?v=br-120、audio/premix-preview.mjs?v=38、audio/band-album.mjs?v=2、audio/premix-player.mjs?v=5。Band Roomは原曲と「遊び検討」で同じ再生機構を使う。「リテイク」（mode=remake）の7曲は audio/ai-album.mjs から既存のAI再現を呼び、ステレオ原音を読み込まずに端末で合成する。手動開始後、同じ盤の終了通知だけで曲を送る。mode=ideas（旧リンク mode=retakes）の3曲は曲順とパスを照合し、選曲時の原曲用URL更新やライブ補正から分離。原曲と公開3曲のM4AはPWAのキャッシュ対象外。source=device のときだけ端末のチャプター付きMP3を読み込む。
+
 2026-12-29　Listen の最初の選択肢は「ARCB 原曲」。公開ナビゲーションの live から曲指定なしで Band Room を開き、手動再生で全7曲を順に聴けます。従来の Human Fly 原音のURLは同じ設定の listening_variant に残し、歌詞ラボから以前の試聴位置を開けます。共通PWAは hazama-fm-v474 のままで、オンライン表示したHTMLを更新します。
 
 2026-12-26 練習PWA v58。三線の全画面工工四で、お手本の速さを再生中も変更できます。半分の速さと目で追える4カウントを追加し、通常画面と設定を共有します。歌詞の行が変わらない間は同じ表示の書き直しを省きます。楽曲・歌詞の追加やマイクの自動開始はありません。

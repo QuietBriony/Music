@@ -4,9 +4,12 @@
   const p = new URLSearchParams(location.search);
   const band = p.get("band") || p.get("bandId") || "tabasco";
   const mode = p.get("mode");
+  // Older links to the collection of experiments used mode=retakes.
+  const ideas = mode === "ideas" || mode === "retakes";
   const original = band === "tabasco" && !p.has("safe") && !p.has("mix") &&
-    (mode === "retakes" || mode === "original" || (!mode && !location.hash));
-  if (original && mode === "retakes") document.documentElement.dataset.brAlbum = "retakes";
+    (ideas || mode === "remake" || mode === "original" || (!mode && !location.hash));
+  if (original && ideas) document.documentElement.dataset.brAlbum = "ideas";
+  if (original && mode === "remake") document.documentElement.dataset.brAlbum = "ai";
   const stage = band === "tabasco" && mode === "stage" && !p.has("safe") && !p.has("mix");
   document.documentElement.dataset.brSurface = stage ? "stage" : original ? "original" : "practice";
 })();

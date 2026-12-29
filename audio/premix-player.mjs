@@ -2,6 +2,12 @@
 import { createPremixMastering } from "./premix-mastering.mjs?v=1";
 export { PREMIX_GAIN_DB, PREMIX_GAIN } from "./premix-mastering.mjs?v=1";
 
+// Keep the published review set separate from both the live masters and device files.
+export const RETAKE_IDS = Object.freeze(["high-water", "let-it-turn-red", "first-ferry"]);
+export function retakePath(id) {
+  return RETAKE_IDS.includes(id) ? "presets/arcb-retakes/" + id + ".m4a" : null;
+}
+
 export function premixMediaUrl(path, pageHref = globalThis.location?.href || "http://localhost/") {
   const host = new URL(pageHref).hostname;
   // Pages currently returns full 200 responses to Range. Reuse our existing
@@ -47,6 +53,12 @@ export function createPremixPlayer({ media, getContext, onChange = () => {}, onE
       throw new Error("原音の登録情報が不正です。");
     }
     loadSong(next);
+  }
+  function selectRetake(next) {
+    const path = retakePath(next?.id);
+    if (!path || next?.original_mix?.url !== path) throw new Error("検討盤の登録情報が不正です。");
+    loadSong(next);
+    setProfile("original");
   }
   // Only accept a Blob supplied by the album reader. Never accept a caller's URL.
   function selectLocal(blob, duration) {
@@ -130,5 +142,5 @@ export function createPremixPlayer({ media, getContext, onChange = () => {}, onE
     mastering?.configure(song?.id, profile);
     notify();
   }
-  return { play, pause, stop, seek, select, selectLocal, setVolume, setProfile, snapshot };
+  return { play, pause, stop, seek, select, selectRetake, selectLocal, setVolume, setProfile, snapshot };
 }

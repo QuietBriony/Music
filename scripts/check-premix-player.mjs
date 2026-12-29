@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import vm from "node:vm";
-import { chapterAt } from "../audio/band-album.mjs";
+import { chapterAt, publishedRetakes } from "../audio/band-album.mjs";
+import { tracks as aiTracks, createAIAlbumPlayer } from "../audio/ai-album.mjs";
 import { readChapters } from "../audio/retake-chapters.mjs";
 import { createPremixPlayer, PREMIX_GAIN, premixMediaUrl } from "../audio/premix-player.mjs";
 import { createPremixMastering, premixMasterSettings, PREMIX_EQ } from "../audio/premix-mastering.mjs";
@@ -31,6 +32,79 @@ for (const song of catalog) {
 }
 assert.equal(proof.files.reduce((n, f) => n + f.bytes, 0), 46658249);
 
+// A clean install must resolve only the three approved mixes without choosing a file.
+const retakeManifest = "presets/arcb-retakes/provenance.json";
+const releaseFiles = JSON.parse(readFileSync(retakeManifest, "utf8")).files;
+const previousFetch = globalThis.fetch;
+let reviewed;
+try {
+  let files = releaseFiles;
+  globalThis.fetch = async url => {
+    assert.equal(url, retakeManifest + "?v=1");
+    return { ok:true, json:async () => ({files}) };
+  };
+  reviewed = await publishedRetakes();
+  assert.deepEqual(reviewed.map(t => t.title), ["いいねのうた（満ち潮）","Let It Turn Red","First Ferry"]);
+  assert.deepEqual(reviewed.map(t => t.track), ["01","02","03"]);
+  assert.ok(reviewed.every(t => !catalog.some(song => song.id === t.id)));
+  for (const item of releaseFiles) {
+    const bytes = readFileSync(item.path);
+    assert.equal(bytes.length, item.bytes);
+    assert.ok(bytes.length < 25 * 1024 * 1024);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"),item.sha256);
+    assert.equal(bytes.toString("ascii",4,8),"ftyp");
+  }
+  for (files of [releaseFiles.slice(0,2), [...releaseFiles].reverse(),
+      [...releaseFiles,releaseFiles[0]], [{...releaseFiles[0],path:sourcePath},...releaseFiles.slice(1)]]) {
+    await assert.rejects(publishedRetakes(), /catalog/);
+  }
+} finally { globalThis.fetch = previousFetch; }
+// AI is a fixed album of the same seven songs. No audio work happens until
+// play, changing songs cancels pending work, and a stale end cannot advance.
+{
+  assert.deepEqual(aiTracks.map(t => t.id),
+    [...proof.files].sort((a,b) => a.track - b.track).map(s => s.song_id));
+  const engines = [], ended = [];
+  const player = createAIAlbumPlayer({
+    onChange() {}, onEnded: id => ended.push(id),
+    getContext: () => ({ addEventListener() {} }),
+    createEngine({ song, mix, notify }) {
+      assert.equal(mix.view, "ai");
+      let t = 0;
+      const engine = {
+        id: song.id, mix, now: () => t, notify,
+        toggle() { notify({ state: "loading" }); },
+        pause() { notify({ state: "paused" }); },
+        seek(seconds) { t = seconds; },
+        set(value) { engine.mix = value; },
+        close() { engine.closed = true; }
+      };
+      engines.push(engine);
+      return engine;
+    }
+  });
+  assert.throws(() => player.select(reviewed[0]), /Unknown/);
+  player.select(aiTracks[0]);
+  player.seek(12);
+  assert.equal(engines.length, 0);
+  player.play();
+  player.play();
+  assert.equal(engines.length, 1);
+  assert.equal(engines[0].now(), 12);
+  player.pause();
+  assert.equal(player.snapshot().phase, "paused");
+  player.setVolume(0.57);
+  player.select(aiTracks[1]);
+  assert.ok(engines[0].closed);
+  player.play();
+  assert.equal(engines[1].mix.volume, 0.57);
+  engines[0].notify({ state: "ended" });
+  assert.equal(player.snapshot().phase, "loading");
+  engines[1].notify({ state: "playing" });
+  engines[1].notify({ state: "ended" });
+  engines[1].notify({ state: "ended" });
+  assert.deepEqual(ended,[aiTracks[1].id]);
+}
 const entry = readFileSync("audio/premix-entry.js", "utf8");
 const preview = readFileSync("audio/premix-preview.mjs", "utf8");
 const release = readFileSync("sw.js", "utf8").match(/const VERSION = "hazama-fm-(v\d+)"/)[1];
@@ -219,7 +293,13 @@ for (const [url, expected] of [
   ["https://test/band-room.html", "original"],
   ["https://test/band-room.html?band=tabasco&song=hey", "original"],
   ["https://test/band-room.html?band=tabasco&mode=original", "original"],
+  ["https://test/band-room.html?mode=ideas", "original"],
+  ["https://test/band-room.html?mode=ideas&source=device", "original"],
+  ["https://test/band-room.html?mode=remake", "original"],
+  ["https://test/band-room.html?mode=remake&safe=1", "practice"],
+  ["https://test/band-room.html?mode=ideas&band=hazama", "practice"],
   ["https://test/band-room.html?mode=retakes", "original"],
+  ["https://test/band-room.html?mode=retakes&source=device", "original"],
   ["https://test/band-room.html?mode=stems", "practice"],
   ["https://test/band-room.html?mode=synth", "practice"],
   ["https://test/band-room.html?mix=karaoke", "practice"],
@@ -231,7 +311,10 @@ for (const [url, expected] of [
   const document = { documentElement: { dataset: {} } };
   vm.runInNewContext(entry, { document, location: new URL(url), URLSearchParams });
   assert.equal(document.documentElement.dataset.brSurface, expected, url);
-  assert.equal(document.documentElement.dataset.brAlbum === "retakes", url.endsWith("?mode=retakes"));
+  const mode = new URL(url).searchParams.get("mode");
+  const album = expected === "original" && mode === "remake" ? "ai" :
+    expected === "original" && ["ideas", "retakes"].includes(mode) ? "ideas" : undefined;
+  assert.equal(document.documentElement.dataset.brAlbum, album, url);
 }
 
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
@@ -350,6 +433,25 @@ console.log("PASS: seven immutable original assets; routing, streaming lifecycle
   element.ended = true;
   on.ended();
   assert.equal(finished.length, 7);
+  assert.throws(() => transport.selectRetake(catalog[0]));
+  assert.throws(() => transport.select(reviewed[0]));
+  assert.throws(() => transport.selectRetake({...reviewed[0],original_mix:reviewed[1].original_mix}));
+  assert.throws(() => transport.selectRetake({...reviewed[0],original_mix:{url:"https://example.com/x.m4a"}}));
+  for (const song of reviewed) {
+    transport.selectRetake(song);
+    assert.equal(element.src,"");
+    assert.equal(transport.snapshot().profile,"original");
+    if (song.track === "01") {
+      transport.seek(105);
+      assert.equal(transport.snapshot().position,105);
+    }
+    await transport.play();
+    assert.ok(element.src.endsWith(song.original_mix.url));
+    element.paused = element.ended = true;
+    on.ended();
+  }
+  assert.deepEqual(finished.slice(7),reviewed.map(t => t.id));
+  assert.equal(sources - start,1);
   assert.throws(() => transport.selectLocal("https://example.com/test.mp3",20));
   transport.selectLocal(new Blob(["local"]),20);
   await transport.play();
@@ -380,4 +482,4 @@ console.log("PASS: seven immutable original assets; routing, streaming lifecycle
   await assert.rejects(readChapters(album(12000,11999)));
   await assert.rejects(readChapters(new Blob(["no chapter tag"])));
 }
-console.log("PASS: album boundaries, cancellation, local-only playback and chapter validation");
+console.log("PASS: three approved mixes, separate AI and original albums, boundaries, cancellation, local-only playback and chapter validation");
