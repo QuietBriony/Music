@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v475 compact)
+# Band Room - Changelog (v65 -> v476 compact)
+
+## v476 — 2026-12-29
+
+「4つの音と新曲」でドラムとベースだけを聴き、録音と再合成を切り替えられます。「リテイク」と「04 AI再現」の軽量版ではキックとベースの重なり、ギターの立ち上がり、シンバルの余韻を調整しました。「＋ 新曲」は3人が音を出す順番と音の切り方を、選んだ曲に合わせて変えます。端末の制作版にはファイルの版番号を表示します。既存の歌、原曲アルバム、リマスターとハイブリッドは維持しています。共通PWA hazama-fm-v476。
 
 ## v475 — 2026-12-29
 
@@ -253,7 +257,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v475. Latest Band Room runtime change: v475 (separate live, AI and new music albums, with a guitar-break cue). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v476. Latest Band Room runtime change: v476 (rhythm section comparison, instrument synthesis and trio timing). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

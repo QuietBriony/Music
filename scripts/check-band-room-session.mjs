@@ -73,6 +73,9 @@ for (const name of [
   "synthesis",
   "worker",
   "tone",
+  "kit",
+  "strings",
+  "feel",
 ]) {
   const path = "audio/physical-band/session-" + name + ".mjs";
   assert.match(sw, new RegExp(path.replace(".", "\\.") + "\\?v=\\d+"));
@@ -93,6 +96,7 @@ const energies = (x) => {
   return { rms: Math.sqrt(s / x.length), peak: p };
 };
 let reference;
+const releases = new Set();
 for (const song of catalog) {
   const groove = JSON.parse(read("presets/arcb-groove/" + song.id + ".json"));
   assert.equal(song.seconds, groove.length_ms / 1000);
@@ -102,7 +106,25 @@ for (const song of catalog) {
   const feel = timing(groove);
   assert.equal(feel.length, 12);
   for (const [bias, spread] of feel) assert(Math.abs(bias) <= 16 && spread <= 11 && spread >= 0);
-  if (song.id === "under-the-moon") reference = feel;
+  const chart = JSON.parse(read("presets/drum-frames-tabasco-" + song.id + ".json"));
+  const pair = timing(groove, chart);
+  assert.equal(feel.players.bass.count, 0);
+  for (const hand of [pair.players.bass, pair.players.guitar, pair.players.answer]) {
+    assert(hand.count > 4 && hand.width >= 5 && hand.width <= 25);
+    assert(hand.bias >= -14 && hand.bias <= 16);
+  }
+  releases.add(pair.players.bass.length.toFixed(2));
+  assert.equal(
+    timing({
+      ...groove,
+      bass_touch: [
+        [90, 1400],
+        [82, 0],
+      ],
+    }).players.bass.length,
+    1,
+  );
+  if (song.id === "under-the-moon") reference = pair;
   if (song.parts.includes("voice")) voices.push(song.id);
   for (const k of song.parts) {
     const data = bytes("presets/tabasco-stems/" + song.id + "/" + mics[k] + ".mp3");
@@ -128,7 +150,16 @@ for (const song of catalog) {
   mix.solo = "bass";
   assert.equal(pick("mix")["take-drums"], 0);
   assert.equal(pick("mix")["ai-bass"], 1);
+  mix.solo = "rhythm";
+  const duo = pick("mix");
+  assert.equal(duo["take-drums"], 10 ** (-6 / 20));
+  assert.equal(duo["ai-bass"], 1);
+  assert.equal(Object.values(duo).filter(Boolean).length, 2);
+  assert.equal(pick("ai")["ai-guitar"], 1);
+  mix.solo = "";
+  assert.equal(pick("mix")["ai-bass"], 0);
 }
+assert(releases.size >= 4);
 assert.deepEqual(voices, ["hey", "i-got-a-feeling", "under-the-moon", "human-fly", "sister"]);
 const wave = Float32Array.from(
   { length: 44100 },
@@ -154,6 +185,15 @@ for (const k of parts) {
   assert.notDeepEqual(a, b);
   const { rms, peak } = energies(a);
   assert(rms > 0.01 && rms < 0.26 && peak <= 1, k);
+}
+for (const k of ["drums", "guitar"]) {
+  const [left, right] = regenerated["ai-" + k];
+  assert.notDeepEqual(left, right);
+  const silent = renderParts(
+    Object.fromEntries(parts.map((p) => [p, (p === k ? blank : wave).slice()])),
+    [-3, -3, -3],
+  );
+  for (const lane of silent["ai-" + k]) assert.equal(energies(lane).peak, 0);
 }
 const timbres = learn({ bass: wave });
 assert.deepEqual(Object.keys(timbres.bass), ["attack", "body"]);
@@ -209,9 +249,10 @@ frame.set([255, 251, 148, 0]); // 128 kbps, 48 kHz
 const body = Buffer.concat(Array(43).fill(frame));
 const sha256 = createHash("sha256").update(body).digest("hex");
 const audio = parts.map((k) => ({ key: "ai-" + k, kbps: 128, bytes: body.byteLength, sha256 }));
-function file(overrides = {}, suffix = "") {
+function file(overrides = {}, suffix = "", edition) {
   const data = {
     version: 1,
+    edition,
     tracks: [{ id: "new-1", title: "Trio", frames: 48000, cue: 0, bpm: 120, audio, ...overrides }],
   };
   const header = Buffer.from(JSON.stringify(data));
@@ -221,6 +262,8 @@ function file(overrides = {}, suffix = "") {
 }
 const track = (await openPack(file(), catalog)).get("new-1");
 assert.equal(track.privateSong, true);
+assert.equal(track.edition, "01");
+assert.equal((await openPack(file({}, "", 2), catalog)).get("new-1").edition, "02");
 assert.equal(track.audio.size, 3);
 assert.equal(freshMix(track).view, "ai");
 for (const bad of [

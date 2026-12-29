@@ -1,11 +1,11 @@
-import { renderParts } from "./session-synthesis.mjs?v=1";
-import { learn } from "./session-tone.mjs?v=1";
-import { perform, timing } from "./session-score.mjs?v=1";
+import { renderParts } from "./session-synthesis.mjs?v=2";
+import { learn } from "./session-tone.mjs?v=2";
+import { perform, timing } from "./session-score.mjs?v=2";
 
 self.onmessage = ({ data }) => {
   try {
     const result = data.score
-      ? perform(data.score, timing(data.groove), data.kit, learn(data.reference))
+      ? perform(data.score, timing(data.groove, data.chart), data.kit, learn(data.reference))
       : { channels: renderParts(data.layers, data.trims), rate: 44100 };
     const transfer = Object.values(result.channels)
       .flat()

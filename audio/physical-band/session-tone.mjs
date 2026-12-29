@@ -145,95 +145,6 @@ function fit(w, part, target) {
   }
 }
 
-function woundString(w, start, n, e, seed) {
-  const bass = e.part === "bass",
-    palm = e.tech === "palm",
-    lead = e.tech === "lead";
-  const fundamental = 440 * 2 ** ((e.key - 69) / 12);
-  const position = (bass ? 0.146 : 0.073) + 0.023 * (seed % 4);
-  const pickup = (bass ? 0.235 : 0.113) + 0.015 * (seed % 3);
-  const last = Math.min(n * 0.26, rate * 0.026);
-  const top = bass ? 19 : 25,
-    limit = Math.min(top, Math.floor((bass ? 4400 : 8200) / fundamental));
-  const stiffness = bass ? 0.000065 : 0.00004;
-  for (let h = 1; h <= limit; h++) {
-    const hz = fundamental * h * Math.sqrt(1 + stiffness * (h * h - 1)) * (1 + 0.0013 * Math.sin(h * seed));
-    const speed = (tau * hz) / rate;
-    const life = (palm ? 0.089 : bass ? 0.88 : 0.77) / (1 + 0.033 * h + 0.00000019 * hz * hz);
-    const frames = Math.min(n, Math.ceil(rate * life * 5.2));
-    const amp =
-      (Math.sin(Math.PI * h * position) * Math.sin(Math.PI * h * pickup)) / h ** (bass ? 1.14 : 0.91);
-    const decay = Math.exp(-1 / (rate * life));
-    const c = Math.cos(speed) * decay,
-      s = Math.sin(speed) * decay;
-    const phase = 0.16 * h + 0.18 * Math.sin(1.7 * seed * h);
-    const strength = (bass ? 0.12 : 0.081) * amp * e.vel * (lead ? 1.34 : 1);
-    let re = strength * Math.cos(phase),
-      im = strength * Math.sin(phase);
-    for (let i = 0; i < frames; i++) {
-      const r = c * re - s * im;
-      im = s * re + c * im;
-      re = r;
-      w[start + i] += im * Math.min(1, i / 19, (frames - i) / last);
-    }
-  }
-}
-
-export function excite(w, start, n, e, seed, colour) {
-  const drum = e.part === "drums",
-    low = e.part === "bass",
-    lead = e.tech === "lead";
-  const kick = e.key === "kick",
-    snare = e.key === "snare" || e.key === "snare-soft",
-    hat = e.key === "hat";
-  if (drum && !kick && !snare && !hat) return;
-  if (!drum) woundString(w, start, n, e, seed);
-  let state = seed >>> 0 || 1;
-  const noise = () => {
-    state = (Math.imul(1664525, state) + 1013904223) | 0;
-    return state / 2147483648;
-  };
-  const life = snare
-    ? 0.068 + colour.release * 0.016
-    : hat
-      ? 0.034
-      : kick
-        ? 0.009
-        : low
-          ? 0.016
-          : e.tech === "palm"
-            ? 0.012
-            : 0.023;
-  const length = Math.min(n, Math.ceil(life * rate * 5));
-  const power = kick
-    ? 0.065
-    : snare
-      ? 0.18 + colour.wire * 0.041
-      : hat
-        ? 0.061
-        : low
-          ? 0.039
-          : lead
-            ? 0.015
-            : 0.021;
-  const pitch = snare ? 173 + noise() * 8 : hat ? 6200 : low ? 1400 : 2600;
-  let l = 0,
-    body = 0;
-  for (let i = 0; i < length; i++) {
-    const t = i / rate;
-    const x = noise();
-    l += 0.55 * (x - l);
-    body += 0.18 * (l - body);
-    const snap = drum
-      ? snare
-        ? 0.76 * x + 0.46 * (x - l) + 0.19 * Math.sin(pitch * t * tau)
-        : x - l
-      : l - body + 0.31 * (x - l) + 0.15 * Math.sin(t * pitch * tau);
-    w[start + i] +=
-      e.vel * power * snap * Math.min(1, t / 0.001) * Math.min(1, (length - i) / 165) * Math.exp(-t / life);
-  }
-}
-
 function sweep(w, depth) {
   let state = 0,
     low = 0,
@@ -258,21 +169,25 @@ function guitar(w, rock, funk) {
   const edge = w.slice();
   cut(edge, 2210, true);
   cut(edge, 7400, false);
-  const drive = rock ? 15.5 : funk ? 6.7 : 4.8;
+  const drive = rock ? 16.9 : funk ? 5.2 : 4.7;
   let prev = 0;
   for (let i = 0; i < w.length; i++) {
     const x = w[i] * drive + 0.077;
-    const a = 0.66 * Math.tanh(x) + 0.34 * Math.tanh((x + prev) * 0.5) - 0.07685;
+    const a = (Math.tanh(x) + Math.tanh((x + prev) * 0.5)) * 0.5 - 0.07685;
     prev = x;
-    w[i] = rock ? Math.tanh(1.88 * a) : a;
+    w[i] = rock ? Math.tanh(2.31 * a) : a;
   }
-  cut(w, 105, true);
+  cut(w, 89, true);
+  bell(w, 151, 0.93, rock ? 3.1 : 1.25);
   bell(w, 244, 0.93, 1.9);
-  cut(w, 5850, false);
+  cut(w, 4980, false);
   cut(w, 6150, false);
-  bell(w, 1180, 1, 0.83);
-  bell(w, 2570, 0.95, 3.8);
+  bell(w, 970, 1.4, -1.62);
+  bell(w, 2510, 0.95, 2.1);
   bell(w, 3610, 1.8, -1.55);
+  bell(w, 1780, 1.63, rock ? -1.44 : -0.86);
+  bell(w, 2130, 2.4, 1.6);
+  cut(w, 4900, false);
   for (let i = w.length - 1; i >= 16; i--) w[i] += w[i - 15] * 0.097 + edge[i] * (rock ? 3.9 : 2.8);
 }
 
@@ -289,10 +204,35 @@ function room(w, part, mix, bpm) {
   for (let i = w.length - 1; i >= 0; i--) {
     let side = 0;
     if (i > 1122) side = width * (w[i - 229] - 0.66 * w[i - 365] + 0.51 * w[i - 639] - 0.37 * w[i - 1122]);
-    const back = i > 502 ? w[i - 502] * (g ? 0.086 : 0.062) : 0;
+    const back = i > 502 ? w[i - 502] * (g ? 0.113 : 0.087) : 0;
     if (g && mix !== "rock" && i > tap) history += 0.42 * (w[i - tap] - history);
     left[i] += back + side + history * (mix === "dub" ? 0.27 : 0.064);
     right[i] += back - side + history * (mix === "dub" ? 0.18 : 0.041);
+  }
+  // Both players excite the same small room. Orthogonal mixing gives a
+  // diffuse return that survives mono playback. Bass stays on the close mic.
+  const lines = [677, 1013, 1321, 1667].map((n) => new Float32Array(n));
+  const feedback = mix === "dub" ? 0.703 : 0.616;
+  const depth = g ? (mix === "dub" ? 0.109 : 0.084) : 0.102;
+  let low = 0,
+    high = 0;
+  for (let i = 0; i < w.length; i++) {
+    const dry = (left[i] + right[i]) * 0.5;
+    low += 0.038 * (dry - low);
+    high += 0.57 * (dry - high);
+    const input = high - low;
+    const a = lines[0][i % 677],
+      b = lines[1][i % 1013],
+      c = lines[2][i % 1321],
+      d = lines[3][i % 1667];
+    const m = (a + b + c + d) * 0.5;
+    lines[0][i % 677] = input + feedback * (m - a);
+    lines[1][i % 1013] = 0.79 * input + feedback * (m - b);
+    lines[2][i % 1321] = -0.86 * input + feedback * (m - c);
+    lines[3][i % 1667] = 0.73 * input + feedback * (m - d);
+    const amp = depth * Math.min(1, (w.length - i - 1) / 3080);
+    left[i] += amp * (a - b + c + 0.59 * d);
+    right[i] += amp * (a + 0.52 * b - c + d);
   }
   return [left, right];
 }
@@ -303,7 +243,7 @@ export function finishPart(w, part, config, kit, targetProfile) {
   cut(w, 27, true);
   if (part === "drums") {
     bell(w, 64, 0.87, -2.6);
-    bell(w, 149, 1.05, 3.1 + 1.5 * kit.body);
+    bell(w, 137, 1.05, 1.95 + 1.5 * kit.body);
     bell(w, 365, 0.92, -1.6);
     bell(w, 3100, 0.84, 2.1 + kit.wire);
     bell(w, 8300, 1, 1.9 * kit.brightness);
@@ -313,13 +253,13 @@ export function finishPart(w, part, config, kit, targetProfile) {
     bell(w, 228, 0.71, -2.2);
     bell(w, 690, 0.8, 2.4);
     if (funk) sweep(w, 0.93);
-    for (let i = 0; i < w.length; i++) w[i] = Math.tanh(3.8 * w[i] + 0.06) - 0.05993;
+    for (let i = 0; i < w.length; i++) w[i] = Math.tanh(3.09 * w[i] + 0.06) - 0.05993;
     cut(w, 31, true);
-    cut(w, 2730, false);
-    bell(w, 1710, 1, 1.56);
+    cut(w, 3700, false);
+    bell(w, 1180, 0.94, 2.21);
   } else guitar(w, rock, funk);
   fit(w, part, targetProfile);
-  const target = part === "drums" ? 0.049 : part === "bass" ? (dub ? 0.057 : 0.043) : rock ? 0.054 : 0.045;
+  const target = part === "drums" ? 0.052 : part === "bass" ? (dub ? 0.059 : 0.047) : rock ? 0.053 : 0.041;
   const amp = target / rms(w);
   for (let i = 0; i < w.length; i++)
     w[i] = 0.65 * Math.tanh((w[i] * amp) / 0.65) * Math.min(1, (w.length - i) / 1760);

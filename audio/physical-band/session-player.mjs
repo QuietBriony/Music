@@ -1,5 +1,5 @@
-import { sourceFor } from "./session-source.mjs?v=2";
-import { createMixer } from "./session-mixer.mjs?v=2";
+import { sourceFor } from "./session-source.mjs?v=3";
+import { createMixer } from "./session-mixer.mjs?v=3";
 
 const stride = 6,
   join = 0.12;

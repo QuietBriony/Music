@@ -165,7 +165,10 @@ export function rebuild(x, role) {
       if (p > energy * 1e-9) {
         const delta = Math.max(-32, Math.min(24, 10 * Math.log10(p / model)));
         const rounded = Math.round(delta / shift) * shift;
-        const correction = (rounded - delta) * 0.7 - Math.max(-8, Math.min(7, rounded)) * weight;
+        // Let a picked harmonic keep its edge instead of pulling a new
+        // attack towards the average of another chord or cymbal spill.
+        const local = role === "guitar" ? weight / (1 + 0.14 * Math.abs(delta)) : weight;
+        const correction = (rounded - delta) * 0.7 - Math.max(-8, Math.min(7, rounded)) * local;
         const amp = tilt[k] * 10 ** (correction / 20);
         const phase = Math.atan2(im[k], re[k]) + turn[k] + weight * 0.06 * Math.tanh(delta / 4);
         const radius = amp * Math.sqrt(p);
@@ -241,6 +244,76 @@ export function reinforcement(d, b) {
   return z;
 }
 
+// Motion shared between the reconstructed parts, without routing one
+// instrument into another. Preserve the full-band attack of the bass and
+// the initial stick hit. The vocal, recorded parts and hybrid are separate.
+function interplay(channels) {
+  const d = channels["ai-drums"][0],
+    b = channels["ai-bass"][0],
+    g = channels["ai-guitar"][0];
+  let foot = 0,
+    bottom = 0,
+    skin = 0,
+    bronze = 0,
+    metal = 0,
+    crash = 0;
+  let fast = 0,
+    slow = 0,
+    accent = 0,
+    body = 0,
+    neck = 0,
+    touch = 0,
+    ring = 0,
+    cone = 0;
+  const sideD = new Float32Array(d.length),
+    sideG = new Float32Array(g.length);
+  for (let i = 0; i < d.length; i++) {
+    foot += 0.019 * (d[i] - foot);
+    skin += 0.34 * (d[i] - skin);
+    fast += 0.0074 * (Math.abs(foot) - fast);
+    slow += 0.00081 * (Math.abs(foot) - slow);
+    const attack = Math.min(1, Math.max(0, (fast - 1.19 * slow) / (slow + 0.006)));
+    accent += (attack > accent ? 0.021 : 0.00093) * (attack - accent);
+    bottom += 0.02 * (b[i] - bottom);
+    neck += 0.114 * (b[i] - neck);
+    body += 0.063 * (g[i] - body);
+    cone += 0.337 * (g[i] - cone);
+    const pick = cone - body;
+    touch += 0.011 * (Math.abs(pick) - touch);
+    ring += 0.00092 * (Math.abs(pick) - ring);
+    const edge = Math.min(1, Math.max(0, (touch - ring) / (ring + 0.003)));
+    const hat = d[i] - skin;
+    bronze += 0.009 * (Math.abs(hat) - bronze);
+    metal += 0.00061 * (Math.abs(hat) - metal);
+    const wash = Math.min(1, metal * 91) * Math.min(1, ring * 65);
+    const stick = Math.min(1, Math.max(0, (bronze - metal) / (metal + 0.003)));
+    crash += 0.0019 * (wash * (1 - stick) - crash);
+    sideG[i] = pick;
+    sideD[i] = skin - foot;
+    d[i] += 0.061 * accent * foot + (0.051 * stick - 0.139 * crash) * hat;
+    b[i] += 0.026 * (neck - bottom) - 0.115 * accent * bottom;
+    g[i] += 0.095 * edge * pick - 0.071 * crash * (g[i] - cone);
+  }
+  // A short, high-passed return. The centre signal is unchanged on a
+  // phone, and no common reverb survives a mute or leaks into a solo.
+  function sides(x, drive, amount) {
+    const right = x.slice();
+    for (let i = 0; i < x.length; i++) {
+      const v =
+        amount *
+        ((i >= 321 ? drive[i - 321] : 0) -
+          0.67 * (i >= 478 ? drive[i - 478] : 0) +
+          0.49 * (i >= 791 ? drive[i - 791] : 0) -
+          0.26 * (i >= 1286 ? drive[i - 1286] : 0));
+      x[i] += v;
+      right[i] -= v;
+    }
+    return [x, right];
+  }
+  channels["ai-drums"] = sides(d, sideD, 0.081);
+  channels["ai-guitar"] = sides(g, sideG, 0.138);
+}
+
 export function renderParts(layers, trims) {
   const channels = {};
   let j = 0;
@@ -253,5 +326,6 @@ export function renderParts(layers, trims) {
     channels["ai-" + key] = [key === "voice" ? sing(x) : rebuild(x, key)];
   }
   channels.accents = [reinforcement(channels["ai-drums"][0], channels["ai-bass"][0])];
+  interplay(channels);
   return channels;
 }

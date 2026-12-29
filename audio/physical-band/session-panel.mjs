@@ -1,8 +1,8 @@
-import { catalog } from "./session-source.mjs?v=2";
-import { parts, versions, openPack, localPack } from "./session-media.mjs?v=2";
-import { createPlayer } from "./session-player.mjs?v=2";
-import { freshMix } from "./session-mixer.mjs?v=2";
-import { duration, styles } from "./session-score.mjs?v=1";
+import { catalog } from "./session-source.mjs?v=3";
+import { parts, versions, openPack, localPack } from "./session-media.mjs?v=3";
+import { createPlayer } from "./session-player.mjs?v=3";
+import { freshMix, audible } from "./session-mixer.mjs?v=3";
+import { duration, styles } from "./session-score.mjs?v=2";
 
 const labels = { drums: "ドラム", bass: "ベース", guitar: "ギター", voice: "歌" };
 const versionsText = {
@@ -31,7 +31,7 @@ export async function mountSession(slot) {
   const panel = byId("br-stage");
   panel.hidden = false;
   byId("br-subtitle").textContent = "ARCB · 4つの音と新曲";
-  byId("br-boot-status").textContent = "release v475 · 4つの音";
+  byId("br-boot-status").textContent = "release v476 · 4つの音";
   const query = new URLSearchParams(location.search);
   const selector = el("song"),
     play = el("play"),
@@ -60,7 +60,16 @@ export async function mountSession(slot) {
   let status = "idle";
   const personal = () => !!(song.privateSong || song.score);
   const current = () => player?.now() ?? point;
-  const modeText = () => (personal() && mix.view === "ai" ? "3人の伴奏" : versionsText[mix.view]);
+  function modeText() {
+    if (personal() && mix.view === "ai") return "3人の伴奏";
+    if (mix.view === "mix" && mix.solo) {
+      const who = mix.solo === "rhythm" ? "ドラム＋ベース" : labels[mix.solo] + "だけ";
+      if (personal()) return who;
+      const src = new Set(song.parts.filter((k) => audible(mix, k)).map((k) => mix.parts[k].source));
+      return who + "　" + (src.size > 1 ? "録音と再合成" : src.has("ai") ? "再合成" : "録音");
+    }
+    return versionsText[mix.view];
+  }
 
   let exportUrl = "",
     revision = 0,
@@ -236,18 +245,22 @@ export async function mountSession(slot) {
       const p = mix.parts[key];
       press(row.take, p.source === "take");
       press(row.ai, p.source === "ai");
-      press(row.mute, p.muted);
+      press(row.mute, p.muted && !audible(mix, key));
       press(row.solo, mix.solo === key);
       row.volume.value = p.db;
       row.value.textContent = (p.db > 0 ? "+" : "") + p.db + " dB";
-      row.box.classList.toggle("quiet", !!mix.solo ? mix.solo !== key : p.muted);
+      row.box.classList.toggle("quiet", !audible(mix, key));
     }
     for (const key of ["room", "dub"]) {
       el(key).value = Math.round(mix[key] * 100);
       el((key === "dub" ? "echo" : key) + "-value").textContent = el(key).value + "%";
     }
     el("percent").textContent = el("volume").value + "%";
-    press(el("minus"), !!mix.parts.voice?.muted);
+    press(el("rhythm"), mix.view === "mix" && mix.solo === "rhythm");
+    const target = mix.solo ? "ソロを" : "全員を";
+    el("take").textContent = target + "録音に";
+    el("ai").textContent = target + "再合成に";
+    press(el("minus"), !!mix.parts.voice?.muted && !audible(mix, "voice"));
     player?.set(mix);
     description();
     clearWave();
@@ -275,8 +288,10 @@ export async function mountSession(slot) {
         mix.parts[k].source = "ai";
       });
       const mute = make("mute", "消音", () => {
-        mix.parts[k].muted = !mix.parts[k].muted;
-        if (mix.solo === k) mix.solo = "";
+        if (mix.solo && audible(mix, k)) {
+          mix.parts[k].muted = true;
+          mix.solo = mix.solo === "rhythm" ? (k === "bass" ? "drums" : "bass") : "";
+        } else mix.parts[k].muted = !mix.parts[k].muted;
       });
       const solo = make("solo", "ソロ", () => {
         mix.solo = mix.solo === k ? "" : k;
@@ -315,7 +330,7 @@ export async function mountSession(slot) {
     el("length").textContent = clock(Math.round(song.seconds));
     el("source").textContent =
       (song.audio
-        ? "手元の制作版"
+        ? "手元の制作版 " + song.edition
         : song.score
           ? "新曲 · " + song.score.variation + " 番"
           : "端末で再合成") +
@@ -327,11 +342,10 @@ export async function mountSession(slot) {
     el("minus").hidden = !mix.parts.voice;
     el("jump").textContent = clock(song.cue) + " へ";
     el("hint").textContent = personal()
-      ? "3人の音量・消音・ソロを調整できます。"
-      : "録音と再合成を選べます。調整すると自分のミックスで鳴ります。";
+      ? "2人のリズムを聴いてから、ギターを重ねられます。"
+      : "2人だけで録音と再合成を比較できます。もう一度押すと元のミックスに戻ります。";
     el("influence").textContent =
-      shared.title +
-      " の打点と音色を参考に、ギター・ベース・ドラムが演奏。番号を変えるとフレーズが変わります。";
+      shared.title + " の打ち方、弦の入りと音色を参考に、3人で演奏します。番号でフレーズが変わります。";
     panel.classList.toggle("personal", personal());
     document.documentElement.toggleAttribute("data-br-private-song", personal());
     rows();
@@ -544,16 +558,21 @@ export async function mountSession(slot) {
     mix.view = "mix";
     change();
   });
+  el("rhythm").addEventListener("click", () =>
+    change(() => {
+      mix.solo = mix.view === "mix" && mix.solo === "rhythm" ? "" : "rhythm";
+    }),
+  );
   el("minus").addEventListener("click", () =>
     change(() => {
-      mix.parts.voice.muted = !mix.parts.voice.muted;
+      mix.parts.voice.muted = mix.solo === "voice" || !mix.parts.voice.muted;
       mix.solo = "";
     }),
   );
   for (const src of ["take", "ai"])
     el(src).addEventListener("click", () =>
       change(() => {
-        for (const p of Object.values(mix.parts)) p.source = src;
+        for (const k of song.parts) if (!mix.solo || audible(mix, k)) mix.parts[k].source = src;
       }),
     );
   for (const key of ["room", "dub"])
@@ -583,7 +602,7 @@ export async function mountSession(slot) {
             (personal() ? "" : p.source === "ai" ? "再合成 " : "録音 ") +
             p.db +
             " dB" +
-            (mix.solo === k ? " ソロ" : p.muted ? " 消音" : ""),
+            (!audible(mix, k) ? " 消音" : mix.solo ? " ソロ" : ""),
         );
       lines.push("Dub " + Math.round(mix.dub * 100) + "%　響き " + Math.round(mix.room * 100) + "%");
     }

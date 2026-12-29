@@ -138,6 +138,7 @@ export async function openPack(file, catalog, progress = () => {}) {
     songs.set(id, {
       id,
       seconds,
+      edition: data.edition === 2 ? "02" : "01",
       bpm: t.bpm,
       cue: t.cue,
       title: original?.title ?? t.title,

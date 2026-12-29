@@ -1,4 +1,4 @@
-import { loadPackTrack, loadTakes, readTone, parts, withVoice } from "./session-media.mjs?v=2";
+import { loadPackTrack, loadTakes, readTone, parts, withVoice } from "./session-media.mjs?v=3";
 
 // Small playback settings for the seven public songs. Time zero is the
 // separated-track clock. The premix leads by 1,203 frames at 48 kHz.
@@ -23,7 +23,7 @@ export const catalog = [
 }));
 
 function compute(signal) {
-  const worker = new Worker(new URL("./session-worker.mjs?v=1", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("./session-worker.mjs?v=2", import.meta.url), { type: "module" });
   let serial = 0,
     stopped = false;
   const pending = new Map();
@@ -114,13 +114,14 @@ export async function sourceFor(song, signal, progress, { aiOnly = false } = {})
       if (!response.ok) throw new Error("No score");
       return response.json();
     }
-    const [groove, kit, reference] = await Promise.all([
+    const [groove, kit, reference, chart] = await Promise.all([
       get("arcb-groove/" + basis.id + ".json"),
       get("sample-kits/tabasco/" + basis.id + "/summary.json").catch(() => null),
       readTone(basis, signal),
+      get("drum-frames-tabasco-" + basis.id + ".json").catch(() => null),
     ]);
     const take = await run(
-      { score: song.score, groove, kit, reference },
+      { score: song.score, groove, kit, reference, chart },
       Object.values(reference).map((x) => x.buffer),
     );
     return async () => take;

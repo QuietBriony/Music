@@ -1,4 +1,4 @@
-import { gain } from "./session-media.mjs?v=2";
+import { gain } from "./session-media.mjs?v=3";
 
 export function freshMix(song) {
   return {
@@ -9,6 +9,11 @@ export function freshMix(song) {
     solo: "",
     parts: Object.fromEntries(song.parts.map((k) => [k, { source: "ai", db: 0, muted: false }])),
   };
+}
+
+export function audible(mix, k) {
+  if (mix.solo === "rhythm") return k === "drums" || k === "bass";
+  return mix.solo ? mix.solo === k : !mix.parts[k].muted;
 }
 
 // The four references remain flat. Touching a part recalls an independent
@@ -30,10 +35,9 @@ export function levels(song, mix) {
   };
   for (const k of song.parts) {
     const p = mix.parts[k];
-    const audible = custom ? (mix.solo ? mix.solo === k : !p.muted) : true;
+    const active = !custom || audible(mix, k);
     for (const src of ["take", "ai"]) {
-      out[src + "-" + k] =
-        band && audible && (custom ? p.source : "ai") === src ? gain(custom ? p.db : 0) : 0;
+      out[src + "-" + k] = band && active && (custom ? p.source : "ai") === src ? gain(custom ? p.db : 0) : 0;
     }
   }
   return out;

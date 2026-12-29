@@ -21,7 +21,7 @@
 <template id="br-practice-runtime">
   <script src="https://unpkg.com/tone@14.8.49/build/Tone.js"></script>
   <script src="audio/audio-safety.js?v=br-68"></script>
-  <script src="band-room.js?v=br-305"></script>
+  <script src="band-room.js?v=br-306"></script>
 </template>
 <script>
   if (document.documentElement.dataset.brSurface === "practice") {
@@ -44,7 +44,7 @@
 <script src="audio/dub-mix.js?v=8" defer></script>
 <link rel="modulepreload" href="audio/acid-live-fx.mjs?v=2" />
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=38"></script>
+<script type="module" src="audio/premix-preview.mjs?v=39"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -255,12 +255,15 @@
             <button type="button" id="session-reset">調整を戻す</button>
           </div>
           <p id="session-hint">パートを触ると自分のミックスに切り替わります。</p>
-          <div id="session-parts"></div>
+          <div class="session-chips">
+            <button type="button" id="session-rhythm" aria-pressed="false">ドラム＋ベース</button>
+            <button type="button" id="session-minus">歌なし</button>
+          </div>
           <div class="session-chips">
             <button type="button" id="session-take">全員を録音に</button>
             <button type="button" id="session-ai">全員を再合成に</button>
-            <button type="button" id="session-minus">歌なし</button>
           </div>
+          <div id="session-parts"></div>
           <div class="session-effects">
             <label>Dub <output for="session-dub" id="session-echo-value">0%</output><input type="range" id="session-dub" min="0" max="100" value="0"></label>
             <label>響き <output for="session-room" id="session-room-value">0%</output><input type="range" id="session-room" min="0" max="100" value="0"></label>
@@ -294,8 +297,9 @@
         <details id="session-guide">
           <summary>4つの音と新曲の作り方</summary>
           <p>01 はライブの仮ミックス。02 は低域と輪郭を調整。03 は打音とベースの倍音を加えた仕上げ。04 は楽器と歌の音をパートごとに作り直した演奏です。</p>
-          <p>標準は端末で作る軽量版です。元の演奏の細かな強弱、音程と位相の動きを利用します。分離した音には、ほかのパートが少し混ざる場合があります。制作版を読み込んだ曲では、そのファイルの仕上げを使います。</p>
-          <p>「＋ 新曲」は選んだ曲の打点と音色を参考に、3人で新しい伴奏を演奏します。同じ曲、設定、演奏番号なら同じ伴奏になります。作った伴奏だけ、再生後に全編をWAVで保存できます。ミックスの調整と感想は曲を離れる前にコピーできます。</p>
+          <p>標準は端末で作る軽量版です。元の演奏の細かな強弱、音程と位相の動きを利用します。分離した音には、ほかのパートが少し混ざる場合があります。手元の制作版を読み込むと、対応する曲にその版の番号が表示されます。</p>
+          <p>「ドラム＋ベース」で2人だけを聴けます。「ソロを録音に」と「ソロを再合成に」を切り替えても、他のパートの選択は変わりません。</p>
+          <p>「＋ 新曲」は選んだ曲のリズムと音色を参考に、ギター・ベース・ドラムで新しい伴奏を演奏します。同じ曲、設定、演奏番号なら同じ伴奏になります。作った伴奏だけ、再生後に全編をWAVで保存できます。ミックスの調整と感想は曲を離れる前にコピーできます。</p>
         </details>
       </section>
     </template>

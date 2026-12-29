@@ -40,7 +40,7 @@ export async function mountAlbum({ ideas, ai, query, selectSong, restore, setPro
   // Only the opt-in device view should ever read the user's IndexedDB album.
   const local = ideas && query.get("source") === "device";
   const published = ideas && !local;
-  const aiRoom = ai ? await import("./ai-album.mjs?v=1") : null;
+  const aiRoom = ai ? await import("./ai-album.mjs?v=2") : null;
   const play = $("br-premix-play"), seek = $("br-premix-seek"), volume = $("br-premix-volume");
   const media = $("br-premix-audio"), mastering = $("br-premix-mastering"), stop = $("br-premix-stop");
   const prev = $("br-premix-prev"), next = $("br-premix-next"), list = $("album-list");
