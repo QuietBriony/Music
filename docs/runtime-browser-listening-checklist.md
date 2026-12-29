@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+2026-12-29　共通PWA hazama-fm-v479、band-room.js?v=br-309、band-room.css?v=br-120、audio/premix-preview.mjs?v=42、audio/band-album.mjs?v=6、audio/premix-player.mjs?v=7。「遊び検討」を更新してから開く。再生を押すまで無音。1曲目の13秒過ぎにギターが軽く入り、「満ち潮　ギターブレイク」で1分45秒に移る。2曲目と3曲目だけにBが付き、最後で止まることを確認する。
+
 2026-12-29　共通PWA hazama-fm-v478、band-room.js?v=br-308、band-room.css?v=br-120、audio/premix-preview.mjs?v=41、audio/band-album.mjs?v=5、audio/premix-player.mjs?v=6。原曲アルバム → リテイク → 遊び検討とタブで移動。原曲とリテイクは同じ7曲で、3曲目が「I got a feeling」と表示される。遊び検討は満ち潮とVirtual ARCBのBが2曲。再生前に音が出ないことも確認する。
 
 2026-12-29　共通PWA hazama-fm-v477、band-room.js?v=br-307、band-room.css?v=br-120、audio/premix-preview.mjs?v=40、audio/band-album.mjs?v=4、audio/premix-player.mjs?v=6。「原曲アルバム」「リテイク」「遊び検討」を順に開く。最後の3曲は満ち潮 → Let It Turn Red → First Ferry。2曲目と3曲目にBの表示があり、最後で止まること。端末保存の旧版を保持したまま制作版03を選べるか確認する。新曲の演奏番号とBがメモとWAVに残ることも確認する。

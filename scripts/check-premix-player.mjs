@@ -34,14 +34,15 @@ assert.equal(proof.files.reduce((n, f) => n + f.bytes, 0), 46658249);
 
 // A clean install must resolve only the three approved mixes without choosing a file.
 const retakeManifest = "presets/arcb-retakes/provenance.json";
-const releaseFiles = JSON.parse(readFileSync(retakeManifest, "utf8")).files;
+const { version: releaseVersion, files: releaseFiles } = JSON.parse(readFileSync(retakeManifest, "utf8"));
+assert.equal(releaseVersion, 3);
 const previousFetch = globalThis.fetch;
 let reviewed;
 try {
-  let files = releaseFiles;
+  let files = releaseFiles, version = releaseVersion;
   globalThis.fetch = async url => {
-    assert.equal(url, retakeManifest + "?v=2");
-    return { ok:true, json:async () => ({files}) };
+    assert.equal(url, retakeManifest + "?v=3");
+    return { ok:true, json:async () => ({version, files}) };
   };
   reviewed = await publishedRetakes();
   assert.deepEqual(reviewed.map(t => t.title), ["いいねのうた（満ち潮）","Let It Turn Red","First Ferry"]);
@@ -55,7 +56,12 @@ try {
     assert.equal(createHash("sha256").update(bytes).digest("hex"),item.sha256);
     assert.equal(bytes.toString("ascii",4,8),"ftyp");
   }
+  version = 2;
+  await assert.rejects(publishedRetakes(), /catalog/);
+  version = releaseVersion;
   for (files of [releaseFiles.slice(0,2), [...releaseFiles].reverse(),
+      releaseFiles.map((s,i) => i === 0 ? {...s, take:"B"} : s),
+      releaseFiles.map((s,i) => i === 0 ? {...s, sha256:"abb04f1b5bb9cc964b7c1d0f55a352e7f8e00dc00103a0eb53c6a9b5eb717631"} : s),
       releaseFiles.map((s,i) => i === 1 ? {...s, take:"A"} : s),
       releaseFiles.map((s,i) => i === 2 ? {...s, sha256:"0".repeat(64)} : s),
       [...releaseFiles,releaseFiles[0]], [{...releaseFiles[0],path:sourcePath},...releaseFiles.slice(1)]]) {
@@ -453,7 +459,7 @@ console.log("PASS: seven immutable original assets; routing, streaming lifecycle
     }
     await transport.play();
     const revision = releaseFiles.find(f => f.song_id === song.id).sha256.slice(0,12);
-    const path = song.original_mix.url + (song.take ? "?v=" + revision : "");
+    const path = song.original_mix.url + "?v=" + revision;
     assert.equal(element.src, path);
     assert.equal(premixMediaUrl(path, "https://music-stack.pages.dev/band-room"),
       "https://quietbriony.github.io/Music/" + path);

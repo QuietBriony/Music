@@ -366,7 +366,7 @@ shareButton.addEventListener("click", async () => {
 if (document.documentElement.dataset.brSurface === "stage") {
   const slot = $("br-stage-slot");
   slot.hidden = false;
-  import("./physical-band/session-panel.mjs?v=6").then(m => m.mountSession(slot)).catch(() => {
+  import("./physical-band/session-panel.mjs?v=7").then(m => m.mountSession(slot)).catch(() => {
     slot.textContent = "4つの音を開けませんでした。「更新を確認」から再度お試しください。";
   });
 }
@@ -375,9 +375,9 @@ if (original) {
   const album = document.documentElement.dataset.brAlbum;
   const ideas = album === "ideas", ai = album === "ai";
   const label = ai ? "リテイク · AI再現" : ideas ? "遊び検討" : "Tabasco · ライブ原音";
-  $("br-boot-status").textContent = album ? "release v478 · " + label : "release v478 · ライブ原音";
+  $("br-boot-status").textContent = album ? "release v479 · " + label : "release v479 · ライブ原音";
   $("br-subtitle").textContent = label;
-  import("./band-album.mjs?v=5").then(({ mountAlbum }) => mountAlbum({
+  import("./band-album.mjs?v=6").then(({ mountAlbum }) => mountAlbum({
     ideas, ai, query,
     selectSong(id) {
       navigation("tabasco", id, "original");

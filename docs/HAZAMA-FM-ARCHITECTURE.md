@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+2026-12-29　共通PWA hazama-fm-v479、band-room.js?v=br-309、band-room.css?v=br-120、audio/premix-preview.mjs?v=42、audio/band-album.mjs?v=6、audio/premix-player.mjs?v=7。「遊び検討」の3曲すべてに音源ごとの版を付けます。曲目表の版は3。1曲目の「満ち潮」にはBの表記を付けず、2曲目と3曲目は引き続きBを使います。端末のファイルと原曲アルバムは変更しません。
+
 2026-12-29　共通PWA hazama-fm-v478、band-room.js?v=br-308、band-room.css?v=br-120、audio/premix-preview.mjs?v=41、audio/band-album.mjs?v=5、audio/premix-player.mjs?v=6。3曲目の表記を原曲と統一。session-source の曲目を参照するリテイクとパート比較に同じ曲名が出ます。check-premix-player は曲名と曲順の違いを検出します。
 
 2026-12-29　共通PWA hazama-fm-v477、band-room.js?v=br-307、band-room.css?v=br-120、audio/premix-preview.mjs?v=40、audio/band-album.mjs?v=4、audio/premix-player.mjs?v=6。「遊び検討」ではBの2曲だけ、再生URLに音源ごとの版を付けて旧ファイルの再利用を防ぎます。session-feel はキック・ベース・ギターの相対時刻をまとめて調整し、同じ和音の弦のずれを保ちます。session-kit、session-strings、session-tone の発音調整は新曲だけに使います。

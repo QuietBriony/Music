@@ -8,14 +8,15 @@ export function retakePath(id) {
   return RETAKE_IDS.includes(id) ? "presets/arcb-retakes/" + id + ".m4a" : null;
 }
 
-// A saved link still names the song. Only the two replaced streams need a
-// new HTTP cache key, including when a phone seeks via the range host.
-const takes = Object.freeze({
+// Keep saved song links stable and version each stream independently, including
+// on the range host. A changed mix does not imply a different performance.
+const revisions = Object.freeze({
+  "high-water": "b7938e4ca7d5",
   "let-it-turn-red": "c4d098207d6f",
   "first-ferry": "077f732dba2e"
 });
 export function streamRevision(id) {
-  return Object.hasOwn(takes, id) ? takes[id] : null;
+  return Object.hasOwn(revisions, id) ? revisions[id] : null;
 }
 
 export function premixMediaUrl(path, pageHref = globalThis.location?.href || "http://localhost/") {

@@ -1,5 +1,7 @@
 # Codex CLI Handoff — Music Stack
 
+2026-12-29　共通PWA hazama-fm-v479、band-room.js?v=br-309、band-room.css?v=br-120、audio/premix-preview.mjs?v=42、audio/band-album.mjs?v=6、audio/premix-player.mjs?v=7。「遊び検討」の1曲目を、ギターの入りを軽くした「満ち潮」に更新。タイトルと曲IDは維持。曲ごとの再生URLに音声のSHA-256の先頭12文字を使います。Bの表示は2曲目と3曲目だけです。
+
 2026-12-29　共通PWA hazama-fm-v478、band-room.js?v=br-308、band-room.css?v=br-120、audio/premix-preview.mjs?v=41、audio/band-album.mjs?v=5、audio/premix-player.mjs?v=6。原曲とリテイクの曲番号、曲ID、曲名を7曲とも照合します。「遊び検討」の3曲は順番、Bの表示、音源の版を維持します。音源や保存形式の変更はありません。
 
 2026-12-29　共通PWA hazama-fm-v477、band-room.js?v=br-307、band-room.css?v=br-120、audio/premix-preview.mjs?v=40、audio/band-album.mjs?v=4、audio/premix-player.mjs?v=6。「遊び検討」の2曲目「Let It Turn Red」と3曲目「First Ferry」をBに更新しました。1曲目「いいねのうた（満ち潮）」とギターブレイクの位置は同じです。曲順と手動開始を維持します。新曲の演奏と手元の制作版03の新曲にはBを表示。01と02のファイルはそのまま開けます。ブラウザに保存した旧ファイルは自動で差し替わりません。

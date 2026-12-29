@@ -1,4 +1,4 @@
-import { createPremixPlayer, RETAKE_IDS, retakePath, streamRevision } from "./premix-player.mjs?v=6";
+import { createPremixPlayer, RETAKE_IDS, retakePath, streamRevision } from "./premix-player.mjs?v=7";
 
 const $ = id => document.getElementById(id);
 const time = seconds => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2,"0");
@@ -22,19 +22,21 @@ export async function liveTracks() {
 }
 
 export async function publishedRetakes() {
-  const response = await fetch("presets/arcb-retakes/provenance.json?v=2");
+  const response = await fetch("presets/arcb-retakes/provenance.json?v=3");
   if (!response.ok) throw new Error("catalog");
-  const { files } = await response.json();
-  if (!Array.isArray(files) || files.length !== RETAKE_IDS.length) throw new Error("catalog");
+  const { version, files } = await response.json();
+  if (version !== 3 || !Array.isArray(files) || files.length !== RETAKE_IDS.length) throw new Error("catalog");
   return files.map((file, i) => {
     const id = RETAKE_IDS[i], url = retakePath(id);
     const revision = streamRevision(id);
-    if (revision && (file.take !== "B" || file.sha256?.slice(0,12) !== revision)) throw new Error("catalog");
+    const take = id === "high-water" ? null : "B";
+    if (!revision || (file?.take ?? null) !== take || typeof file?.sha256 !== "string" ||
+        !file.sha256.startsWith(revision)) throw new Error("catalog");
     if (file.song_id !== id || file.path !== url || file.track !== String(i+1).padStart(2,"0") ||
         typeof file.title !== "string" || !file.title.trim() || !Number.isFinite(file.duration_s) ||
         file.duration_s <= 0) throw new Error("catalog");
     return { id, title:file.title, track:file.track, start:0, duration:file.duration_s,
-      artist:i ? "Virtual ARCB" : "88", take:revision ? file.take : null, original_mix:{url, duration_s:file.duration_s} };
+      artist:i ? "Virtual ARCB" : "88", take, original_mix:{url, duration_s:file.duration_s} };
   });
 }
 
