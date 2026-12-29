@@ -10,7 +10,7 @@ export function validProgress(value,count){
  const {start,end,index,done,loop}=value;
  if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||start>=end||end>count||!Number.isInteger(index)||index<start||index>end)return null;
  if(typeof done!=='boolean'||done!==(index===end)||typeof loop!=='boolean'||(!loop&&(start!==0||end!==count)))return null;
- return{count,start,end,index,done,loop,matched:Math.max(0,Math.min(1000000,Math.floor(Number(value.matched)||0))),rounds:Math.max(0,Math.min(1000000,Math.floor(Number(value.rounds)||0))),updated:Number.isFinite(value.updated)?value.updated:0};
+ return{count,start,end,index,done,loop,...(loop&&value.segment===true?{segment:true}:{}),matched:Math.max(0,Math.min(1000000,Math.floor(Number(value.matched)||0))),rounds:Math.max(0,Math.min(1000000,Math.floor(Number(value.rounds)||0))),updated:Number.isFinite(value.updated)?value.updated:0};
 }
 export class PracticeProgress {
  constructor(storage){this.storage=storage;}

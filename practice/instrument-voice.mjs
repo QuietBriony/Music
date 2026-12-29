@@ -58,7 +58,10 @@ export function renderPluck({ instrument = 'guitar', midi, sampleRate, duration 
   return samples;
 }
 
-export function schedulePluck(ctx, { instrument = 'guitar', midi, duration, when = ctx.currentTime, volume = .12 }) {
+// Render into this context's bounded bank without starting or connecting any
+// sound. A cold first chord can otherwise take longer to synthesize than the
+// gap between its strings.
+export function preparePluck(ctx, { instrument = 'guitar', midi, duration }) {
   if (ctx.state === 'closed') return null;
   let bank = buffers.get(ctx);
   if (!bank) { bank = new Map(); buffers.set(ctx, bank); }
@@ -72,6 +75,12 @@ export function schedulePluck(ctx, { instrument = 'guitar', midi, duration, when
     if (bank.size >= 16) bank.delete(bank.keys().next().value);
     bank.set(key, buffer);
   }
+  return buffer;
+}
+
+export function schedulePluck(ctx, { instrument = 'guitar', midi, duration, when = ctx.currentTime, volume = .12 }) {
+  const buffer = preparePluck(ctx, { instrument, midi, duration });
+  if (!buffer) return null;
   const source = ctx.createBufferSource(), gain = ctx.createGain();
   source.buffer = buffer; gain.gain.value = Math.max(0, Math.min(.25, volume));
   source.connect(gain).connect(ctx.destination);

@@ -187,7 +187,10 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
  .sheet-lyric-actions button{padding-inline:3px;font-size:.69rem}
 }
 @media(min-width:740px) and (min-height:600px){
- #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-controls{grid-template-columns:minmax(345px,2fr) minmax(0,3fr);column-gap:16px}
+ #full-score-dialog[data-instrument=sanshin] .sheet-cell small{font-size:.64rem}
+ #full-score-dialog[data-instrument=sanshin]:not([data-size=large]) .sheet-cell:not(.has-lyric) strong{font-size:min(1.95rem,calc(var(--sheet-cell-height,68px) - 23px))}
+ #full-score-dialog[data-instrument=sanshin] .sheet-cell .score-note-lyric{font-size:15px}
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-controls{grid-template-columns:minmax(310px,2fr) minmax(0,3fr);column-gap:12px}
  #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-input{grid-column:1/-1;grid-template-columns:90px minmax(180px,1fr) minmax(0,2fr)}
  #full-score-dialog[data-instrument=sanshin][data-focus=true] #full-score-live{grid-column:auto}
  #full-score-dialog[data-instrument=sanshin][data-focus=true] #full-score-lyrics{padding:10px 18px}
@@ -207,4 +210,54 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
  #full-score-phrase-state{font-size:.6rem}.sheet-lyric-actions button{font-size:.7rem;padding-inline:6px}
  #full-score-accepted{grid-column:auto;font-size:.7rem}
  #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-input{grid-template-columns:80px minmax(140px,190px) minmax(0,1fr)}
+}
+
+/* Pick a passage on the same score. The microphone stop control stays visible. */
+#full-score-dialog:not([data-focus=true]) #full-score-segment{display:none}
+#full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-buttons button{white-space:nowrap;min-width:44px}
+#full-score-segment{background:#f4f7ee;color:#285d47;border-color:#98b297}
+#full-score-dialog[data-segment=true] #full-score-segment{background:#e1ede1;border-color:#65876c}
+#full-score-dialog[data-selecting=true] :is(.sheet-target-note,#full-score-next,#full-score-mic,#full-score-guide,.sheet-input){display:none}
+#full-score-dialog:not([data-selecting=true]) #full-score-pick-help{display:none}
+#full-score-pick-help{grid-column:1/-1;font-size:.78rem;color:#315641;text-align:center}
+#full-score-dialog[data-selecting=true] #full-score-segment{margin-right:auto;background:#fffdf8;color:#314639}
+#full-score-dialog[data-selecting=true] :is(#full-score-four,#full-score-eight){flex:1;background:#285d47;color:white}
+#full-score-pick:not([hidden]){
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;min-height:44px;
+ background:#e4efe2;color:#254c39;border-radius:9px;padding:4px 10px;font-size:.86rem;line-height:1.35
+}
+#full-score-pick span{font-weight:600}
+#full-score-dialog[data-selecting=true] .sheet-cell:not(.rest){background:#fffdf8;color:var(--ink);cursor:pointer}
+#full-score-dialog[data-selecting=true] .sheet-cell.anchor{
+ background:#286049;color:white;box-shadow:inset 0 0 0 2px #16412f
+}
+#full-score-dialog[data-selecting=true] .sheet-cell.anchor :is(small,.score-note-lyric){color:white}
+#full-score-dialog[data-selecting=true] #full-score-lyric-actions{opacity:.55}
+#full-score-dialog[data-segment=true]:not([data-selecting=true]) .sheet-cell:not(.outside,.current,.rest){background:#e0eedf}
+.sheet-cell.segment-start,.sheet-cell.segment-end{position:relative}
+.sheet-cell.segment-start::before,.sheet-cell.segment-end::after{
+ content:"";display:block;position:absolute;left:3px;right:3px;height:3px;background:#28734f;border-radius:1px
+}
+.sheet-cell.segment-start::before{top:0}.sheet-cell.segment-end::after{bottom:0}
+#full-score-dialog[data-selecting=true] .sheet-cell:is(.segment-start,.segment-end)::before,
+#full-score-dialog[data-selecting=true] .sheet-cell:is(.segment-start,.segment-end)::after{display:none}
+#full-score-dialog[data-segment=true] #full-score-phrase-state{color:#285d47;font-weight:700}
+@media(min-height:501px) and (max-width:739px){
+ #full-score-dialog[data-segment=true] #full-score-phrase-state{font-size:.8rem}
+}
+#full-score-dialog[data-instrument=sanshin] #full-score-repeat[aria-pressed=true]{background:#e4efe2;color:#254c39;border-color:#719273}
+@media(min-width:740px) and (max-width:819px) and (min-height:600px){
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-buttons button{padding-inline:8px}
+}
+@media(max-width:380px),(max-height:500px) and (orientation:landscape){
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-buttons{gap:4px}
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-buttons button{font-size:.72rem;padding-inline:6px}
+ #full-score-pick:not([hidden]){font-size:.76rem;padding-inline:7px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-controls{grid-template-columns:minmax(0,1fr) minmax(300px,1fr)}
+}
+@media(max-width:350px),(max-width:610px) and (orientation:landscape){
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-buttons button{font-size:.7rem;padding-inline:4px}
+ #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-buttons{gap:3px}
 }

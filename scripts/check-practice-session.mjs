@@ -1,6 +1,7 @@
 import {lyricManualLine} from '../practice/lyrics.mjs';
 import {GuideClock,guideTempo,countInBeats,guideQueue} from '../practice/guide-clock.mjs';
-import {scoreSungLines,adjacentSungLine,sungLineCue,guidePauseIndex,sanshinResumeDetail} from '../practice/full-score-support.mjs';
+import {scoreSungLines,adjacentSungLine,sungLineCue,guidePauseIndex,sanshinResumeDetail,noteSegment,nextSegment,rangeLabel} from '../practice/full-score-support.mjs';
+import {validProgress} from '../practice/progress.mjs';
 import {packLyricRecord,migratePresetCopy} from '../practice/lyric-storage.mjs';
 import {createHash} from 'node:crypto';
 import {lyricPhraseRange} from '../practice/score-lyrics.mjs';
@@ -99,7 +100,7 @@ await assert.rejects(()=>readLyricFile({size:80001,text:async()=>{throw new Erro
 await assert.rejects(()=>readLyricFile({size:20001,text:async()=> 'x'.repeat(20001)}),/2万字/);
 await assert.rejects(()=>readLyricFile({size:5,text:async()=> '\0binary'}),/UTF-8/);
 await assert.rejects(()=>readLyricFile({size:5,text:async()=> '\uFFFD'}),/UTF-8/);
-const sw=readFileSync('practice/sw.js','utf8');for(const path of ['lyric-notes.mjs?v=58','songs/learning-provenance.json','progress.mjs?v=58','songs/tokiyo-study.json','session.css?v=58','lyrics.mjs?v=58','lyric-presets.mjs?v=58','songs/lyrics-provenance.json','polyphonic.mjs?v=58'])assert.ok(sw.includes(path),path);
+const sw=readFileSync('practice/sw.js','utf8');for(const path of ['lyric-notes.mjs?v=59','songs/learning-provenance.json','progress.mjs?v=59','songs/tokiyo-study.json','session.css?v=59','lyrics.mjs?v=59','lyric-presets.mjs?v=59','songs/lyrics-provenance.json','polyphonic.mjs?v=59'])assert.ok(sw.includes(path),path);
 
 const ahaData=ahaMidi(),ahaModel=parseMidi(ahaData),ahaScore=scoreNotes(ahaModel,ahaModel.groups[0].id,'sanshin').notes,aha=LYRIC_PRESETS['song:aha'];
 assert.deepEqual(Buffer.from(ahaData),readFileSync('practice/songs/aha.mid'),'The generated elementary Aha score is reproducible');
@@ -217,6 +218,29 @@ for(const change of [{mode:'mic'},{mode:'idle'},{instrument:'guitar'},{previewLi
  assert.equal(guidePauseIndex({...guide,...change}),null,'Only continuous sanshin playback can transfer a valid note');
 }
 const savedLine={index:sung[1].start+1,start:sung[1].start,end:sung[1].end,loop:true};
+{
+ const section=noteSegment(6,3,12);
+ assert.deepEqual(section,{start:3,end:7,segment:true});
+ assert.deepEqual(noteSegment(3,6,12),section,'The endpoint is included in either direction');
+ assert.equal(rangeLabel(section),'4〜7音');
+ const next=nextSegment(section,12);
+ assert.deepEqual(next,noteSegment(7,10,12));
+ const tail=nextSegment(next,12);
+ assert.deepEqual(tail,noteSegment(11,11,12));
+ assert.equal(rangeLabel(tail),'12音目');
+ assert.equal(nextSegment(tail,12),null);
+ for(const args of [[1,2.2,5],[-1,0,5],[1,5,5],[0,0,0],[0,1,NaN]])assert.equal(noteSegment(...args),null);
+ for(const range of [{start:-1,end:3},{start:5,end:5},{start:0,end:.5}])assert.equal(nextSegment(range,8),null);
+ const old={...savedLine,count:ahaScore.length,done:false};
+ const updated=validProgress({...old,segment:true},old.count);
+ assert.equal(updated.segment,true);
+ assert.doesNotMatch(sanshinResumeDetail(ahaScore,updated,ahaSheet),/一行反復/,'A custom range may coincide with a sung line');
+ assert.equal(validProgress(old,old.count).segment,undefined);
+ assert.equal(validProgress({...old,segment:'true'},old.count).segment,undefined);
+ assert.equal(validProgress({...updated,loop:false,start:0,end:old.count},old.count).segment,undefined);
+ assert.equal(validProgress({...updated,index:old.end},old.count),null);
+ assert.equal(validProgress({...tail,loop:true,count:12,index:11,done:false},12).segment,true);
+}
 assert.match(sanshinResumeDetail(ahaScore,savedLine,ahaSheet),/^2行目 · .*音 · 一行反復$/);
 assert.doesNotMatch(sanshinResumeDetail(ahaScore,savedLine,{...ahaSheet,follow:false}),/行/);
 assert.doesNotMatch(sanshinResumeDetail(ahaScore,savedLine,{...ahaSheet,presetTiming:false}),/行/);
@@ -240,5 +264,11 @@ assert.equal(sungLineCue(sung,{...oneLine,drilling:true,rounds:0}).text,'この�
 assert.equal(sungLineCue(sung,{...oneLine,drilling:true}).text,sung[1].text);
 assert.equal(sungLineCue(sung,{...oneLine,...sung[3],index:sung[3].start,drilling:true}).text,'練習終了');
 assert.equal(sungLineCue(sung,{...oneLine,end:sung[1].end}),null,'Free loops do not imply a sung-line destination');
+const passage={...oneLine,segment:true,end:sung[1].start+1};
+assert.equal(sungLineCue(sung,passage).text,sung[1].text);
+assert.equal(sungLineCue(sung,{...passage,previewSegment:true}).text,sung[1].text);
+assert.equal(sungLineCue(sung,{...passage,index:sung[1].start}),null,'At the last sung line hand off to the loop controls');
+assert.equal(sungLineCue(sung,{...passage,end:sung[1].start}),null,'The first line outside a passage should never appear as the upcoming lyric');
+assert.equal(sungLineCue(sung,{...passage,start:0,index:0}).label,'歌い出し');
 assert.equal(sungLineCue(sung,{...oneLine,done:true}),null);
-console.log('Practice session: lyric parsing, verified sung-line loops, line navigation, compact preset storage/migration, private edits and PWA coverage PASS');
+console.log('Practice session: lyric parsing, sung-line loops, note ranges, lyric cues, line navigation, compact preset storage/migration, private edits and PWA coverage PASS');

@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+2026-12-29 練習PWA v59。三線の全画面工工四で、今の音から終わりの音を選ぶ「区間反復」を追加。4音・8音の選択、区間のお手本、マイクで2回ずつ次へ進む練習に対応。安里屋ゆんたなど歌詞のない譜面でも使えます。範囲だけを選んでも音やマイクは開始しません。曲・歌詞の追加はありません。
+
 2026-12-29　共通PWA hazama-fm-v479、band-room.js?v=br-309、band-room.css?v=br-120、audio/premix-preview.mjs?v=42、audio/band-album.mjs?v=6、audio/premix-player.mjs?v=7。「遊び検討」の3曲すべてに音源ごとの版を付けます。曲目表の版は3。1曲目の「満ち潮」にはBの表記を付けず、2曲目と3曲目は引き続きBを使います。端末のファイルと原曲アルバムは変更しません。
 
 2026-12-29　共通PWA hazama-fm-v478、band-room.js?v=br-308、band-room.css?v=br-120、audio/premix-preview.mjs?v=41、audio/band-album.mjs?v=5、audio/premix-player.mjs?v=6。3曲目の表記を原曲と統一。session-source の曲目を参照するリテイクとパート比較に同じ曲名が出ます。check-premix-player は曲名と曲順の違いを検出します。

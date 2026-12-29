@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=58';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=58';
-import {scoreSungLines,adjacentSungLine,sungLineCue,ListeningDisplay} from './full-score-support.mjs?v=58';
+import { noteName } from './music.mjs?v=59';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=59';
+import {scoreSungLines,adjacentSungLine,sungLineCue,ListeningDisplay,noteSegment,nextSegment,rangeLabel} from './full-score-support.mjs?v=59';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.
@@ -21,10 +21,13 @@ export function practiceSheetEntries(notes,{instrument,chords}={}){
 
 export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,onTuning,onMic,onLoop=()=>{},onLine=()=>{},onLyricFollow=()=>{},onSoftInput=()=>{}}){
   const $=id=>document.getElementById(`full-score-${id}`),dialog=$('dialog');
-  let state=null,renderedNotes=null,renderedIndex=null,renderedKind='',entries=[],sheet={},annotationNotes=null,annotationLines=null,annotationCues=null,annotationSyllables=null,referenceLines=null,referenceNotes=null;
+  let state=null,renderedNotes=null,renderedKind='',sheet={},annotationNotes=null,annotationLines=null,annotationCues=null,annotationSyllables=null,referenceLines=null,referenceNotes=null;
+  // A guitar chord can cover several note indices. Rests have no playable index.
+  let playable=[],noteToCell=[],currentCell=null,renderedRange=null;
   const listening=new ListeningDisplay(),text=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
   const tempo=document.getElementById('tempo'),countIn=document.getElementById('count-in');
   const pace=$('pace'),pacePanel=$('pace-panel');
+  let anchor=null,hasLyrics=false;
   const rates=Array.from(tempo.options,option=>{
     const label=document.createElement('label'),radio=document.createElement('input');
     radio.type='radio';radio.name='score-tempo';radio.value=option.value;
@@ -59,6 +62,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
   }
   pace.onclick=()=>showPace(pacePanel.hidden);
   dialog.addEventListener('cancel',event=>{
+    if(anchor!==null){event.preventDefault();endSelection();$('segment').focus();return;}
     if(!pacePanel.hidden){event.preventDefault();showPace(false);pace.focus();}
   });
   function showCountIn(remaining){
@@ -68,6 +72,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     for(const step of row.children)step.classList.toggle('active',Number(step.textContent)===remaining);
   }
   function focus(value){
+    endSelection();
     dialog.dataset.focus=String(!!value);
     $('focus').setAttribute('aria-pressed',String(!!value));
     $('focus').textContent=value?'設定':'譜面を広く';
@@ -89,7 +94,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
   }
   function reveal(force=false,smooth=true){
     if(!dialog.open||!state||(!force&&!$('follow').checked))return;
-    const cell=$('sheet').querySelector('[aria-current="true"]');if(!cell)return;
+    const cell=anchor===null?currentCell:playable[noteToCell[anchor]]?.cell;if(!cell)return;
     const viewport=$('sheet'),v=viewport.getBoundingClientRect(),c=cell.getBoundingClientRect(),b=cell.closest('.sheet-block').getBoundingClientRect();
     const context=Math.max(0,Math.min(65,v.height/4,(v.height-c.height)/2));
     if(!force&&c.top>=v.top+context&&c.bottom<=v.bottom-context&&c.left>=v.left&&c.right<=v.right)return;
@@ -104,9 +109,66 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     const fragments=[...viewport.querySelectorAll('.score-note-lyric[data-kind="syllable"]')];
     const short=matchMedia('(max-height:500px) and (orientation:landscape)').matches;
     const minimum=Math.max(44,...fragments.map(n=>(short?18:20)+Math.min(4,[...n.textContent].length)*parseFloat(getComputedStyle(n).fontSize)));
-    const size=Math.max(Math.ceil(minimum),Math.min(68,Math.floor(room/(rows*4))));viewport.style.setProperty('--sheet-cell-height',size+'px');
+    const limit=matchMedia('(min-width:740px) and (min-height:600px)').matches?80:68;
+    const size=Math.max(Math.ceil(minimum),Math.min(limit,Math.floor(room/(rows*4))));
+    viewport.style.setProperty('--sheet-cell-height',size+'px');
   }
   new ResizeObserver(()=>{fit();reveal(false,false);}).observe($('sheet'));
+  // Picking an endpoint does not move the follower or alter the saved loop.
+  // Only a tap on a playable cell (or a shortcut) commits the range.
+  const selectButton=$('segment');
+  const shortcuts=[['four',4],['eight',8]];
+  for(const [id,size] of shortcuts)$(id).onclick=()=>{
+    if(anchor!==null)selectEnd(Math.min(anchor+size,state.notes.length)-1);
+  };
+  function showSelection(){
+    const picking=anchor!==null;
+    dialog.dataset.selecting=String(picking);
+    $('pick').hidden=!picking;
+    selectButton.setAttribute('aria-expanded',String(picking));
+    text(selectButton,picking?'取消':state?.segment?'区間変更':'区間反復');
+    const remaining=picking?state.notes.length-anchor:0;
+    for(const [id,size] of shortcuts){
+      $(id).hidden=!picking||size===8&&remaining<=4;
+      if(!$(id).hidden)text($(id),remaining>=size?`${size}音だけ`:remaining===1?'この1音':`残り${remaining}音`);
+    }
+    if(picking){
+      text($('anchor'),`${anchor+1}音目「${state.notes[anchor].symbol}」から`);
+      text($('pick-help'),state.mode==='mic'?'選択中はマイク判定を休みます。前の音も選べます。':'前の音も選べます。同じ枠を押すと1音だけ反復します。');
+    }
+    $('sheet').querySelector('.anchor')?.classList.remove('anchor');
+    if(picking)$('sheet').querySelector(`[data-index="${anchor}"]`)?.classList.add('anchor');
+    $('lyric-actions').inert=picking;
+    $('choose-line').disabled=picking;
+  }
+  function endSelection(){
+    if(anchor===null)return;
+    anchor=null;
+    showSelection();
+    reveal(false,false);
+  }
+  function selectEnd(index){
+    if(anchor===null){onSeek(index);return;}
+    const range=noteSegment(anchor,index,state.notes.length);
+    if(!range)return;
+    anchor=null;
+    showSelection();
+    $('follow').checked=true;
+    onLoop(range,range.start);
+    reveal(true,false);
+  }
+  selectButton.onclick=()=>{
+    if(anchor!==null){endSelection();return;}
+    const start=state.index;
+    if(state.mode==='demo')onStop();
+    showPace(false);
+    $('mic-adjust').hidden=true;
+    renderMicControl();
+    anchor=start;
+    showSelection();
+    reveal(true,false);
+  };
+  const segment=()=>state?.segment&&state.loop?{start:state.start,end:state.end,segment:true}:null;
   const phrase=()=>state?.instrument==='sanshin'?lyricPhraseRange(state.notes,sheet,state.index):null;
   const repeating=range=>!!range&&state.loop===true&&state.start===range.start&&state.end===range.end;
   const picker=$('line-picker'),chooseLine=$('choose-line');
@@ -130,7 +192,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
       if(range.line===active)button.setAttribute('aria-current','true');
       button.onclick=()=>{
         picker.close();
-        onLine(range,state.loop);
+        onLine(range,state.loop&&!state.segment);
       };
       return button;
     }));
@@ -138,24 +200,34 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     ($('line-list').querySelector('[aria-current=true]')||$('line-list').firstElementChild).focus();
   };
   $('line-picker-close').onclick=()=>picker.close();
-  dialog.addEventListener('close',()=>{if(picker.open)picker.close();});
+  dialog.addEventListener('close',()=>{endSelection();if(picker.open)picker.close();});
   function phraseControls(){
-    const range=phrase();
+    const section=segment(),lineRange=phrase(),range=section||lineRange;
+    const native=state?.instrument==='sanshin',lines=native?scoreSungLines(state.notes,sheet):[];
+    const nextSection=section&&nextSegment(section,state.notes.length);
+    dialog.dataset.segment=String(!!section);
+    $('lyrics').hidden=!hasLyrics&&!section;
+    $('lyrics').setAttribute('aria-label',hasLyrics?'工工四と一緒に歌う歌詞':'反復区間の練習');
     const preview = $('listen-once');
-    const playing = state?.previewLine != null;
+    const playing = state?.previewLine != null || state?.previewSegment;
     preview.hidden = !range && !playing;
     text(preview, playing ? '試聴を止める' : '1回聴く');
     if (!preview.hidden) {
-      const line = playing ? state.previewLine : range.line;
-      preview.setAttribute('aria-label', playing ? 'この行の試聴を止める' : `${line + 1}行目のお手本を1回聴く`);
+      preview.setAttribute('aria-label',playing ? `この${section?'区間':'行'}の試聴を止める` : `${rangeLabel(range)}のお手本を1回聴く`);
     }
     for(const button of dialog.querySelectorAll('[data-score-phrase]')){
-      button.hidden=!range;button.disabled=!range;text(button,repeating(range)?'反復を終える':'この行を反復');
+      button.hidden=!range;button.disabled=!range;text(button,repeating(range)?'反復解除':'この行を反復');
       button.setAttribute('aria-pressed',String(repeating(range)));
-      if(range)button.setAttribute('aria-label',`${range.line+1}行目「${range.text}」${repeating(range)?'の反復を終える':'を反復する'}`);
+      if(range)button.setAttribute('aria-label',section?`${rangeLabel(section)}の反復を終える`:`${range.line+1}行目「${range.text}」${repeating(range)?'の反復を終える':'を反復する'}`);
     }
-    const native=state?.instrument==='sanshin',lines=native?scoreSungLines(state.notes,sheet):[];
-    const cue=sheet.follow===false?null:sungLineCue(lines,state);
+    let cue=sheet.follow===false?null:sungLineCue(lines,state);
+    if(section&&!cue){
+      if(playing)cue={label:'試聴後',text:'区間の頭へ'};
+      else if(state.drilling&&state.rounds)cue=nextSection
+        ? {label:'次',text:`${rangeLabel(nextSection)}「${state.notes[nextSection.start].symbol}」から`}
+        : {label:'このあと',text:'練習終了'};
+      else cue={label:'次',text:`区間の頭「${state.notes[section.start].symbol}」へ`};
+    }
     const upcoming=$('lyric-next');
     const nextText=cue?.text??(lines.length&&sheet.follow!==false?'':fallbackNext);
     text($('cue-label'),cue?.label||'');
@@ -166,7 +238,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     if(picker.open){
       if(!lines.length)picker.close();
       else for(const row of $('line-list').children){
-        if(Number(row.dataset.line)===range?.line)row.setAttribute('aria-current','true');
+        if(Number(row.dataset.line)===lineRange?.line)row.setAttribute('aria-current','true');
         else row.removeAttribute('aria-current');
       }
     }
@@ -174,22 +246,29 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     drill.hidden = !repeating(range) || !['idle','mic','pending'].includes(state.mode);
     drill.disabled = state?.mode === 'pending';
     drill.setAttribute('aria-pressed', String(!!state?.drilling));
-    text(drill, state?.drilling ? '自動送りをやめる' : '2回ずつ進む');
+    text(drill, state?.drilling ? '自動送り停止' : '2回ずつ進む');
     for(const [id,delta]of[['line-previous',-1],['line-next',1]]){
+      if(section){
+        const target=delta<0?section:nextSection;
+        $(id).hidden=false;$(id).disabled=!target;
+        text($(id),delta<0?'頭へ':'次へ');
+        $(id).setAttribute('aria-label',delta<0?'反復区間の頭に戻る':target?`次の区間 ${rangeLabel(target)}へ`:'次の区間はありません');
+        continue;
+      }
       const next=native?adjacentSungLine(state.notes,sheet,state.index,delta):null;
       $(id).hidden=!lines.length;$(id).disabled=!next;
       $(id).setAttribute('aria-label',next?`${next.line+1}行目「${next.text}」から練習`:(delta>0?'次の行はありません':'前の行はありません'));
       text($(id),delta>0&&next&&state.index<lines[0].start?'歌い出しへ':delta>0?'次の行':'前の行');
     }
     $('lyric-follow').hidden=!native||!lines.length||sheet.follow!==false;
-    $('lyric-actions').hidden=!lines.length;
+    $('lyric-actions').hidden=!lines.length&&!section;
     const current=range||lines.find(r=>state.index>=r.start&&state.index<r.end),ahead=lines.find(r=>r.start>state?.index);
     if (playing) {
-      text($('phrase-state'), `${state.previewLine + 1}行目のお手本 · 1回`);
+      text($('phrase-state'), `${section?rangeLabel(section):state.previewLine+1+'行目'}のお手本 · 1回`);
     } else if (state?.drilling && range) {
-      text($('phrase-state'), `${range.line+1}行目 · ${state.rounds+1} / 2回目`);
+      text($('phrase-state'), `${rangeLabel(range)} · ${state.rounds+1} / 2回目`);
     } else if (repeating(range)) {
-      text($('phrase-state'), `${range.line+1}行目を反復 · ${(state.rounds||0)+1}周目`);
+      text($('phrase-state'), `${rangeLabel(range)}を反復 · ${(state.rounds||0)+1}周目`);
     } else if (current) {
       text($('phrase-state'), `${current.line+1} / ${sheet.lines.length}行 · ${sheet.follow===false?'手動表示':'譜面に連動'}`);
     } else {
@@ -199,16 +278,30 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     $('phrase-state').hidden=!$('phrase-state').textContent;
   }
   $('line-drill').onclick = () => {
+    if(segment()){onLineDrill([segment()]);return;}
     const range = phrase();
     if (repeating(range)) onLineDrill(scoreSungLines(state.notes,sheet).filter(r=>r.line >= range.line));
   };
   $('listen-once').onclick = () => {
-    if (state?.previewLine != null) { onStop(); return; }
-    const range = phrase();
+    if (state?.previewLine != null || state?.previewSegment) { onStop(); return; }
+    const range = segment()||phrase();
     if (range) onPreviewLine(range);
   };
-  for(const button of dialog.querySelectorAll('[data-score-phrase]'))button.onclick=()=>{const range=phrase();if(range)onLoop(repeating(range)?null:range,state.index);};
-  for(const [id,delta]of[['line-previous',-1],['line-next',1]])$(id).onclick=()=>{if(!state)return;const range=adjacentSungLine(state.notes,sheet,state.index,delta);if(range)onLine(range,state.loop);};
+  for(const button of dialog.querySelectorAll('[data-score-phrase]'))button.onclick=()=>{
+    const range=segment()||phrase();
+    if(range)onLoop(repeating(range)?null:range,state.index);
+  };
+  for(const [id,delta]of[['line-previous',-1],['line-next',1]])$(id).onclick=()=>{
+    if(!state)return;
+    const section=segment();
+    if(section){
+      const target=delta<0?section:nextSegment(section,state.notes.length);
+      if(target)onLoop(target,target.start);
+      return;
+    }
+    const range=adjacentSungLine(state.notes,sheet,state.index,delta);
+    if(range)onLine(range,state.loop);
+  };
   $('lyric-follow').onclick=onLyricFollow;
   $('soft-input').onclick=()=>{onSoftInput();$('soft-input').disabled=$('mic-boost').value==='16';};
   function renderMicControl(){
@@ -227,17 +320,23 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     }
   }
   function update(next){
+    if(anchor!==null&&(state.notes!==next.notes||state.mode!==next.mode))endSelection();
     if(picker.open&&state?.notes!==next.notes)picker.close();
     if(state?.mode!==next.mode)listening.reset();state=next;if(!dialog.open)return;
     const guitar=state.instrument==='guitar';dialog.dataset.instrument=guitar?'guitar':'sanshin';dialog.dataset.chords=String(!!state.chords);dialog.dataset.mode=state.mode;dialog.dataset.done=String(!!state.done);
     pace.hidden=guitar;
+    selectButton.hidden=guitar;
+    selectButton.disabled=state.mode==='pending'||!!state.previewSegment||state.previewLine!=null;
+    if(anchor===null)text(selectButton,state.segment?'区間変更':'区間反復');
     if(guitar)showPace(false);
     $('title').textContent=`${state.title} · ${guitar?state.chords?'コード譜と歌詞':'TABと歌詞':'工工四'}`;
-    $('tuning').closest('label').hidden=guitar;$('reading').textContent=guitar?(state.chords?'コードを左から右へ。枠を押すと、そのコードから練習できます。':'TABは左から右へ。数字はフレット、0は開放弦です。枠を押すと、その音から練習できます。'):'各段の右上から下へ、次は左の列。色の枠が今の音です。枠を押すと、その音から練習できます。';
+    $('tuning').closest('label').hidden=guitar;$('reading').textContent=guitar?(state.chords?'コードを左から右へ。枠を押すと、そのコードから練習できます。':'TABは左から右へ。数字はフレット、0は開放弦です。枠を押すと、その音から練習できます。'):'各段の右上から下へ、次は左の列。色の枠が今の音です。始めたい音を押し、「譜面を広く」から「区間反復」で最後の音を選べます。';
     $('tuning').value=state.tuning;
     const kind=`${state.instrument}:${state.chords}`;
     if(renderedNotes!==state.notes||renderedKind!==kind){
-      renderedNotes=state.notes;renderedKind=kind;annotationNotes=null;renderedIndex=null;entries=practiceSheetEntries(state.notes,state);const blocks=[];
+      renderedNotes=state.notes;renderedKind=kind;annotationNotes=null;
+      currentCell=null;renderedRange=null;playable=[];noteToCell=[];
+      const entries=practiceSheetEntries(state.notes,state),blocks=[];
       for(let start=0;start<entries.length;start+=16){
         const block=document.createElement('section');block.className='sheet-block';block.setAttribute('aria-label',`${Math.floor(start/16)+1}つ目の段`);
         const heading=document.createElement('p');heading.textContent=guitar?`${start+1}〜${Math.min(entries.length,start+16)}${state.chords?'コード':'音'}`:`${Math.floor(start/16)+1}段目`;block.append(heading);
@@ -248,28 +347,44 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
           detail.textContent=entry.rest?duration(entry.beats):guitar?(state.chords?state.strum?'ジャーンと1回':`${entry.index+1}音目から · ${entry.end-entry.index}本の弦`:`${entry.note.string}弦 · ${duration(entry.note.beats)}`):`${entry.index+1} ${duration(entry.note.beats)}`;
           const lyric=document.createElement('span');lyric.className='score-note-lyric';cell.append(symbol,lyric,detail);
           if(entry.rest){cell.classList.add('rest');cell.setAttribute('aria-label',`${duration(entry.beats)}休む`);}
-          else{cell.dataset.index=entry.index;cell.dataset.end=entry.end??entry.index+1;cell.setAttribute('aria-label',`${entry.index+1}音目 ${entry.note.symbol||entry.note.chord||entry.note.fret} ${entry.note.position}`);cell.onclick=()=>onSeek(entry.index);}
+          else{
+            const end=entry.end??entry.index+1;
+            for(let i=entry.index;i<end;i++)noteToCell[i]=playable.length;
+            playable.push({cell,index:entry.index,end});
+            cell.dataset.index=entry.index;cell.dataset.end=end;
+            cell.setAttribute('aria-label',`${entry.index+1}音目 ${entry.note.symbol||entry.note.chord||entry.note.fret} ${entry.note.position}`);
+            cell.onclick=()=>selectEnd(entry.index);
+          }
           grid.append(cell);
         }
         block.append(grid);blocks.push(block);
       }
       $('sheet').replaceChildren(...blocks);
-      requestAnimationFrame(fit);
+      requestAnimationFrame(()=>{fit();reveal(false,false);});
     }
     annotate();
-    for(const cell of $('sheet').querySelectorAll('[data-index]')){
-      const i=Number(cell.dataset.index),end=Number(cell.dataset.end),current=i<=state.index&&state.index<end;cell.classList.toggle('current',current);cell.setAttribute('aria-current',String(current));
-      cell.classList.toggle('outside',end<=state.start||i>=state.end);
+    const rangeKey=`${state.start}:${state.end}:${state.segment}`;
+    if(renderedRange!==rangeKey){
+      for(const {cell,index,end} of playable){
+        cell.classList.toggle('outside',end<=state.start||index>=state.end);
+        cell.classList.toggle('segment-start',state.segment&&index===state.start);
+        cell.classList.toggle('segment-end',state.segment&&end===state.end);
+      }
+      renderedRange=rangeKey;
     }
-    if(renderedIndex!==state.index){
+    const active=noteToCell[state.index],target=playable[active]?.cell;
+    if(target!==currentCell){
+      currentCell?.classList.remove('current');
+      currentCell?.removeAttribute('aria-current');
+      currentCell=target;
+      currentCell?.classList.add('current');
+      currentCell?.setAttribute('aria-current','true');
       reveal();
-      renderedIndex=state.index;
     }
     const note=state.notes[state.index];
     const noteTone = $('note-tone');
     noteTone.hidden = guitar;
     noteTone.disabled = state.done || state.mode === 'demo' || state.mode === 'pending';
-    const playable=entries.filter(e=>!e.rest),active=playable.findIndex(e=>e.index<=state.index&&state.index<(e.end??e.index+1));
     $('position').textContent=state.done?'○ 最後まで弾けました':guitar&&state.chords?`${active+1} / ${playable.length}コード · ${note.chord} · ${state.mode==='demo'&&state.easy?'4拍で下へ1回':state.strum?'まとめて鳴らす':`${note.string}弦 ${note.fret===0?'開放':note.fret+'F'}`}`:`${state.index+1} / ${state.notes.length}音 · ${guitar?`${note.string}弦 ${note.fret}F`:note.symbol} · ${noteName(note.midi)}`;
     $('instruction').textContent=guitar&&state.chords?state.guitarInstruction||'':'';
     if(!guitar)$('finger').replaceChildren();
@@ -280,7 +395,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     // Keep the play/pause control under the same finger. During a single
     // example its own lyric button is the stop control.
     $('stop').hidden=playing;
-    guide.hidden=playing&&state.previewLine!=null;
+    guide.hidden=playing&&(state.previewLine!=null||state.previewSegment);
     if (guitar) guide.textContent = state.mode === 'demo' ? '■ ガイドを止める' : '♪ ガイドで進む';
     else {
       guide.textContent = playing ? (state.loop?'停止':'一時停止') : '♪ お手本';
@@ -305,7 +420,10 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     $('all').hidden=state.start===0&&state.end===state.notes.length;
     phraseControls();
   }
-  function navigate(delta){const playable=entries.filter(e=>!e.rest),active=playable.findIndex(e=>e.index<=state.index&&state.index<(e.end??e.index+1));onSeek(playable[Math.max(0,Math.min(playable.length-1,active+delta))].index);}
+  function navigate(delta){
+    const target=playable[noteToCell[state.index]+delta];
+    if(target)onSeek(target.index);
+  }
   $('previous').onclick=()=>navigate(-1);
   $('next').onclick=()=>navigate(1);
   $('guide').onclick=()=>onGuide(false);
@@ -330,17 +448,18 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     text($('heard'),referenceStatus || (state?.instrument==='sanshin'?result.heard:detection.name?`聴こえたコード ${detection.name}`:detection.frequency?`聴こえた音 ${noteName(Math.round(69+12*Math.log2(detection.frequency/440)))}`:'音を聴いています'));
     text($('accepted'),result.accepted);dialog.dataset.listening=result.state;
   }
-  return{update,countIn:showCountIn,reading:showReading,accepted(midi,now){if(state?.instrument!=='sanshin')return;listening.accepted(midi,now);if(dialog.open){text($('accepted'),`○ ${noteName(midi)} OK`);dialog.dataset.listening='matched';}},resetListening(){listening.reset();if(dialog.open){$('accepted').textContent='';dialog.dataset.listening='waiting';}},lyrics(display){
+  return{update,selecting:()=>dialog.open&&anchor!==null,countIn:showCountIn,reading:showReading,accepted(midi,now){if(state?.instrument!=='sanshin')return;listening.accepted(midi,now);if(dialog.open){text($('accepted'),`○ ${noteName(midi)} OK`);dialog.dataset.listening='matched';}},resetListening(){listening.reset();if(dialog.open){$('accepted').textContent='';dialog.dataset.listening='waiting';}},lyrics(display){
     if(picker.open&&(sheet.lines!==display.sheet.lines||sheet.cues!==display.sheet.cues))picker.close();
     fallbackNext=display.next||'';
+    if(anchor!==null&&sheet.lines!==display.sheet.lines)endSelection();
     sheet=display.sheet;
+    hasLyrics=display.hasLyrics;
     annotate();
     phraseControls();
-    $('lyrics').hidden=!display.hasLyrics;
     for(const field of ['status','current','reading']){
       const el=$(`lyric-${field}`);
       text(el,display[field]||'');
-      el.hidden=!el.textContent;
+      el.hidden=!hasLyrics||!el.textContent;
     }
     $('reference').hidden=!sheet.notes?.some(n=>n.reading||n.meaning);
     if(referenceLines!==sheet.lines||referenceNotes!==sheet.notes){

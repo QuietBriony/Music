@@ -1,7 +1,30 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { LESSONS, lessonNotes, frequencyFor, centsFrom, detectPitch, NoteFollower } from '../practice/music.mjs';
-import { renderPluck, pluckDuration } from '../practice/instrument-voice.mjs';
+import { renderPluck, pluckDuration, preparePluck, schedulePluck } from '../practice/instrument-voice.mjs';
+
+// Preparing a guide must not play anything or pay the render cost twice.
+{
+  let renders=0, starts=0;
+  const ctx={
+    state:'running',sampleRate:44100,currentTime:1,
+    createBuffer(channels,length){renders++;const data=new Float32Array(length);return {getChannelData:()=>data};},
+    createGain(){return {gain:{},connect(){}};},
+    createBufferSource(){return {connect:g=>g,addEventListener(){},start(when){assert.equal(when,1.03);starts++;}};}
+  };
+  for(const instrument of ['guitar','sanshin']){
+    const options={instrument,midi:57,duration:pluckDuration(instrument,.5),when:1.03};
+    const count=starts,buffer=preparePluck(ctx,options);
+    assert.equal(starts,count);
+    assert.equal(schedulePluck(ctx,options).buffer,buffer);
+    assert.equal(starts,count+1);
+  }
+  assert.equal(renders,2);
+  ctx.state='closed';
+  assert.equal(preparePluck(ctx,{midi:57}),null);
+  assert.equal(schedulePluck(ctx,{midi:57}),null);
+  assert.equal(starts,2);
+}
 
 // Render the actual instrument model, independently measure its pitch and ring.
 const rms = (samples, rate, start, seconds = .12) => {
@@ -95,12 +118,12 @@ for (const instrument of Object.keys(LESSONS)) {
 const manifest = JSON.parse(readFileSync('practice/manifest.webmanifest', 'utf8'));
 assert.equal(manifest.scope, './'); assert.equal(manifest.start_url, './index.html');
 const sw = readFileSync('practice/sw.js', 'utf8');
-assert.match(sw, /music-practice-v58/); assert.doesNotMatch(sw, /hazama-fm-/);
+assert.match(sw, /music-practice-v59/); assert.doesNotMatch(sw, /hazama-fm-/);
 for (const file of ['index.html', 'style.css', 'presets.css', 'app.mjs', 'music.mjs', 'midi.mjs', 'chords.mjs', 'scores.mjs', 'tuner.mjs', 'learning.mjs', 'songs/amazing-grace.mid', 'songs/twinkle.mid', 'songs/ode-to-joy.mid', 'songs/provenance.json', 'manifest.webmanifest', 'icon.svg']) {
   assert.ok(existsSync(`practice/${file}`)); assert.ok(sw.includes(file), `${file} needs offline coverage`);
 }
-assert.ok(sw.includes('instrument-voice.mjs?v=58'),'Synthesizer is available offline');
-assert.ok(sw.includes('guide-clock.mjs?v=58'),'Guide timing is available offline');
+assert.ok(sw.includes('instrument-voice.mjs?v=59'),'Synthesizer is available offline');
+assert.ok(sw.includes('guide-clock.mjs?v=59'),'Guide timing is available offline');
 assert.doesNotMatch(readFileSync('practice/app.mjs', 'utf8'), /MediaRecorder|fetch\(|XMLHttpRequest|sendBeacon/);
 assert.match(readFileSync('practice/midi.mjs','utf8'), /credentials: 'omit'/);
 console.log('Practice: plucked guitar/sanshin pitch, decay, distinct spectra and guide tails at 44.1/48 kHz; 44 pitch fixtures, silence/noise, repeats, onset, exact octave, loops, transposition and local-only PWA PASS');

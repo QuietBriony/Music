@@ -1,5 +1,23 @@
-import {centsFrom,noteName} from './music.mjs?v=58';
-import {lyricPhraseRange} from './score-lyrics.mjs?v=58';
+import {centsFrom,noteName} from './music.mjs?v=59';
+import {lyricPhraseRange} from './score-lyrics.mjs?v=59';
+
+// The sheet displays rests too. Endpoints are playable note indices only.
+// The second tap includes the selected note. Playback always follows the score.
+export function noteSegment(first, last, count) {
+ if (![first,last,count].every(Number.isSafeInteger) ||
+     Math.min(first,last)<0 || Math.max(first,last)>=count) return null;
+ return {start:Math.min(first,last),end:Math.max(first,last)+1,segment:true};
+}
+
+export function nextSegment({start,end}, count) {
+ if (![start,end,count].every(Number.isSafeInteger) || start<0 || end<=start || end>=count) return null;
+ return noteSegment(end,Math.min(count,end+(end-start))-1,count);
+}
+
+export function rangeLabel(range) {
+ if (!range.segment) return `${range.line+1}行目`;
+ return range.start+1===range.end ? `${range.end}音目` : `${range.start+1}〜${range.end}音`;
+}
 
 // Single-line examples and loops keep their own practice start.
 export function guidePauseIndex({instrument,mode,previewLine,loop,index,count}){
@@ -11,7 +29,7 @@ export function sanshinResumeDetail(notes,progress,sheet,verse){
  if(progress.done)return '前回の範囲を完了';
  const {index,start,end,loop}=progress;
  const range=sheet?.follow===false?null:lyricPhraseRange(notes,sheet,index);
- const repeat=loop&&(range?.start===start&&range.end===end?'一行反復':`${start+1}〜${end}音を反復`);
+ const repeat=loop&&(!progress.segment&&range?.start===start&&range.end===end?'一行反復':`${rangeLabel({start,end,segment:true})}を反復`);
  return [verse&&`${verse}番`,range&&`${range.line+1}行目`,`${index+1} / ${notes.length}音`,repeat].filter(Boolean).join(' · ');
 }
 
@@ -36,6 +54,12 @@ export function adjacentSungLine(notes,sheet,index,delta){
 // Only the microphone drill advances beyond a one-line loop.
 export function sungLineCue(lines,state){
  if(!lines.length||state.done)return null;
+ if(state.segment&&state.loop){
+  // Let the singer see the next lyric inside a multi-line passage. At its
+  // final line, the range controls supply the actual repeat or drill target.
+  const next=lines.find(r=>r.start>state.index&&r.start<state.end);
+  return next?{label:next===lines[0]?'歌い出し':'次',text:next.text}:null;
+ }
  if(state.previewLine!=null)return {label:'試聴後',text:'この行の頭へ'};
  if(state.loop){
   const row=lines.find(r=>r.start===state.start&&r.end===state.end);

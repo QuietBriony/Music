@@ -1,5 +1,7 @@
 # Codex CLI Handoff — Music Stack
 
+2026-12-29 練習PWA v59。三線の全画面工工四で、今の音から終わりの音を選ぶ「区間反復」を追加。4音・8音の選択、区間のお手本、マイクで2回ずつ次へ進む練習に対応。安里屋ゆんたなど歌詞のない譜面でも使えます。範囲だけを選んでも音やマイクは開始しません。曲・歌詞の追加はありません。
+
 2026-12-29　共通PWA hazama-fm-v479、band-room.js?v=br-309、band-room.css?v=br-120、audio/premix-preview.mjs?v=42、audio/band-album.mjs?v=6、audio/premix-player.mjs?v=7。「遊び検討」の1曲目を、ギターの入りを軽くした「満ち潮」に更新。タイトルと曲IDは維持。曲ごとの再生URLに音声のSHA-256の先頭12文字を使います。Bの表示は2曲目と3曲目だけです。
 
 2026-12-29　共通PWA hazama-fm-v478、band-room.js?v=br-308、band-room.css?v=br-120、audio/premix-preview.mjs?v=41、audio/band-album.mjs?v=5、audio/premix-player.mjs?v=6。原曲とリテイクの曲番号、曲ID、曲名を7曲とも照合します。「遊び検討」の3曲は順番、Bの表示、音源の版を維持します。音源や保存形式の変更はありません。
