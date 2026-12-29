@@ -1,5 +1,5 @@
-import { sourceFor } from "./session-source.mjs?v=5";
-import { createMixer } from "./session-mixer.mjs?v=4";
+import { sourceFor } from "./session-source.mjs?v=6";
+import { createMixer } from "./session-mixer.mjs?v=5";
 
 const stride = 6,
   join = 0.12;
@@ -149,6 +149,9 @@ export function createPlayer({ song, mix, context, notify, reader = sourceFor })
             if (!current()) return;
             block = buffers(context, chunk);
             decoded.set(key, block);
+            // The sketch now lives in AudioBuffers for the rest of this
+            // reader's lifetime. Avoid retaining a second full paired copy.
+            if (song.score && song.paired) chunk.channels = null;
             if (decoded.size > 2) decoded.delete(decoded.keys().next().value);
           }
           if (!current()) return;
@@ -268,7 +271,8 @@ async function exportSketch(song, mix, block) {
     song.audio ||
     song.privateSong ||
     !block ||
-    Object.keys(block.tracks).sort().join(" ") !== "ai-bass ai-drums ai-guitar"
+    Object.keys(block.tracks).sort().join(" ") !==
+      (song.paired ? "ai-bass ai-drums ai-guitar base-bass base-drums base-guitar" : "ai-bass ai-drums ai-guitar")
   )
     throw new Error("Unavailable");
   const rate = 32000;

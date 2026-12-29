@@ -7,7 +7,7 @@
    - Bypasses Range requests (audio streams) and non-GET.
 ========================================================= */
 
-const VERSION = "hazama-fm-v479";
+const VERSION = "hazama-fm-v480";
 const CACHE_PREFIX = "hazama-fm-";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
@@ -31,8 +31,8 @@ const PRECACHE_URLS = [
   "lyric-lab.js?v=notebook-9",
   "lyric-notebook-model.js?v=notebook-4",
   "band-room.html",
-  "band-room.css?v=br-120",
-  "band-room.js?v=br-309",
+  "band-room.css?v=br-121",
+  "band-room.js?v=br-310",
   "audio/acid-live-state.mjs?v=4",
   "audio/acid-live.mjs?v=4",
   "audio/acid-live-panel.mjs?v=5",
@@ -48,26 +48,27 @@ const PRECACHE_URLS = [
   "audio/dub-mix.js?v=8",
   "audio/stem-live-mix.js?v=10",
   "audio/premix-entry.js?v=4",
-  "audio/premix-preview.mjs?v=42",
+  "audio/premix-preview.mjs?v=43",
   "audio/premix-player.mjs?v=7",
-  "audio/band-album.mjs?v=6",
-  "audio/ai-album.mjs?v=4",
+  "audio/band-album.mjs?v=7",
+  "audio/ai-album.mjs?v=5",
   "audio/retake-chapters.mjs?v=1",
   "audio/premix-mastering.mjs?v=1",
   "presets/tabasco-premix/provenance.json",
   "presets/arcb-retakes/provenance.json?v=3",
-  "audio/physical-band/session-panel.mjs?v=7",
-  "audio/physical-band/session-media.mjs?v=4",
-  "audio/physical-band/session-source.mjs?v=5",
+  "audio/physical-band/session-panel.mjs?v=8",
+  "audio/physical-band/session-media.mjs?v=5",
+  "audio/physical-band/session-source.mjs?v=6",
   "audio/physical-band/session-synthesis.mjs?v=2",
-  "audio/physical-band/session-score.mjs?v=3",
+  "audio/physical-band/session-score.mjs?v=4",
+  "audio/physical-band/session-touch.mjs?v=1",
   "audio/physical-band/session-tone.mjs?v=3",
   "audio/physical-band/session-feel.mjs?v=2",
   "audio/physical-band/session-kit.mjs?v=2",
   "audio/physical-band/session-strings.mjs?v=2",
-  "audio/physical-band/session-worker.mjs?v=3",
-  "audio/physical-band/session-mixer.mjs?v=4",
-  "audio/physical-band/session-player.mjs?v=5",
+  "audio/physical-band/session-worker.mjs?v=4",
+  "audio/physical-band/session-mixer.mjs?v=5",
+  "audio/physical-band/session-player.mjs?v=6",
   "audio/physical-band/preview.mjs?v=5",
   "audio/physical-band/guitar-audition.mjs?v=2",
   "audio/physical-band/electric-string.mjs?v=1",

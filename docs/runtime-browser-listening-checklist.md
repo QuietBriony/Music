@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+2026-12-29　共通PWA hazama-fm-v480、band-room.js?v=br-310、band-room.css?v=br-121、audio/premix-preview.mjs?v=43。「＋ 新曲」と手元の制作版04の新曲で再生して「12秒反復」→「ドラム＋ベース」→ベースをBへ。位置と響きが保たれ、感想に設定が入る。制作版03に戻しても消音が残らず、ファイル選択のみでは再生しない。WAVの保存は「＋ 新曲」だけ。
+
 2026-12-29　共通PWA hazama-fm-v479、band-room.js?v=br-309、band-room.css?v=br-120、audio/premix-preview.mjs?v=42、audio/band-album.mjs?v=6、audio/premix-player.mjs?v=7。「遊び検討」を更新してから開く。再生を押すまで無音。1曲目の13秒過ぎにギターが軽く入り、「満ち潮　ギターブレイク」で1分45秒に移る。2曲目と3曲目だけにBが付き、最後で止まることを確認する。
 
 2026-12-29　共通PWA hazama-fm-v478、band-room.js?v=br-308、band-room.css?v=br-120、audio/premix-preview.mjs?v=41、audio/band-album.mjs?v=5、audio/premix-player.mjs?v=6。原曲アルバム → リテイク → 遊び検討とタブで移動。原曲とリテイクは同じ7曲で、3曲目が「I got a feeling」と表示される。遊び検討は満ち潮とVirtual ARCBのBが2曲。再生前に音が出ないことも確認する。

@@ -1,4 +1,5 @@
 import { kitVoices, strike } from "./session-kit.mjs?v=2";
+import { touch } from "./session-touch.mjs?v=1";
 import { pluck } from "./session-strings.mjs?v=2";
 import { colourOf, finishPart } from "./session-tone.mjs?v=3";
 import { players, breath, response, openResponses } from "./session-feel.mjs?v=2";
@@ -371,7 +372,10 @@ export function perform(config, feel, kit, learned = {}) {
         lanes[0][i] -= 0.179 * low * follow;
       }
     }
-    channels["ai-" + part] = lanes;
+    if (config.paired) {
+      channels["base-" + part] = lanes;
+      channels["ai-" + part] = touch(lanes, part, events, config.style);
+    } else channels["ai-" + part] = lanes;
   }
   return { channels, rate };
 }

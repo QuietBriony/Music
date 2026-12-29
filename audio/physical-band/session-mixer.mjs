@@ -1,4 +1,4 @@
-import { gain } from "./session-media.mjs?v=4";
+import { gain } from "./session-media.mjs?v=5";
 
 export function freshMix(song) {
   return {
@@ -37,7 +37,9 @@ export function levels(song, mix) {
     const p = mix.parts[k];
     const active = !custom || audible(mix, k);
     for (const src of ["take", "ai"]) {
-      out[src + "-" + k] = band && active && (custom ? p.source : "ai") === src ? gain(custom ? p.db : 0) : 0;
+      const prefix = song.paired && src === "take" ? "base" : src;
+      out[prefix + "-" + k] =
+        band && active && (custom ? p.source : "ai") === src ? gain(custom ? p.db : 0) : 0;
     }
   }
   return out;
@@ -111,7 +113,7 @@ export function createMixer(context, song, mix, destination = context.destinatio
   const gains = levels(song, mix);
   for (const [k, v] of Object.entries(gains)) {
     const g = (inputs[k] = bus(sum, v));
-    if (k.startsWith("ai-") || k.startsWith("take-")) {
+    if (k.startsWith("ai-") || k.startsWith("take-") || k.startsWith("base-")) {
       const part = k.split("-")[1];
       g.connect(bus(send, { drums: 0.57, bass: 0.11, guitar: 0.94, voice: 1 }[part]));
     }

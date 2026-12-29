@@ -110,6 +110,11 @@ export async function openPack(file, catalog, progress = () => {}) {
         t.bpm <= 220,
     );
     const expected = new Set(songParts.map((k) => "ai-" + k));
+    // A paired local song has two performances on one clock. Recorded
+    // catalogue tracks never accept replacement "base" or extra lanes.
+    const paired = !original && data.edition === 4;
+    check(paired ? t.compare === "B" : t.compare === undefined);
+    if (paired) for (const k of songParts) expected.add("base-" + k);
     if (original) {
       for (const k of songParts) expected.add("take-" + k);
       for (const k of versions.slice(0, 3)) expected.add(k);
@@ -138,7 +143,8 @@ export async function openPack(file, catalog, progress = () => {}) {
     songs.set(id, {
       id,
       seconds,
-      edition: data.edition === 3 ? "03" : data.edition === 2 ? "02" : "01",
+      edition: [2, 3, 4].includes(data.edition) ? "0" + data.edition : "01",
+      paired,
       bpm: t.bpm,
       cue: t.cue,
       title: original?.title ?? t.title,

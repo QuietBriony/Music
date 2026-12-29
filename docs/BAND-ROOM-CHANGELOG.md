@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v479 compact)
+# Band Room - Changelog (v65 -> v480 compact)
+
+## v480 — 2026-12-29
+
+「＋ 新曲」と制作版04の新曲で、Bと磨き版を再生中に比較できます。ベースだけをBに戻す、ソロの2人だけを替える、といった聴き方もできます。「＋ 新曲」で作った伴奏は選んだ音でWAVに保存できます。共通PWA hazama-fm-v480、band-room.js?v=br-310、band-room.css?v=br-121、audio/premix-preview.mjs?v=43。
 
 ## v479 — 2026-12-29
 
@@ -269,7 +273,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v479. Latest Band Room runtime change: v479 (a smoother guitar intro for the first track in the three-song review set). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v480. Latest Band Room runtime change: v480 (compare two sounds on one clock for local sketches and paired imports). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

@@ -1,8 +1,8 @@
-import { catalog } from "./session-source.mjs?v=5";
-import { parts, versions, openPack, localPack } from "./session-media.mjs?v=4";
-import { createPlayer } from "./session-player.mjs?v=5";
-import { freshMix, audible } from "./session-mixer.mjs?v=4";
-import { duration, styles } from "./session-score.mjs?v=3";
+import { catalog } from "./session-source.mjs?v=6";
+import { parts, versions, openPack, localPack } from "./session-media.mjs?v=5";
+import { createPlayer } from "./session-player.mjs?v=6";
+import { freshMix, audible } from "./session-mixer.mjs?v=5";
+import { duration, styles } from "./session-score.mjs?v=4";
 
 const labels = { drums: "ドラム", bass: "ベース", guitar: "ギター", voice: "歌" };
 const versionsText = {
@@ -31,7 +31,7 @@ export async function mountSession(slot) {
   const panel = byId("br-stage");
   panel.hidden = false;
   byId("br-subtitle").textContent = "ARCB · 4つの音と新曲";
-  byId("br-boot-status").textContent = "release v479 · 4つの音";
+  byId("br-boot-status").textContent = "release v480 · 4つの音";
   const query = new URLSearchParams(location.search);
   const selector = el("song"),
     play = el("play"),
@@ -59,8 +59,29 @@ export async function mountSession(slot) {
     song = selected;
   let status = "idle";
   const personal = () => !!(song.privateSong || song.score);
+  const paired = () => personal() && song.paired;
+  const switches = el("take").parentElement;
+  const sourceName = (src) => {
+    if (paired()) return src === "ai" ? "磨き版" : "B";
+    return src === "ai" ? "再合成" : "録音";
+  };
+  // Only the audible players count. Solo, room, delay and fader settings
+  // survive each comparison, even while repeating the same twelve seconds.
+  function soundNow() {
+    if (mix.view !== "mix") return mix.view;
+    const selected = new Set(song.parts.filter((k) => audible(mix, k)).map((k) => mix.parts[k].source));
+    if (!selected.size) return "silent";
+    return selected.size > 1 ? "both" : selected.values().next().value;
+  }
   const current = () => player?.now() ?? point;
   function modeText() {
+    if (paired()) {
+      const sound = soundNow();
+      if (sound === "silent") return "全員を消音中";
+      const who = mix.solo === "rhythm" ? "ドラム＋ベース" : mix.solo ? labels[mix.solo] + "だけ" : "";
+      const which = sound === "both" ? "Bと磨き版" : sourceName(sound);
+      return who ? who + "　" + which : which;
+    }
     if (personal() && mix.view === "ai") return "3人の伴奏";
     if (mix.view === "mix" && mix.solo) {
       const who = mix.solo === "rhythm" ? "ドラム＋ベース" : labels[mix.solo] + "だけ";
@@ -119,7 +140,7 @@ export async function mountSession(slot) {
           el("key").querySelector('[value="' + s.root + '"]').textContent,
           s.bpm,
           s.variation,
-          "B",
+          !paired() || soundNow() === "take" ? "B" : soundNow() === "ai" ? "B-touch" : "B-mix",
         ].join("-") + ".wav";
     } catch {
       if (revision === id) message = "WAVを作れませんでした。消音と端末の空き容量を確認してください。";
@@ -259,8 +280,11 @@ export async function mountSession(slot) {
     el("percent").textContent = el("volume").value + "%";
     press(el("rhythm"), mix.view === "mix" && mix.solo === "rhythm");
     const target = mix.solo ? "ソロを" : "全員を";
-    el("take").textContent = target + "録音に";
-    el("ai").textContent = target + "再合成に";
+    for (const src of ["take", "ai"]) {
+      el(src).textContent = target + sourceName(src) + "に";
+      if (paired()) press(el(src), soundNow() === src);
+      else el(src).removeAttribute("aria-pressed");
+    }
     press(el("minus"), !!mix.parts.voice?.muted && !audible(mix, "voice"));
     player?.set(mix);
     description();
@@ -282,10 +306,10 @@ export async function mountSession(slot) {
         btn.addEventListener("click", () => change(action));
         return btn;
       };
-      const take = make("take", "録音", () => {
+      const take = make("take", sourceName("take"), () => {
         mix.parts[k].source = "take";
       });
-      const ai = make("ai", "再合成", () => {
+      const ai = make("ai", sourceName("ai"), () => {
         mix.parts[k].source = "ai";
       });
       const mute = make("mute", "消音", () => {
@@ -307,7 +331,7 @@ export async function mountSession(slot) {
       const value = document.createElement("span");
       value.className = "session-db";
       box.append(name);
-      if (!personal()) box.append(take, ai);
+      if (!personal() || paired()) box.append(take, ai);
       box.append(mute, solo, volume, value);
       all.append(box);
       partsUI[k] = { box, take, ai, mute, solo, volume, value };
@@ -339,15 +363,19 @@ export async function mountSession(slot) {
       song.bpm +
       " BPM";
     el("versions").hidden = personal();
-    el("take").hidden = el("ai").hidden = personal();
+    el("take").hidden = el("ai").hidden = personal() && !paired();
+    if (paired()) el("versions").after(switches);
+    else el("parts").before(switches);
     el("minus").hidden = !mix.parts.voice;
     el("jump").textContent = clock(song.cue) + " へ";
-    el("hint").textContent = personal()
-      ? "2人のリズムを聴いてから、ギターを重ねられます。"
-      : "2人だけで録音と再合成を比較できます。もう一度押すと元のミックスに戻ります。";
+    el("hint").textContent = paired()
+      ? "同じフレーズのまま、パートごとにBと磨き版を切り替えられます。"
+      : personal()
+        ? "2人のリズムを聴いてから、ギターを重ねられます。"
+        : "2人だけで録音と再合成を比較できます。もう一度押すと元のミックスに戻ります。";
     el("influence").textContent =
       shared.title + " の打点と音色をもとに、Bの押し引きで演奏します。番号でフレーズが変わります。";
-    panel.classList.toggle("personal", personal());
+    panel.classList.toggle("personal", personal() && !paired());
     document.documentElement.toggleAttribute("data-br-private-song", personal());
     rows();
     notify({ state: "idle", position: at, loop: null, text: "" });
@@ -373,9 +401,34 @@ export async function mountSession(slot) {
       select(choice, same ? at : 0, same);
       if (same) {
         mix = previous;
+        // Earlier editions have no B comparison lanes. A leftover solo on
+        // one of those lanes would otherwise be silent after switching files.
+        if (personal() && !paired()) {
+          for (const part of Object.values(mix.parts)) part.source = "ai";
+        }
         change();
       }
     }
+    const picks = el("picks");
+    picks.replaceChildren();
+    if (usePack) {
+      for (const entry of pack.values()) {
+        if (!entry.paired || !entry.privateSong) continue;
+        const btn = control("button", entry.title + "を選んで聴き比べる", entry.title);
+        btn.addEventListener("click", () => {
+          if (pending || !usePack || pack.get(entry.id) !== entry) return;
+          if (song !== entry) {
+            el("sketch").hidden = true;
+            el("write").setAttribute("aria-expanded", "false");
+            select(entry);
+          }
+          toDeck();
+          play.focus({ preventScroll: true });
+        });
+        picks.append(btn);
+      }
+    }
+    picks.hidden = !picks.childElementCount;
     el("ready").hidden = !pack.size;
     el("remove").hidden = !pack.size && !earlierFile;
     el("remember").checked = stored;
@@ -386,6 +439,7 @@ export async function mountSession(slot) {
   function lockFile(value) {
     pending = value;
     for (const id of ["file", "remove", "remember", "use-pack"]) el(id).disabled = value;
+    for (const btn of el("picks").children) btn.disabled = value;
     play.disabled = value;
   }
   function packStatus(text) {
@@ -515,6 +569,7 @@ export async function mountSession(slot) {
       styles[score.style].title + "　" + el("key").selectedOptions[0].text + " · " + score.variation;
     sketch = {
       id: "sketch",
+      paired: true,
       score,
       basis: shared.id,
       bpm: score.bpm,
@@ -600,7 +655,7 @@ export async function mountSession(slot) {
         lines.push(
           labels[k] +
             "　" +
-            (personal() ? "" : p.source === "ai" ? "再合成 " : "録音 ") +
+            (personal() && !paired() ? "" : sourceName(p.source) + " ") +
             p.db +
             " dB" +
             (!audible(mix, k) ? " 消音" : mix.solo ? " ソロ" : ""),
@@ -644,6 +699,8 @@ export async function mountSession(slot) {
   });
   list();
   select(selected, 0, true);
+  // A guide may link to the import section, never to a file or an autoplay action.
+  if (location.hash === "#session-install") el("pack-link").click();
   emit("transport-ready", {
     read: () => ({
       position: personal() ? 0 : current(),

@@ -71,6 +71,7 @@ for (const name of [
   "mixer",
   "panel",
   "score",
+  "touch",
   "synthesis",
   "worker",
   "tone",
@@ -281,6 +282,30 @@ for (const [role, lanes] of Object.entries(result.channels)) {
     assert(rms > 0.01 && peak < 1);
   }
 }
+// Both sides of a sketch use the exact score, without a second random
+// draw or accidental transfer of a shared ArrayBuffer to the audio worker.
+const pairedConfig = { ...config, paired: true };
+assert.deepEqual(arrange(pairedConfig, reference), arrange(config, reference));
+const pairedResult = perform(pairedConfig, reference, null, timbres);
+const transferred = new Set();
+for (const part of parts) {
+  const base = pairedResult.channels["base-" + part];
+  const polished = pairedResult.channels["ai-" + part];
+  assert.deepEqual(base, result.channels["ai-" + part]);
+  assert.equal(base.length, polished.length);
+  for (const [i, lane] of polished.entries()) {
+    assert.equal(lane.length, base[i].length);
+    const { peak, rms } = energies(lane);
+    assert(peak < 1 && rms > 0.01);
+    const delta = energies(lane.map((v, j) => v - base[i][j])).rms;
+    assert(delta > 0.001 && delta < rms * 0.7);
+    for (const b of [lane.buffer, base[i].buffer]) {
+      assert(!transferred.has(b));
+      transferred.add(b);
+    }
+  }
+}
+assert.equal(transferred.size, 10);
 const riff = await stereoWave({
   sampleRate: 44100,
   length: wave.length,
@@ -304,7 +329,7 @@ function file(overrides = {}, suffix = "", edition) {
   const header = Buffer.from(JSON.stringify(data));
   const length = Buffer.alloc(4);
   length.writeUInt32LE(header.length);
-  return new Blob(["BRMIX01\n", length, header, body, body, body, suffix]);
+  return new Blob(["BRMIX01\n", length, header, ...data.tracks[0].audio.map(() => body), suffix]);
 }
 const track = (await openPack(file(), catalog)).get("new-1");
 assert.equal(track.privateSong, true);
@@ -313,7 +338,46 @@ assert.equal((await openPack(file({}, "", 2), catalog)).get("new-1").edition, "0
 assert.equal((await openPack(file({}, "", 3), catalog)).get("new-1").edition, "03");
 assert.equal(track.audio.size, 3);
 assert.equal(freshMix(track).view, "ai");
+assert.equal(track.paired, false);
+const pairedAudio = [...audio, ...audio.map((a) => ({ ...a, key: a.key.replace("ai-", "base-") }))];
+const pair = { compare: "B", audio: pairedAudio };
+const pairedTrack = (await openPack(file(pair, "", 4), catalog)).get("new-1");
+assert.equal(pairedTrack.edition, "04");
+assert.equal(pairedTrack.paired, true);
+assert.equal(pairedTrack.audio.size, 6);
+for (const song of [pairedTrack, { parts, paired: true, score: pairedConfig }]) {
+  const board = freshMix(song);
+  assert.equal(levels(song, board)["ai-bass"], 1);
+  board.view = "mix";
+  for (let mask = 0; mask < 8; mask++) {
+    parts.forEach((k, i) => (board.parts[k].source = mask & (1 << i) ? "take" : "ai"));
+    const gains = levels(song, board);
+    assert.equal(Object.values(gains).filter(Boolean).length, 3);
+    for (const [i, k] of parts.entries()) {
+      assert.equal(gains["base-" + k], mask & (1 << i) ? 1 : 0);
+      assert.equal(gains["ai-" + k] + gains["base-" + k], 1);
+      assert(!("take-" + k in gains));
+    }
+  }
+  board.parts.bass.db = -3;
+  board.parts.drums.source = "ai";
+  board.solo = "rhythm";
+  const solo = levels(song, board);
+  assert.equal(solo["ai-drums"], 1);
+  assert.equal(solo["base-bass"], 10 ** (-3 / 20));
+  assert.equal(solo["base-guitar"], 0);
+  board.solo = "";
+  board.parts.bass.muted = true;
+  assert.equal(levels(song, board)["base-bass"], 0);
+}
 for (const bad of [
+  file(pair, "", 3),
+  file({}, "", 4),
+  file({ compare: "B" }, "", 4),
+  file({ ...pair, compare: "take" }, "", 4),
+  file({ ...pair, audio: [...pairedAudio.slice(0, 5), pairedAudio[0]] }, "", 4),
+  file({ ...pair, audio: [...pairedAudio.slice(0, 5), { ...audio[0], key: "base-voice" }] }, "", 4),
+  file({ ...pair, id: "under-the-moon" }, "", 4),
   file({ frames: 0 }),
   file({ title: "<b>" }),
   file({ id: "../x" }),

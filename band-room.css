@@ -3164,6 +3164,8 @@ html[data-br-surface="stage"] #br-listening-mode [data-mode="stage"] { backgroun
 #br-stage #session-download { display:inline-block; background:#8bf1df; color:#03211d; font-weight:bold; border-radius:12px; padding:12px 22px; text-decoration:none; }
 #br-stage #session-output p { margin:5px; }
 #br-stage .session-volume { display: grid; grid-template-columns: auto 1fr 43px; gap: 10px; align-items: center; text-align: right; font-size: 13px; color: var(--text-sub); }
+#br-stage #session-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0 16px; }
+#br-stage #session-picks button { min-width: 0; min-height: 46px; overflow-wrap: anywhere; white-space: normal; color: #96f0de; background: #10302e; border-color: #34635e; }
 #br-stage .session-part { display: grid; grid-template-columns: minmax(64px,1fr) repeat(4, minmax(47px,1fr)); gap: 4px; align-items: center; padding: 10px 0 5px; border-top: 1px solid #243b3e; }
 #br-stage.personal .session-part { grid-template-columns: minmax(80px,2fr) 1fr 1fr; }
 #br-stage .session-part button { padding: 5px 0; min-height: 41px; font-size: 13px; }
