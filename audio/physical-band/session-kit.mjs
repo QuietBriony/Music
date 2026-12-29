@@ -70,9 +70,12 @@ export function strike(w, e, seed, kit, voice) {
             : 1;
   const tone = kick ? 81 + kit.body * 3 : snare ? 188 + random() * 7 : hat ? 6790 + random() * 540 : 4600;
   const snap = snare ? 0.12 + 0.029 * kit.wire : kick ? 0.136 : hat ? 0.082 : 0.062;
-  const life = snare ? 0.119 + kit.release * 0.021 : kick ? 0.084 : hat ? 0.024 + e.hold * 0.12 : 0.096;
+  const life = snare ? 0.119 + kit.release * 0.021 : kick ? 0.062 : hat ? 0.039 + e.hold * 0.17 : 0.102;
   const fall = Math.exp(-1 / (life * rate)),
     edge = Math.exp(-1 / ((metal ? 0.008 : 0.005) * rate));
+  // The bass drum excites a short, quiet wire response on the snare.
+  // Its strength follows the shell and the beater, including soft hits.
+  const coupling = kick ? (0.071 + kit.wire * 0.016) * e.vel : 0;
   const speed = (tau * tone) / rate;
   let r = 1,
     head = 1,
@@ -106,11 +109,15 @@ export function strike(w, e, seed, kit, voice) {
       : metal
         ? 0.48 * (a - wire)
         : 0;
-    const tail = snare ? snap * noise * 1.8 : metal ? snap * noise * 0.93 : 0;
+    const tail = snare
+      ? snap * noise * 2.25
+      : metal
+        ? snap * noise * 1.04
+        : coupling * Math.min(1, i / 92) * (hi - lo) * (0.24 + Math.abs(shell) * 3.7);
     const send = (strike + (shell + tail) * r) * Math.min(1, i / 10);
     v += hard * (sample * (kick ? 0.77 : snare ? 0.87 : 0.91) + send - v);
     body += 0.158 * (v - body);
-    const value = kick ? 0.61 * v + 0.5 * body : v;
+    const value = kick ? 0.64 * v + 0.366 * body : v;
     w[start + i] += value * e.vel * scale * attack * Math.min(1, (length - i) / release);
     pos += pitch * (1 + head * 0.016);
     head *= edge;

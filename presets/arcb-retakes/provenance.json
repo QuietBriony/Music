@@ -1,9 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
   "album": "ARCB 遊び検討",
-  "owner_approval": "2026-12-29: publish only the revised guitar-break mix of いいねのうた（満ち潮） and these two Virtual ARCB performances in Band Room on the existing Music sites.",
+  "owner_approval": "2026-12-29: keep the published guitar-break mix of いいねのうた（満ち潮）. The owner selected performance B for Let It Turn Red and First Ferry as the two main Band Room mixes, replacing the previous performances in place.",
   "source_role": "Owner recordings and original performances. Let It Turn Red is the backing track without the pitch guide. No isolated tracks, source recordings or alternate takes are included.",
-  "processing": "48 kHz stereo masters, level matched for the three-track record, peak ceiling before AAC-LC encoding, 256 kbps stereo.",
+  "processing": "48 kHz stereo masters, level matched for the three-track record, AAC-LC at 256 kbps. The two Virtual ARCB tracks use the approved B performances with the existing drum and vocal-guide timing.",
   "files": [
     {
       "track": "01",
@@ -22,8 +22,9 @@
       "group": "Virtual ARCB",
       "path": "presets/arcb-retakes/let-it-turn-red.m4a",
       "duration_s": 146.911958,
-      "sha256": "54dcc14036179007d8c8cd552d68f3746d53d2df1281cb756116c2b8652e244a",
-      "bytes": 4911024
+      "sha256": "c4d098207d6f17a00681fe94ac4300749932b5e7a8d3ce748e6a45b202c6e4bd",
+      "bytes": 4889443,
+      "take": "B"
     },
     {
       "track": "03",
@@ -32,8 +33,9 @@
       "group": "Virtual ARCB",
       "path": "presets/arcb-retakes/first-ferry.m4a",
       "duration_s": 149.076313,
-      "sha256": "028f8a0d1feed2319b9405c7604244604c7a945bc2bf0effc12777dfc16f922e",
-      "bytes": 4887061
+      "sha256": "077f732dba2e10c62c516bb0cf2d68d841e1a2a1aa9f82d41d614d78c7c842f2",
+      "bytes": 4859590,
+      "take": "B"
     }
   ]
 }

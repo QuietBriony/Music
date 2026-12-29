@@ -8,6 +8,16 @@ export function retakePath(id) {
   return RETAKE_IDS.includes(id) ? "presets/arcb-retakes/" + id + ".m4a" : null;
 }
 
+// A saved link still names the song. Only the two replaced streams need a
+// new HTTP cache key, including when a phone seeks via the range host.
+const takes = Object.freeze({
+  "let-it-turn-red": "c4d098207d6f",
+  "first-ferry": "077f732dba2e"
+});
+export function streamRevision(id) {
+  return Object.hasOwn(takes, id) ? takes[id] : null;
+}
+
 export function premixMediaUrl(path, pageHref = globalThis.location?.href || "http://localhost/") {
   const host = new URL(pageHref).hostname;
   // Pages currently returns full 200 responses to Range. Reuse our existing
@@ -93,7 +103,11 @@ export function createPremixPlayer({ media, getContext, onChange = () => {}, onE
         });
       }
       if (!graphReady) throw new Error("音声出力を準備できません。ページを開き直してください。");
-      if (!loaded) { loaded = true; media.src = localUrl || premixMediaUrl(song.original_mix.url); }
+      if (!loaded) {
+        loaded = true;
+        const revision = streamRevision(song.id);
+        media.src = localUrl || premixMediaUrl(song.original_mix.url + (revision ? "?v=" + revision : ""));
+      }
       if (media.ended) seek(0);
       gain(volume);
       // Both calls remain inside the user's gesture, including iOS.

@@ -1,8 +1,8 @@
-import { catalog } from "./session-source.mjs?v=3";
-import { parts, versions, openPack, localPack } from "./session-media.mjs?v=3";
-import { createPlayer } from "./session-player.mjs?v=3";
-import { freshMix, audible } from "./session-mixer.mjs?v=3";
-import { duration, styles } from "./session-score.mjs?v=2";
+import { catalog } from "./session-source.mjs?v=4";
+import { parts, versions, openPack, localPack } from "./session-media.mjs?v=4";
+import { createPlayer } from "./session-player.mjs?v=4";
+import { freshMix, audible } from "./session-mixer.mjs?v=4";
+import { duration, styles } from "./session-score.mjs?v=3";
 
 const labels = { drums: "ドラム", bass: "ベース", guitar: "ギター", voice: "歌" };
 const versionsText = {
@@ -31,7 +31,7 @@ export async function mountSession(slot) {
   const panel = byId("br-stage");
   panel.hidden = false;
   byId("br-subtitle").textContent = "ARCB · 4つの音と新曲";
-  byId("br-boot-status").textContent = "release v476 · 4つの音";
+  byId("br-boot-status").textContent = "release v477 · 4つの音";
   const query = new URLSearchParams(location.search);
   const selector = el("song"),
     play = el("play"),
@@ -119,6 +119,7 @@ export async function mountSession(slot) {
           el("key").querySelector('[value="' + s.root + '"]').textContent,
           s.bpm,
           s.variation,
+          "B",
         ].join("-") + ".wav";
     } catch {
       if (revision === id) message = "WAVを作れませんでした。消音と端末の空き容量を確認してください。";
@@ -330,9 +331,9 @@ export async function mountSession(slot) {
     el("length").textContent = clock(Math.round(song.seconds));
     el("source").textContent =
       (song.audio
-        ? "手元の制作版 " + song.edition
+        ? "手元の制作版 " + song.edition + (song.privateSong && song.edition === "03" ? " · B" : "")
         : song.score
-          ? "新曲 · " + song.score.variation + " 番"
+          ? "新曲 · B · " + song.score.variation + " 番"
           : "端末で再合成") +
       "　/　" +
       song.bpm +
@@ -345,7 +346,7 @@ export async function mountSession(slot) {
       ? "2人のリズムを聴いてから、ギターを重ねられます。"
       : "2人だけで録音と再合成を比較できます。もう一度押すと元のミックスに戻ります。";
     el("influence").textContent =
-      shared.title + " の打ち方、弦の入りと音色を参考に、3人で演奏します。番号でフレーズが変わります。";
+      shared.title + " の打点と音色をもとに、Bの押し引きで演奏します。番号でフレーズが変わります。";
     panel.classList.toggle("personal", personal());
     document.documentElement.toggleAttribute("data-br-private-song", personal());
     rows();

@@ -1,6 +1,6 @@
-import { catalog, sourceFor } from "./physical-band/session-source.mjs?v=3";
-import { freshMix } from "./physical-band/session-mixer.mjs?v=3";
-import { createPlayer } from "./physical-band/session-player.mjs?v=3";
+import { catalog, sourceFor } from "./physical-band/session-source.mjs?v=4";
+import { freshMix } from "./physical-band/session-mixer.mjs?v=4";
+import { createPlayer } from "./physical-band/session-player.mjs?v=4";
 
 // Same performances and clock as ARCB Lab's AI position, in album order.
 // There is no file picker, score import or recording path on this surface.

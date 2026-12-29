@@ -1,4 +1,4 @@
-import { createPremixPlayer, RETAKE_IDS, retakePath } from "./premix-player.mjs?v=5";
+import { createPremixPlayer, RETAKE_IDS, retakePath, streamRevision } from "./premix-player.mjs?v=6";
 
 const $ = id => document.getElementById(id);
 const time = seconds => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2,"0");
@@ -22,17 +22,19 @@ export async function liveTracks() {
 }
 
 export async function publishedRetakes() {
-  const response = await fetch("presets/arcb-retakes/provenance.json?v=1");
+  const response = await fetch("presets/arcb-retakes/provenance.json?v=2");
   if (!response.ok) throw new Error("catalog");
   const { files } = await response.json();
   if (!Array.isArray(files) || files.length !== RETAKE_IDS.length) throw new Error("catalog");
   return files.map((file, i) => {
     const id = RETAKE_IDS[i], url = retakePath(id);
+    const revision = streamRevision(id);
+    if (revision && (file.take !== "B" || file.sha256?.slice(0,12) !== revision)) throw new Error("catalog");
     if (file.song_id !== id || file.path !== url || file.track !== String(i+1).padStart(2,"0") ||
         typeof file.title !== "string" || !file.title.trim() || !Number.isFinite(file.duration_s) ||
         file.duration_s <= 0) throw new Error("catalog");
     return { id, title:file.title, track:file.track, start:0, duration:file.duration_s,
-      artist:i ? "Virtual ARCB" : "88", original_mix:{url, duration_s:file.duration_s} };
+      artist:i ? "Virtual ARCB" : "88", take:revision ? file.take : null, original_mix:{url, duration_s:file.duration_s} };
   });
 }
 
@@ -40,7 +42,9 @@ export async function mountAlbum({ ideas, ai, query, selectSong, restore, setPro
   // Only the opt-in device view should ever read the user's IndexedDB album.
   const local = ideas && query.get("source") === "device";
   const published = ideas && !local;
-  const aiRoom = ai ? await import("./ai-album.mjs?v=2") : null;
+  // Align displayed release lengths with the record. Do not round the seek clock.
+  const lengthLabel = seconds => time(published ? Math.round(seconds) : seconds);
+  const aiRoom = ai ? await import("./ai-album.mjs?v=3") : null;
   const play = $("br-premix-play"), seek = $("br-premix-seek"), volume = $("br-premix-volume");
   const media = $("br-premix-audio"), mastering = $("br-premix-mastering"), stop = $("br-premix-stop");
   const prev = $("br-premix-prev"), next = $("br-premix-next"), list = $("album-list");
@@ -119,7 +123,7 @@ export async function mountAlbum({ ideas, ai, query, selectSong, restore, setPro
     if (status.textContent !== info) status.textContent = info;
     seek.max = String(duration);
     if (!scrubbing) seek.value = String(position);
-    $("br-premix-time").textContent = time(position) + " / " + time(duration);
+    $("br-premix-time").textContent = (complete ? lengthLabel(duration) : time(position)) + " / " + lengthLabel(duration);
     volume.value = String(Math.round(state.volume * 100));
     $("br-premix-volume-value").value = volume.value + "%";
     mastering.value = state.profile;
@@ -188,14 +192,14 @@ export async function mountAlbum({ ideas, ai, query, selectSong, restore, setPro
     tracks.forEach((song,i) => {
       const li = document.createElement("li"), button = document.createElement("button");
       button.type = "button";
-      for (const value of [song.track, song.title, time(song.duration)]) {
+      for (const value of [song.track, song.title, lengthLabel(song.duration)]) {
         const span = document.createElement("span");
         span.textContent = value;
         button.append(span);
       }
       if (published) {
         const artist = document.createElement("small");
-        artist.textContent = song.artist;
+        artist.textContent = song.take ? song.artist + " · " + song.take : song.artist;
         button.children[1].append(artist);
       }
       button.addEventListener("click", () => move(i,true));

@@ -40,13 +40,14 @@ let reviewed;
 try {
   let files = releaseFiles;
   globalThis.fetch = async url => {
-    assert.equal(url, retakeManifest + "?v=1");
+    assert.equal(url, retakeManifest + "?v=2");
     return { ok:true, json:async () => ({files}) };
   };
   reviewed = await publishedRetakes();
   assert.deepEqual(reviewed.map(t => t.title), ["いいねのうた（満ち潮）","Let It Turn Red","First Ferry"]);
   assert.deepEqual(reviewed.map(t => t.track), ["01","02","03"]);
   assert.ok(reviewed.every(t => !catalog.some(song => song.id === t.id)));
+  assert.deepEqual(reviewed.map(t => t.take), [null, "B", "B"]);
   for (const item of releaseFiles) {
     const bytes = readFileSync(item.path);
     assert.equal(bytes.length, item.bytes);
@@ -55,6 +56,8 @@ try {
     assert.equal(bytes.toString("ascii",4,8),"ftyp");
   }
   for (files of [releaseFiles.slice(0,2), [...releaseFiles].reverse(),
+      releaseFiles.map((s,i) => i === 1 ? {...s, take:"A"} : s),
+      releaseFiles.map((s,i) => i === 2 ? {...s, sha256:"0".repeat(64)} : s),
       [...releaseFiles,releaseFiles[0]], [{...releaseFiles[0],path:sourcePath},...releaseFiles.slice(1)]]) {
     await assert.rejects(publishedRetakes(), /catalog/);
   }
@@ -446,7 +449,11 @@ console.log("PASS: seven immutable original assets; routing, streaming lifecycle
       assert.equal(transport.snapshot().position,105);
     }
     await transport.play();
-    assert.ok(element.src.endsWith(song.original_mix.url));
+    const revision = releaseFiles.find(f => f.song_id === song.id).sha256.slice(0,12);
+    const path = song.original_mix.url + (song.take ? "?v=" + revision : "");
+    assert.equal(element.src, path);
+    assert.equal(premixMediaUrl(path, "https://music-stack.pages.dev/band-room"),
+      "https://quietbriony.github.io/Music/" + path);
     element.paused = element.ended = true;
     on.ended();
   }

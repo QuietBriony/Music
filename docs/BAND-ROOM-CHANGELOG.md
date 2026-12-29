@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v476 compact)
+# Band Room - Changelog (v65 -> v477 compact)
+
+## v477 — 2026-12-29
+
+「遊び検討」の2曲目「Let It Turn Red」と3曲目「First Ferry」をBに更新しました。1曲目「いいねのうた（満ち潮）」とギターブレイクの位置は同じです。「＋ 新曲」は選んだ曲の打点を保ち、Bのようにベースとギターがキックを追いかけたり、少し先に出たりします。弦を押さえる強さ、アンプの余韻、スネアの響きも調整しました。手元の制作版03に対応し、01と02も開けます。共通PWA hazama-fm-v477。
 
 ## v476 — 2026-12-29
 
@@ -257,7 +261,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v476. Latest Band Room runtime change: v476 (rhythm section comparison, instrument synthesis and trio timing). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v477. Latest Band Room runtime change: v477 (take B on the two Virtual ARCB tracks and new trio grooves). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

@@ -1,4 +1,4 @@
-import { loadPackTrack, loadTakes, readTone, parts, withVoice } from "./session-media.mjs?v=3";
+import { loadPackTrack, loadTakes, readTone, parts, withVoice } from "./session-media.mjs?v=4";
 
 // Small playback settings for the seven public songs. Time zero is the
 // separated-track clock. The premix leads by 1,203 frames at 48 kHz.
@@ -23,7 +23,7 @@ export const catalog = [
 }));
 
 function compute(signal) {
-  const worker = new Worker(new URL("./session-worker.mjs?v=2", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("./session-worker.mjs?v=3", import.meta.url), { type: "module" });
   let serial = 0,
     stopped = false;
   const pending = new Map();

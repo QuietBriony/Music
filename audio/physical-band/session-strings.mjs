@@ -27,19 +27,26 @@ export function pluck(w, e, seed) {
     mask = 2047;
   const decay = brush ? 0.014 : mute ? (low ? 0.054 : 0.075) : chop ? 0.119 : low ? 0.41 : lead ? 0.64 : 0.39;
   const damping = brush ? 0.235 : mute ? 0.187 : low ? 0.135 : 0.042;
-  const sustain = Math.exp(-1 / (f * decay));
-  const amp = (low ? 0.181 : lead ? 0.115 : 0.075) * e.vel;
+  // The same hand that leans into an accent lets it ring a little longer.
+  // Keep the written end intact so a rest or a choke still cuts through.
+  const pressure = Math.max(-0.5, Math.min(0.35, e.vel - 0.76));
+  const grip = low ? 1 + 0.58 * pressure : mute || chop ? 0.94 + 0.39 * pressure : 1;
+  const sustain = Math.exp(-1 / (f * decay * grip));
+  const amp = (low ? 0.181 * (1 + 0.82 * pressure) : lead ? 0.115 : 0.075) * e.vel;
   const tension = (low ? 0.018 : 0.022) * e.vel * (1 + 0.38 * noise());
   const offset = (low ? 0.0016 : 0.0032) * noise();
   const speed = (tau * (5.7 + 0.83 * noise())) / rate;
-  const end = Math.min(Math.round((low ? 0.036 : mute || chop ? 0.012 : 0.029) * rate), Math.floor(0.33 * n));
+  const end = Math.min(
+    Math.round((low ? 0.046 - 0.036 * pressure : mute || chop ? 0.014 : 0.029) * rate),
+    Math.floor(0.33 * n),
+  );
   const bend = Math.min(n * 0.51, rate * (low ? 0.054 : 0.076));
   const vibrato = lead ? 0.012 : low ? 0.00086 : 0.00194;
   const loosen = (chop ? 0.031 : mute ? 0.015 : 0.0067) * (1 + 0.55 * noise());
   const slip = low ? 0.084 : mute ? 0.057 : 0.043;
   const fall = Math.exp(-1 / (rate * (low ? 0.025 : 0.014)));
   const life = Math.exp(-1 / (rate * (low ? 0.027 : 0.019)));
-  const tilt = low ? 0.231 : mute ? 0.39 : 0.54;
+  const tilt = low ? 0.181 + 0.13 * pressure : mute ? 0.39 : 0.54;
   // A stable all-pass section makes high modes arrive a little earlier.
   // Compensate its low-frequency group delay to keep the note in tune.
   const dispersion = low ? 0.83 + 0.032 * noise() : 0.694 + 0.067 * noise();

@@ -1,7 +1,7 @@
-import { kitVoices, strike } from "./session-kit.mjs?v=1";
-import { pluck } from "./session-strings.mjs?v=1";
-import { colourOf, finishPart } from "./session-tone.mjs?v=2";
-import { players, breath, response } from "./session-feel.mjs?v=1";
+import { kitVoices, strike } from "./session-kit.mjs?v=2";
+import { pluck } from "./session-strings.mjs?v=2";
+import { colourOf, finishPart } from "./session-tone.mjs?v=3";
+import { players, breath, response, openResponses } from "./session-feel.mjs?v=2";
 
 // A new score uses statistical timing and touch from the selected performance.
 const rate = 32000;
@@ -73,7 +73,8 @@ export function arrange({ style, bpm, root, variation }, feel) {
     dub = style === "dub",
     funk = style === "funk";
   const step = 15 / bpm,
-    events = [];
+    events = [],
+    strokes = [];
   const hand = feel.players;
   const movement = breath(rand, step, hand.drift);
   const answer = [0, 3, 5, 7, 10, 12, 15];
@@ -93,11 +94,30 @@ export function arrange({ style, bpm, root, variation }, feel) {
     bassLean = 0.52 * bassLean + 0.74 * rand();
     guitarLean = 0.41 * guitarLean + 0.62 * rand() + 0.24 * bassLean;
     const respond = (bar + variation) % 4 === 1;
+    const grid = (cell) => {
+      const swing = cell % 2 === 1 ? (funk ? 0.145 : dub ? 0.092 : 0.024) * step : 0;
+      return base + cell * step + movement(bar * 16 + cell) + down + swing;
+    };
     const time = (cell, kind = 0) => {
       const [p, s] = feel[4 * kind + (cell % 4)];
-      const swing = cell % 2 === 1 ? (funk ? 0.145 : dub ? 0.092 : 0.024) * step : 0;
-      return base + cell * step + movement(bar * 16 + cell) + down + swing + (p + s * rand()) * 0.001;
+      return grid(cell) + (p + s * rand()) * 0.001;
     };
+    const line = new Map();
+    function link(cell, role) {
+      if (!line.has(cell)) {
+        const stroke = { cell, base: grid(cell) };
+        line.set(cell, stroke);
+        strokes.push(stroke);
+      }
+      const row = line.get(cell);
+      const note = events.at(-1);
+      row[role] ??= {
+        ms: 1000 * (note.at - row.base),
+        force: note.vel,
+        notes: [],
+      };
+      row[role].notes.push(note);
+    }
     const put = (part, at, key, vel, hold = 2, tech = "", bend = 0) => {
       const accent = end ? 1 : space ? 0.73 : lift ? 1.05 : bar % 4 === 3 ? 0.95 : 0.91;
       events.push({
@@ -127,7 +147,10 @@ export function arrange({ style, bpm, root, variation }, feel) {
       else kick.splice(1, 1, 5);
     }
     const lock = new Map(kick.map((i) => [i, time(i)]));
-    for (const [i, t] of lock) put("drums", t, "kick", i === 0 ? 0.99 : 0.82);
+    for (const [i, t] of lock) {
+      put("drums", t, "kick", i === 0 ? 0.99 : 0.82);
+      link(i, "kick");
+    }
     if ((lift && bar % 4 === 0) || bar === 0 || end)
       put("drums", (lock.get(0) ?? time(0, 2)) + 0.004, "crash", 0.71, 2.25);
     if (!space && !end) {
@@ -179,7 +202,7 @@ export function arrange({ style, bpm, root, variation }, feel) {
         ? 1.61
         : Math.max(0.045, Math.min(gap, gap * (gate + rand() * 0.151) * (0.66 + 0.34 * hand.bass.length)));
       const push = response(hand.bass, rand, bassLean, i === 0 || i === 8);
-      const at = (lock.get(i) ?? time(i)) + (dub ? 0.011 : 0) + push;
+      const at = (lock.get(i) ?? time(i)) + (dub ? 0.003 : 0) + push;
       fingers.set(i, at);
       const note =
         last && !end
@@ -196,6 +219,7 @@ export function arrange({ style, bpm, root, variation }, feel) {
         dead ? "dead" : last && bar % 2 ? "link" : "finger",
         i === 0 && bar % 4 === 0 ? -1.48 : last && bar % 2 ? -0.62 : 0,
       );
+      link(i, "bass");
     }
     if (space && bar === 16) continue;
     const moves = end
@@ -244,6 +268,7 @@ export function arrange({ style, bpm, root, variation }, feel) {
           "lead",
           i === 8 ? -1.87 : i === 11 ? -0.92 : -0.22,
         );
+        link(i, "guitar");
         continue;
       }
       const open = end || (!dub && !funk && (i === 0 || (lift && i === 8) || (bar % 4 === 2 && i === 8)));
@@ -278,7 +303,7 @@ export function arrange({ style, bpm, root, variation }, feel) {
       if ((!open && up && bar % 2) || i % 2) grip.pop();
       const palm = i % 2 || (!lift && !funk && !dub && !open && (i !== 8 || bar % 2 === 0));
       const scratch = !open && !end && ((funk && i % 4 === 3) || (!dub && i === 6 && bar % 4 === 2));
-      for (let j = 0; j < grip.length; j++)
+      for (let j = 0; j < grip.length; j++) {
         put(
           "guitar",
           t + j * (up ? 0.0046 : 0.0074) + rand() * 0.0016,
@@ -287,8 +312,13 @@ export function arrange({ style, bpm, root, variation }, feel) {
           duration,
           scratch ? "scratch" : palm ? "palm" : !open && (funk || dub) ? "chop" : "open",
         );
+        link(i, "guitar");
+      }
     }
   }
+  // One stroke can include several strings. The hand moves as a unit.
+  strokes.sort((a, b) => a.base - b.base);
+  openResponses(strokes, style, step);
   events.sort((a, b) => a.at - b.at);
   const nextOnset = {};
   for (let j = events.length - 1; j >= 0; j--) {
@@ -296,7 +326,11 @@ export function arrange({ style, bpm, root, variation }, feel) {
     if (e.part === "drums") continue;
     const edge = nextOnset[e.part];
     if (!edge || edge.stroke - e.at > 0.034) {
-      nextOnset[e.part] = { stroke: e.at, cut: edge?.start ?? Infinity, start: e.at };
+      nextOnset[e.part] = {
+        stroke: e.at,
+        cut: edge?.start ?? Infinity,
+        start: e.at,
+      };
     } else edge.start = e.at;
     const left = nextOnset[e.part].cut - e.at;
     e.hold = Math.min(e.hold, Math.max(0.024, left - (e.tech === "link" ? -0.006 : 0.003)));

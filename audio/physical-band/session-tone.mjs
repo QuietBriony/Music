@@ -163,8 +163,8 @@ function guitar(w, rock, funk) {
   // Count the pick once, before the non-linearity. Keep a dry path for
   // the struck edge so the cabinet doesn't mask the shortest upstrokes.
   cut(w, 103, true);
-  bell(w, 330, 0.88, -2.4);
-  bell(w, 1650, 0.9, 3.2);
+  bell(w, 330, 0.88, 0.05);
+  bell(w, 1650, 0.9, 2.05);
   sweep(w, rock ? 0.2 : funk ? 0.95 : 0.68);
   const edge = w.slice();
   cut(edge, 2210, true);
@@ -188,6 +188,11 @@ function guitar(w, rock, funk) {
   bell(w, 1780, 1.63, rock ? -1.44 : -0.86);
   bell(w, 2130, 2.4, 1.6);
   cut(w, 4900, false);
+  // A small cabinet keeps vibrating after the fretting hand comes down.
+  // Resonances are driven by this stroke and decay well before the next one.
+  bell(w, 216, 7, 2.6);
+  bell(w, 375, 12, 2.75);
+  bell(w, 527, 15, 2.3);
   for (let i = w.length - 1; i >= 16; i--) w[i] += w[i - 15] * 0.097 + edge[i] * (rock ? 3.9 : 2.8);
 }
 
@@ -212,8 +217,11 @@ function room(w, part, mix, bpm) {
   // Both players excite the same small room. Orthogonal mixing gives a
   // diffuse return that survives mono playback. Bass stays on the close mic.
   const lines = [677, 1013, 1321, 1667].map((n) => new Float32Array(n));
-  const feedback = mix === "dub" ? 0.703 : 0.616;
-  const depth = g ? (mix === "dub" ? 0.109 : 0.084) : 0.102;
+  const feedback = mix === "dub" ? 0.703 : g ? 0.677 : 0.59;
+  const depth = g ? (mix === "dub" ? 0.123 : 0.115) : 0.096;
+  // A few early reflections remain common to both speakers. Keep the
+  // direct pick in front even when the player cuts a chord very short.
+  let reflected = 0;
   let low = 0,
     high = 0;
   for (let i = 0; i < w.length; i++) {
@@ -231,8 +239,9 @@ function room(w, part, mix, bpm) {
     lines[2][i % 1321] = -0.86 * input + feedback * (m - c);
     lines[3][i % 1667] = 0.73 * input + feedback * (m - d);
     const amp = depth * Math.min(1, (w.length - i - 1) / 3080);
-    left[i] += amp * (a - b + c + 0.59 * d);
-    right[i] += amp * (a + 0.52 * b - c + d);
+    if (g) reflected += 0.53 * (a + 0.68 * b - 0.51 * c + 0.41 * d - reflected);
+    left[i] += amp * (a - b + c + 0.59 * d + 0.52 * reflected);
+    right[i] += amp * (a + 0.52 * b - c + d + 0.52 * reflected);
   }
   return [left, right];
 }
@@ -242,20 +251,20 @@ export function finishPart(w, part, config, kit, targetProfile) {
     rock = config.style === "rock";
   cut(w, 27, true);
   if (part === "drums") {
-    bell(w, 64, 0.87, -2.6);
+    bell(w, 64, 0.87, -3.6);
     bell(w, 137, 1.05, 1.95 + 1.5 * kit.body);
     bell(w, 365, 0.92, -1.6);
-    bell(w, 3100, 0.84, 2.1 + kit.wire);
+    bell(w, 3100, 0.84, 3.38 + kit.wire);
     bell(w, 8300, 1, 1.9 * kit.brightness);
   } else if (part === "bass") {
     cut(w, 34, true);
     bell(w, 74, 0.83, 1.6);
-    bell(w, 228, 0.71, -2.2);
+    bell(w, 228, 0.71, -1.04);
     bell(w, 690, 0.8, 2.4);
     if (funk) sweep(w, 0.93);
     for (let i = 0; i < w.length; i++) w[i] = Math.tanh(3.09 * w[i] + 0.06) - 0.05993;
     cut(w, 31, true);
-    cut(w, 3700, false);
+    cut(w, 2820, false);
     bell(w, 1180, 0.94, 2.21);
   } else guitar(w, rock, funk);
   fit(w, part, targetProfile);

@@ -1,6 +1,6 @@
 import { renderParts } from "./session-synthesis.mjs?v=2";
-import { learn } from "./session-tone.mjs?v=2";
-import { perform, timing } from "./session-score.mjs?v=2";
+import { learn } from "./session-tone.mjs?v=3";
+import { perform, timing } from "./session-score.mjs?v=3";
 
 self.onmessage = ({ data }) => {
   try {

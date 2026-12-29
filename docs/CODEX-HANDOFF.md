@@ -1,5 +1,7 @@
 # Codex CLI Handoff — Music Stack
 
+2026-12-29　共通PWA hazama-fm-v477、band-room.js?v=br-307、band-room.css?v=br-120、audio/premix-preview.mjs?v=40、audio/band-album.mjs?v=4、audio/premix-player.mjs?v=6。「遊び検討」の2曲目「Let It Turn Red」と3曲目「First Ferry」をBに更新しました。1曲目「いいねのうた（満ち潮）」とギターブレイクの位置は同じです。曲順と手動開始を維持します。新曲の演奏と手元の制作版03の新曲にはBを表示。01と02のファイルはそのまま開けます。ブラウザに保存した旧ファイルは自動で差し替わりません。
+
 2026-12-29　共通PWA hazama-fm-v476、band-room.js?v=br-306、band-room.css?v=br-120、audio/premix-preview.mjs?v=39、audio/band-album.mjs?v=3、audio/premix-player.mjs?v=5。4つの音で「ドラム＋ベース」を押すと2パートだけで録音と再合成を比べられる。軽量版の楽器3パートと「＋ 新曲」の演奏を更新。手元の制作版は端末ごとに任意で選択し、対応曲に番号を表示。「遊び検討」は [公開3曲](../band-room.html?mode=ideas)。旧リンク mode=retakes でも開く。「リテイク」は [AI再現7曲](../band-room.html?mode=remake)。原曲7曲は [Tabasco](../band-room.html)。手元の通しMP3だけは [端末内の検討盤](../band-room.html?mode=retakes&source=device) で開く。今回の音源の公開範囲は [配信記録](../presets/arcb-retakes/provenance.json) の3ファイル。
 
 2026-12-29　Listen の左上「ARCB 原曲」とアプリ一覧の Band Room は、曲を指定せず band-room.html を開きます。どちらも「再生」で1曲目から始まります。Human Fly と Hey は「曲・使い方」から練習できます。試聴メモから Human Fly 原音へのリンクも残しています。

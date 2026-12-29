@@ -10,6 +10,7 @@ import { levels, freshMix } from "../audio/physical-band/session-mixer.mjs";
 import { createPlayer, stereoWave } from "../audio/physical-band/session-player.mjs";
 import { timing, arrange, styles, duration, perform } from "../audio/physical-band/session-score.mjs";
 import { rebuild, renderParts } from "../audio/physical-band/session-synthesis.mjs";
+import { openResponses } from "../audio/physical-band/session-feel.mjs";
 import { learn } from "../audio/physical-band/session-tone.mjs";
 const bytes = (f) => readFileSync(new URL("../" + f, import.meta.url));
 const read = (f) => bytes(f).toString("utf8");
@@ -160,6 +161,51 @@ for (const song of catalog) {
   assert.equal(pick("mix")["ai-bass"], 0);
 }
 assert(releases.size >= 4);
+
+// Verify B as a relationship between players. Repeating a render must not
+// redraw the drummer, move a lone stroke, or split up a guitar voicing.
+function playedRows() {
+  return Array.from({ length: 48 }, (_, i) => {
+    const base = 1 + i * 0.1;
+    const stroke = (ms, offsets = [0]) => ({
+      force: i % 4 ? 0.63 : 0.92,
+      ms,
+      notes: offsets.map((d) => ({ at: base + 0.001 * (ms + d) })),
+    });
+    if (!i) return { base, cell: 0, guitar: stroke(7) };
+    const swing = ((i * 17) % 13) - 6;
+    return {
+      base,
+      cell: i % 16,
+      kick: stroke(0),
+      bass: stroke(4 + swing),
+      guitar: stroke(12 - swing, [0, 3.4, 7.2]),
+    };
+  });
+}
+for (const style of Object.keys(styles)) {
+  const raw = playedRows(),
+    test = playedRows(),
+    again = playedRows();
+  openResponses(test, style, 0.1);
+  openResponses(again, style, 0.1);
+  assert.deepEqual(test, again);
+  assert.deepEqual(test[0], raw[0]);
+  let early = 0,
+    late = 0;
+  for (let i = 1; i < test.length; i++) {
+    assert.deepEqual(test[i].kick, raw[i].kick);
+    const low = test[i].bass.notes[0].at;
+    const delta = low - test[i].kick.notes[0].at;
+    if (delta < -0.002) early++;
+    if (delta > 0.007) late++;
+    const chord = test[i].guitar.notes;
+    assert(Math.abs(chord[2].at - chord[0].at - 0.0072) < 1e-8);
+    assert(chord[0].at - test[i - 1].guitar.notes.at(-1).at >= 0.035 - 1e-8);
+    assert(Math.abs(delta) < 0.04);
+  }
+  assert(early && late, style);
+}
 assert.deepEqual(voices, ["hey", "i-got-a-feeling", "under-the-moon", "human-fly", "sister"]);
 const wave = Float32Array.from(
   { length: 44100 },
@@ -264,6 +310,7 @@ const track = (await openPack(file(), catalog)).get("new-1");
 assert.equal(track.privateSong, true);
 assert.equal(track.edition, "01");
 assert.equal((await openPack(file({}, "", 2), catalog)).get("new-1").edition, "02");
+assert.equal((await openPack(file({}, "", 3), catalog)).get("new-1").edition, "03");
 assert.equal(track.audio.size, 3);
 assert.equal(freshMix(track).view, "ai");
 for (const bad of [
