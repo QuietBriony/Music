@@ -31,7 +31,7 @@ export async function mountSession(slot) {
   const panel = byId("br-stage");
   panel.hidden = false;
   byId("br-subtitle").textContent = "ARCB · 4つの音と新曲";
-  byId("br-boot-status").textContent = "release v480 · 4つの音";
+  byId("br-boot-status").textContent = "release v481 · 4つの音";
   const query = new URLSearchParams(location.search);
   const selector = el("song"),
     play = el("play"),

@@ -1,4 +1,4 @@
-import { createPremixPlayer, RETAKE_IDS, retakePath, streamRevision } from "./premix-player.mjs?v=7";
+import { createPremixPlayer, RETAKE_IDS, retakePath, streamRevision } from "./premix-player.mjs?v=8";
 
 const $ = id => document.getElementById(id);
 const time = seconds => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2,"0");
@@ -22,21 +22,22 @@ export async function liveTracks() {
 }
 
 export async function publishedRetakes() {
-  const response = await fetch("presets/arcb-retakes/provenance.json?v=3");
+  const response = await fetch("presets/arcb-retakes/provenance.json?v=4");
   if (!response.ok) throw new Error("catalog");
   const { version, files } = await response.json();
-  if (version !== 3 || !Array.isArray(files) || files.length !== RETAKE_IDS.length) throw new Error("catalog");
+  if (version !== 4 || !Array.isArray(files) || files.length !== RETAKE_IDS.length) throw new Error("catalog");
   return files.map((file, i) => {
     const id = RETAKE_IDS[i], url = retakePath(id);
     const revision = streamRevision(id);
-    const take = id === "high-water" ? null : "B";
-    if (!revision || (file?.take ?? null) !== take || typeof file?.sha256 !== "string" ||
+    const take = id === "let-it-turn-red" || id === "first-ferry" ? "B" : null;
+    const group = take ? "Virtual ARCB" : id === "high-water" ? "いいねのうた" : "セッション";
+    if (!revision || file?.group !== group || (file?.take ?? null) !== take || typeof file?.sha256 !== "string" ||
         !file.sha256.startsWith(revision)) throw new Error("catalog");
     if (file.song_id !== id || file.path !== url || file.track !== String(i+1).padStart(2,"0") ||
         typeof file.title !== "string" || !file.title.trim() || !Number.isFinite(file.duration_s) ||
         file.duration_s <= 0) throw new Error("catalog");
     return { id, title:file.title, track:file.track, start:0, duration:file.duration_s,
-      artist:i ? "Virtual ARCB" : "88", take, original_mix:{url, duration_s:file.duration_s} };
+      artist:take ? "Virtual ARCB" : "88", take, group, original_mix:{url, duration_s:file.duration_s} };
   });
 }
 
@@ -61,7 +62,7 @@ export async function mountAlbum({ ideas, ai, query, selectSong, restore, setPro
   if (ideas || ai) {
     $("br-premix-heading").textContent = album;
     $("album-print").textContent = ai ? "AI" : local ? "TAKES" : "PLAY";
-    $("album-count").textContent = local ? "この端末の検討盤" : ai ? "AI再現" : "いいねのうた ＋ Virtual ARCB";
+    $("album-count").textContent = local ? "この端末の検討盤" : ai ? "AI再現" : "新曲・アレンジ・セッション";
     $("album-master").hidden = true;
     $("album-device").hidden = !published;
     $("album-tab-back").hidden = !local;

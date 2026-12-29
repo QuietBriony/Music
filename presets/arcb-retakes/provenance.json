@@ -1,9 +1,9 @@
 {
-  "version": 3,
+  "version": 4,
   "album": "ARCB 遊び検討",
-  "owner_approval": "2026-12-29: the owner approved replacing track 01 in Band Room with the smoother intro of いいねのうた（満ち潮）. The guitar break at 1:45 and performance B of Let It Turn Red and First Ferry are unchanged.",
-  "source_role": "Owner recordings and original performances. Let It Turn Red is the backing track without the pitch guide. No isolated tracks, source recordings or alternate takes are included.",
-  "processing": "48 kHz stereo masters, level matched for the three-track record, AAC-LC at 256 kbps. The two Virtual ARCB tracks use the approved B performances with the existing drum and vocal-guide timing.",
+  "owner_approval": "2026-12-29: the owner approved replacing track 01 in Band Room with the smoother intro of いいねのうた（満ち潮）. The guitar break at 1:45 and performance B of Let It Turn Red and First Ferry are unchanged. The owner also approved publishing the three finished session mixes Bass Reply, Night Steps and Pocket Dub in Band Room on 2026-12-29.",
+  "source_role": "Original music. Let It Turn Red is the backing track without the pitch guide. Bass Reply demonstrates the response to synthetic guide parts. Night Steps and Pocket Dub are complete arrangements. No separate parts, original session recordings or alternate takes are included.",
+  "processing": "48 kHz stereo AAC-LC. Tracks 01–03 retain the original 256 kbps encodes and both Virtual ARCB B performances. Tracks 04–06 are level-matched to the first three and encoded individually for streaming.",
   "files": [
     {
       "track": "01",
@@ -36,6 +36,36 @@
       "sha256": "077f732dba2e10c62c516bb0cf2d68d841e1a2a1aa9f82d41d614d78c7c842f2",
       "bytes": 4859590,
       "take": "B"
+    },
+    {
+      "track": "04",
+      "song_id": "bass-reply",
+      "title": "Bass Reply",
+      "group": "セッション",
+      "path": "presets/arcb-retakes/bass-reply.m4a",
+      "duration_s": 62.609,
+      "sha256": "2fe489dbf58f678c62827edc6c80ee2985ed34fe4b8327cf2559647200749725",
+      "bytes": 1714359
+    },
+    {
+      "track": "05",
+      "song_id": "night-steps",
+      "title": "Night Steps",
+      "group": "セッション",
+      "path": "presets/arcb-retakes/night-steps.m4a",
+      "duration_s": 1549.957,
+      "sha256": "4e85e9c3e62d4c621159963474525dd848fe2215311debcb7d210876f7f5c84a",
+      "bytes": 25859774
+    },
+    {
+      "track": "06",
+      "song_id": "pocket-dub",
+      "title": "Pocket Dub",
+      "group": "セッション",
+      "path": "presets/arcb-retakes/pocket-dub.m4a",
+      "duration_s": 1074.855,
+      "sha256": "5c094ce43558b5dd39159968aef4f9bc2e6cfa8dc121ddaad2baafe9da261254",
+      "bytes": 25426273
     }
   ]
 }

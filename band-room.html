@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Band Room — Air Rock Connect Box</title>
-<meta name="description" content="ARCB「Tabasco」のライブ原音を全7曲、曲順に連続再生。「リテイク」は同じ7曲のAI再現。「遊び検討」ではイントロを磨いた「いいねのうた（満ち潮）」とVirtual ARCBの2曲（B）を続けて再生。" />
+<meta name="description" content="ARCB「Tabasco」のライブ原音を全7曲、曲順に連続再生。「リテイク」は同じ7曲のAI再現。「遊び検討」では「いいねのうた（満ち潮）」から全6曲を連続再生。「セッション」からは歌やベースに伴奏が応える「Bass Reply」を聴けます。" />
 
 <script src="audio/premix-entry.js?v=4"></script>
 <link rel="stylesheet" href="band-room.css?v=br-121" />
@@ -21,7 +21,7 @@
 <template id="br-practice-runtime">
   <script src="https://unpkg.com/tone@14.8.49/build/Tone.js"></script>
   <script src="audio/audio-safety.js?v=br-68"></script>
-  <script src="band-room.js?v=br-310"></script>
+  <script src="band-room.js?v=br-311"></script>
 </template>
 <script>
   if (document.documentElement.dataset.brSurface === "practice") {
@@ -44,7 +44,7 @@
 <script src="audio/dub-mix.js?v=8" defer></script>
 <link rel="modulepreload" href="audio/acid-live-fx.mjs?v=2" />
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=43"></script>
+<script type="module" src="audio/premix-preview.mjs?v=44"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -310,7 +310,7 @@
         <a href="band-room.html?mode=remake" id="album-ai">リテイク<small>AI再現</small></a>
         <a href="band-room.html?mode=ideas" id="album-ideas">遊び検討<small>新曲・アレンジ</small></a>
       </nav>
-      <a id="album-tab-back" href="band-room.html?mode=ideas" hidden>← 遊び検討の3曲に戻る</a>
+      <a id="album-tab-back" href="band-room.html?mode=ideas" hidden>← 遊び検討の6曲に戻る</a>
       <div class="album-grid">
         <div class="album-side">
           <div class="album-sleeve">

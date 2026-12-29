@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v480 compact)
+# Band Room - Changelog (v65 -> v481 compact)
+
+## v481 — 2026-12-30
+
+「遊び検討」は6曲。「セッション」で04 Bass Replyから05 Night Steps、06 Pocket Dubへ続きます。01〜03の音源と順番、満ち潮のギターブレイク、手元の検討盤は維持しました。2026-12-30　共通PWA hazama-fm-v481、band-room.js?v=br-311、band-room.css?v=br-121、audio/premix-preview.mjs?v=44。
 
 ## v480 — 2026-12-29
 
@@ -273,7 +277,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v480. Latest Band Room runtime change: v480 (compare two sounds on one clock for local sketches and paired imports). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v481. Latest Band Room runtime change: v481 (six tracks in Ideas, with a Session button to start at track 04). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 
