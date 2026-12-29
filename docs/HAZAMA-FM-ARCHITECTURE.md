@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+2026-12-29　共通PWA hazama-fm-v478、band-room.js?v=br-308、band-room.css?v=br-120、audio/premix-preview.mjs?v=41、audio/band-album.mjs?v=5、audio/premix-player.mjs?v=6。3曲目の表記を原曲と統一。session-source の曲目を参照するリテイクとパート比較に同じ曲名が出ます。check-premix-player は曲名と曲順の違いを検出します。
+
 2026-12-29　共通PWA hazama-fm-v477、band-room.js?v=br-307、band-room.css?v=br-120、audio/premix-preview.mjs?v=40、audio/band-album.mjs?v=4、audio/premix-player.mjs?v=6。「遊び検討」ではBの2曲だけ、再生URLに音源ごとの版を付けて旧ファイルの再利用を防ぎます。session-feel はキック・ベース・ギターの相対時刻をまとめて調整し、同じ和音の弦のずれを保ちます。session-kit、session-strings、session-tone の発音調整は新曲だけに使います。
 
 2026-12-29　共通PWA hazama-fm-v476、band-room.js?v=br-306、band-room.css?v=br-120、audio/premix-preview.mjs?v=39、audio/band-album.mjs?v=3、audio/premix-player.mjs?v=5。session-feel は既存の打点と弦の譜面から時間差と強弱の分布を求め、session-score が新曲の打点と音の長さを決める。譜面がない場合もグルーヴと音色から演奏可能。session-kit と session-strings で楽器を発音。軽量版の楽器の干渉と響きは旧3版の信号を分けた後に調整する。Band Roomは原曲と「遊び検討」で同じ再生機構を使う。「リテイク」（mode=remake）の7曲は audio/ai-album.mjs から既存のAI再現を呼び、ステレオ原音を読み込まずに端末で合成する。手動開始後、同じ盤の終了通知だけで曲を送る。mode=ideas（旧リンク mode=retakes）の3曲は曲順とパスを照合し、選曲時の原曲用URL更新やライブ補正から分離。原曲と公開3曲のM4AはPWAのキャッシュ対象外。source=device のときだけ端末のチャプター付きMP3を読み込む。

@@ -1,6 +1,6 @@
-import { catalog } from "./session-source.mjs?v=4";
+import { catalog } from "./session-source.mjs?v=5";
 import { parts, versions, openPack, localPack } from "./session-media.mjs?v=4";
-import { createPlayer } from "./session-player.mjs?v=4";
+import { createPlayer } from "./session-player.mjs?v=5";
 import { freshMix, audible } from "./session-mixer.mjs?v=4";
 import { duration, styles } from "./session-score.mjs?v=3";
 
@@ -31,7 +31,7 @@ export async function mountSession(slot) {
   const panel = byId("br-stage");
   panel.hidden = false;
   byId("br-subtitle").textContent = "ARCB · 4つの音と新曲";
-  byId("br-boot-status").textContent = "release v477 · 4つの音";
+  byId("br-boot-status").textContent = "release v478 · 4つの音";
   const query = new URLSearchParams(location.search);
   const selector = el("song"),
     play = el("play"),

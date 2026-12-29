@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+2026-12-29　共通PWA hazama-fm-v478、band-room.js?v=br-308、band-room.css?v=br-120、audio/premix-preview.mjs?v=41、audio/band-album.mjs?v=5、audio/premix-player.mjs?v=6。原曲アルバム → リテイク → 遊び検討とタブで移動。原曲とリテイクは同じ7曲で、3曲目が「I got a feeling」と表示される。遊び検討は満ち潮とVirtual ARCBのBが2曲。再生前に音が出ないことも確認する。
+
 2026-12-29　共通PWA hazama-fm-v477、band-room.js?v=br-307、band-room.css?v=br-120、audio/premix-preview.mjs?v=40、audio/band-album.mjs?v=4、audio/premix-player.mjs?v=6。「原曲アルバム」「リテイク」「遊び検討」を順に開く。最後の3曲は満ち潮 → Let It Turn Red → First Ferry。2曲目と3曲目にBの表示があり、最後で止まること。端末保存の旧版を保持したまま制作版03を選べるか確認する。新曲の演奏番号とBがメモとWAVに残ることも確認する。
 
 2026-12-29　共通PWA hazama-fm-v476、band-room.js?v=br-306、band-room.css?v=br-120、audio/premix-preview.mjs?v=39、audio/band-album.mjs?v=3、audio/premix-player.mjs?v=5。ドラム＋ベースを選び、ソロのまま録音と再合成を切り替える。ギターと歌の音源、聴取位置がそのままかを確認。ファイルの版番号、メモ、旧版への切り替えも確認する。「リテイク」でAI再現の手動開始、曲送り、最後の曲での停止、再生時に原音ミックスを取得しないことを確認。新しい端末で「遊び検討」を開き、ファイルの選択なしに3曲が並ぶこと。手動で1曲目の1:45へ飛び、先頭からの連続再生、3曲目での停止、元の7曲との分離を確認。端末内の検討盤を開いて戻っても3曲。公開3曲と原曲のM4AをPWAのキャッシュに入れない。

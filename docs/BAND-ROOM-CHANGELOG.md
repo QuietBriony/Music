@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v477 compact)
+# Band Room - Changelog (v65 -> v478 compact)
+
+## v478 — 2026-12-29
+
+「リテイク」と「4つの音と新曲」の3曲目の表記を、原曲アルバムの「I got a feeling」に揃えました。曲順と演奏はそのままです。「遊び検討」は満ち潮、Let It Turn Red、First Ferry の順で、後ろの2曲がBです。共通PWA hazama-fm-v478。
 
 ## v477 — 2026-12-29
 
@@ -261,7 +265,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v477. Latest Band Room runtime change: v477 (take B on the two Virtual ARCB tracks and new trio grooves). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v478. Latest Band Room runtime change: v478 (consistent track titles across both Tabasco albums). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

@@ -5,7 +5,7 @@ import { loadPackTrack, loadTakes, readTone, parts, withVoice } from "./session-
 export const catalog = [
   ["tabasco", "TABASCO", 44.722, 136, 31.3, -6.72, -7.05, [-5.9, -5.9, -5.9]],
   ["hey", "Hey", 304.927, 123, 72, -5.05, -5.28, [-4.18, -4.18, -4.18, -4.18]],
-  ["i-got-a-feeling", "I Got a Feeling", 368.718, 117, 96.56, -6.67, -6.88, [-5.88, -5.88, -5.88, -5.88]],
+  ["i-got-a-feeling", "I got a feeling", 368.718, 117, 96.56, -6.67, -6.88, [-5.88, -5.88, -5.88, -5.88]],
   ["under-the-moon", "Under the Moon", 313.313, 161, 172, -4.35, -4.46, [-2.87, -2.78, -3.9, -2.62]],
   ["electric-sheep", "Electric Sheep", 150.073, 129, 66, -7.47, -7.63, [-5.77, -5.78, -5.46]],
   ["human-fly", "Human Fly", 239.491, 117, 67.07, -7.19, -7.31, [-6.33, -6.33, -6.33, -6.33]],

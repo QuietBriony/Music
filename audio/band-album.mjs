@@ -44,7 +44,7 @@ export async function mountAlbum({ ideas, ai, query, selectSong, restore, setPro
   const published = ideas && !local;
   // Align displayed release lengths with the record. Do not round the seek clock.
   const lengthLabel = seconds => time(published ? Math.round(seconds) : seconds);
-  const aiRoom = ai ? await import("./ai-album.mjs?v=3") : null;
+  const aiRoom = ai ? await import("./ai-album.mjs?v=4") : null;
   const play = $("br-premix-play"), seek = $("br-premix-seek"), volume = $("br-premix-volume");
   const media = $("br-premix-audio"), mastering = $("br-premix-mastering"), stop = $("br-premix-stop");
   const prev = $("br-premix-prev"), next = $("br-premix-next"), list = $("album-list");

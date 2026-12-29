@@ -65,8 +65,11 @@ try {
 // AI is a fixed album of the same seven songs. No audio work happens until
 // play, changing songs cancels pending work, and a stale end cannot advance.
 {
-  assert.deepEqual(aiTracks.map(t => t.id),
-    [...proof.files].sort((a,b) => a.track - b.track).map(s => s.song_id));
+  assert.deepEqual(
+    aiTracks.map(({ track, id, title }) => [track, id, title]),
+    [...proof.files].sort((a, b) => a.track - b.track).map(s => [s.track, s.song_id, s.title]),
+    "The retake album should match every title, number and song in the original album"
+  );
   const engines = [], ended = [];
   const player = createAIAlbumPlayer({
     onChange() {}, onEnded: id => ended.push(id),
