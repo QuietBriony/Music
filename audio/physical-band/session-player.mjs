@@ -53,6 +53,7 @@ export function createPlayer({ song, mix, context, notify, reader = sourceFor })
     state = "idle",
     serial = 0,
     loop = null,
+    excerpt = null,
     timer,
     clock;
   const decoded = new Map();
@@ -63,7 +64,7 @@ export function createPlayer({ song, mix, context, notify, reader = sourceFor })
     if (state !== "playing") return position;
     const t = clock.offset + Math.max(0, context.currentTime - clock.at);
     if (loop && t >= loop.end) return loop.start + ((t - loop.end) % (loop.end - loop.start));
-    return Math.min(song.seconds, t);
+    return Math.min(excerpt?.end ?? song.seconds, t);
   }
   function report(text = "") {
     if (!disposed) notify({ state, position: now(), loop, text });
@@ -99,7 +100,7 @@ export function createPlayer({ song, mix, context, notify, reader = sourceFor })
   }
   async function start() {
     if (disposed) return;
-    if (position >= song.seconds - 0.03) position = 0;
+    if (position >= (excerpt?.end ?? song.seconds) - 0.03) position = excerpt?.start ?? 0;
     if (loop && (position < loop.start || position > loop.end - 0.03)) position = loop.start;
     const id = ++serial;
     state = "loading";
@@ -123,7 +124,7 @@ export function createPlayer({ song, mix, context, notify, reader = sourceFor })
         from = position,
         first = true,
         fadeIn = 0.012;
-      const end = loop?.end ?? song.seconds;
+      const end = loop?.end ?? excerpt?.end ?? song.seconds;
       async function plan() {
         if (!current()) return;
         try {
@@ -190,6 +191,7 @@ export function createPlayer({ song, mix, context, notify, reader = sourceFor })
     if (!Number.isFinite(t) || disposed) return;
     const play = state === "playing" || state === "loading";
     pause();
+    if (excerpt) loop = excerpt = null;
     position = Math.max(0, Math.min(t, song.seconds));
     if (loop && (position < loop.start || position >= loop.end)) loop = null;
     report();
@@ -198,6 +200,7 @@ export function createPlayer({ song, mix, context, notify, reader = sourceFor })
   function repeat() {
     const play = state === "playing" || state === "loading";
     pause();
+    excerpt = null;
     if (loop) loop = null;
     else {
       position = Math.min(position, Math.max(0, song.seconds - 12));
@@ -209,6 +212,18 @@ export function createPlayer({ song, mix, context, notify, reader = sourceFor })
   return {
     now,
     repeat,
+    // Select a bounded phrase without starting audio. The normal seek and
+    // repeat controls always return to the whole track.
+    cueExcerpt({ start, end }, repeat = false) {
+      if (disposed || !Number.isFinite(start) || !Number.isFinite(end) ||
+          start < 0 || end > song.seconds || end - start < 0.25) return false;
+      pause();
+      position = start;
+      excerpt = { start, end };
+      loop = repeat ? excerpt : null;
+      report();
+      return true;
+    },
     seek,
     pause,
     get canExport() {

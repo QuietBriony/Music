@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+2026-12-31　共通PWA hazama-fm-v482、band-room.js?v=br-312、band-room.css?v=br-122、audio/premix-preview.mjs?v=45。[月下](../band-room.html?mode=karaoke)で、選曲時の無音、同じ行の歌声と伴奏、反復解除、末尾の停止、メモの復元、リンクに入力が含まれないことを確認する。実機で歌い出しと分離の残りを聴く。
+
 2026-12-30　共通PWA hazama-fm-v481、band-room.js?v=br-311、band-room.css?v=br-121、audio/premix-preview.mjs?v=44。 「遊び検討」で「セッション」が04を選び、05、06の順で再生して最後で停止すること。01のギターブレイクと端末内の検討盤への切り替えも確認。
 
 2026-12-29　共通PWA hazama-fm-v480、band-room.js?v=br-310、band-room.css?v=br-121、audio/premix-preview.mjs?v=43。「＋ 新曲」と手元の制作版04の新曲で再生して「12秒反復」→「ドラム＋ベース」→ベースをBへ。位置と響きが保たれ、感想に設定が入る。制作版03に戻しても消音が残らず、ファイル選択のみでは再生しない。WAVの保存は「＋ 新曲」だけ。
