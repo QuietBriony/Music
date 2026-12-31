@@ -7,7 +7,8 @@
   // Older links to the collection of experiments used mode=retakes.
   const ideas = mode === "ideas" || mode === "retakes";
   const original = band === "tabasco" && !p.has("safe") && !p.has("mix") &&
-    (ideas || mode === "remake" || mode === "original" || (!mode && !location.hash));
+    (ideas || mode === "remake" || mode === "karaoke" || mode === "original" || (!mode && !location.hash));
+  if (original && mode === "karaoke") document.documentElement.dataset.brAlbum = "karaoke";
   if (original && ideas) document.documentElement.dataset.brAlbum = "ideas";
   if (original && mode === "remake") document.documentElement.dataset.brAlbum = "ai";
   const stage = band === "tabasco" && mode === "stage" && !p.has("safe") && !p.has("mix");

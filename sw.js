@@ -7,7 +7,7 @@
    - Bypasses Range requests (audio streams) and non-GET.
 ========================================================= */
 
-const VERSION = "hazama-fm-v481";
+const VERSION = "hazama-fm-v482";
 const CACHE_PREFIX = "hazama-fm-";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
@@ -31,8 +31,8 @@ const PRECACHE_URLS = [
   "lyric-lab.js?v=notebook-9",
   "lyric-notebook-model.js?v=notebook-4",
   "band-room.html",
-  "band-room.css?v=br-121",
-  "band-room.js?v=br-311",
+  "band-room.css?v=br-122",
+  "band-room.js?v=br-312",
   "audio/acid-live-state.mjs?v=4",
   "audio/acid-live.mjs?v=4",
   "audio/acid-live-panel.mjs?v=5",
@@ -47,16 +47,19 @@ const PRECACHE_URLS = [
   "audio/dub-arrangement.js?v=4",
   "audio/dub-mix.js?v=8",
   "audio/stem-live-mix.js?v=10",
-  "audio/premix-entry.js?v=4",
-  "audio/premix-preview.mjs?v=44",
+  "audio/premix-entry.js?v=5",
+  "audio/karaoke.mjs?v=1",
+  "audio/karaoke-sheet.mjs?v=1",
+  "audio/karaoke-cues.mjs?v=1",
+  "audio/premix-preview.mjs?v=45",
   "audio/premix-player.mjs?v=8",
-  "audio/band-album.mjs?v=8",
-  "audio/ai-album.mjs?v=5",
+  "audio/band-album.mjs?v=9",
+  "audio/ai-album.mjs?v=6",
   "audio/retake-chapters.mjs?v=1",
   "audio/premix-mastering.mjs?v=1",
   "presets/tabasco-premix/provenance.json",
   "presets/arcb-retakes/provenance.json?v=4",
-  "audio/physical-band/session-panel.mjs?v=9",
+  "audio/physical-band/session-panel.mjs?v=10",
   "audio/physical-band/session-media.mjs?v=5",
   "audio/physical-band/session-source.mjs?v=6",
   "audio/physical-band/session-synthesis.mjs?v=2",
@@ -68,7 +71,7 @@ const PRECACHE_URLS = [
   "audio/physical-band/session-strings.mjs?v=2",
   "audio/physical-band/session-worker.mjs?v=4",
   "audio/physical-band/session-mixer.mjs?v=5",
-  "audio/physical-band/session-player.mjs?v=6",
+  "audio/physical-band/session-player.mjs?v=7",
   "audio/physical-band/preview.mjs?v=5",
   "audio/physical-band/guitar-audition.mjs?v=2",
   "audio/physical-band/electric-string.mjs?v=1",
@@ -117,6 +120,7 @@ const PRECACHE_URLS = [
   "docs/tabasco-lyrics-draft.md",
   "docs/tabasco-lyrics-burroughs.md",
   "docs/tabasco-lyrics-final.md",
+  "docs/tabasco-lyrics-timed.json",
   "docs/BAND-ROOM-MANUAL.md",
   "docs/BAND-ROOM-CHANGELOG.md",
   "docs/BAND-ROOM-USAGE.md",
