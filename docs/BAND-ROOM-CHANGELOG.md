@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v483 compact)
+# Band Room - Changelog (v65 -> v484 compact)
+
+## v484 — 2026-12-31
+
+[カラオケ](../band-room.html?mode=karaoke)の5曲で、歌・ギター・ベース・ドラムを一つずつ抜けます。録り直しの希望と一行ずつの英詞の修正案を、確認後に管理者へ送れます。自分用の判断とメモは送信対象外です。共通PWA hazama-fm-v484、band-room.js?v=br-314、band-room.css?v=br-124、audio/premix-preview.mjs?v=47。
 
 ## v483 — 2026-12-31
 
@@ -285,7 +289,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v483. Latest Band Room runtime change: v483 (approved bass performance mix and listening cues on track 07). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v484. Latest Band Room runtime change: v484 (karaoke part selection, retake requests and lyric proposals). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

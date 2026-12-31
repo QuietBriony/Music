@@ -2,6 +2,8 @@ import { createPlayer } from "./physical-band/session-player.mjs?v=7";
 import { loadTakes } from "./physical-band/session-media.mjs?v=5";
 import { freshMix } from "./physical-band/session-mixer.mjs?v=5";
 import { clock, frame, excerpt, link, marks, notebook, openSelection, sheet, songs, hasNote, singingText, noteText } from "./karaoke-sheet.mjs?v=1";
+import { partNames } from "./karaoke-requests.mjs?v=1";
+import { bindInbox } from "./karaoke-inbox.mjs?v=1";
 
 // Read only the existing separated tracks. No need to load the premix, start
 // the synthesis worker, open a microphone or persist any audio.
@@ -15,12 +17,12 @@ export async function takeReader(song, signal, progress) {
   };
 }
 
-export function backing(song, withVoice, volume) {
+export function backing(song, includePart, volume, part = "voice") {
   const mix = freshMix(song);
   mix.view = "mix";
   mix.volume = volume;
   song.parts.forEach((key,i) => {
-    mix.parts[key] = { source:"take", db:song.trims[i], muted:key === "voice" && !withVoice };
+    mix.parts[key] = { source:"take", db:song.trims[i], muted:key === part && !includePart };
   });
   return mix;
 }
@@ -47,9 +49,12 @@ export async function mountKaraoke(query) {
   const notes = notebook(() => localStorage);
   const initial = openSelection(query);
   let index, song, lines, row, point = 0;
-  let ctx, player, sample = null, loop = false, vocal = false, dragging = false, raf = 0;
+  let ctx, player, sample = null, loop = false, included = false, dragging = false, raf = 0;
+  let part = "voice";
+  const choices = document.querySelectorAll("#br-karaoke [data-sing-part]");
   let lastLine, temporary = false;
   const volume = () => Number(el("volume").value) / 100;
+  const mix = () => backing(song,included,volume(),part);
   const busy = () => player?.state === "playing" || player?.state === "loading";
   const live = () => player ? player.now() : point;
   const lyric = line => line ? singingText(line,notes.get(song,line),el("revised").checked) : "";
@@ -63,7 +68,7 @@ export async function mountKaraoke(query) {
       put("progress",clock(t) + " / " + clock(song.seconds));
     }
     put("tag", f.tag);
-    put("mix",vocal ? "歌声あり" : "伴奏");
+    put("mix",included ? "全パート" : partNames[part]+"抜き");
     if (f.index !== lastLine) {
       lastLine = f.index;
       put("live", f.index < 0 ? "♪" : lyric(lines[f.index]));
@@ -76,12 +81,21 @@ export async function mountKaraoke(query) {
     paint();
     if (player?.state === "playing") raf = requestAnimationFrame(update);
   }
-  function voice(value) {
-    vocal = value;
-    player?.set(backing(song,vocal,volume()));
-    put("voice",vocal ? "歌声を消す" : "歌声を入れる");
-    pressed("voice",vocal);
+  function include(value) {
+    included = value;
+    player?.set(mix());
+    const name = part === "voice" ? "歌声" : partNames[part];
+    put("voice",name + (included ? "を消す" : "を入れる"));
+    pressed("voice",included);
     paint();
+  }
+  function choosePart(key) {
+    if (!song.parts.includes(key)) return;
+    part = key;
+    for (const button of choices) button.setAttribute("aria-pressed",String(button.dataset.singPart === key));
+    if (sample) sample.priorIncluded = false;
+    include(false);
+    status();
   }
   function status(text = "") {
     const running = busy();
@@ -90,9 +104,11 @@ export async function mountKaraoke(query) {
     put("play", loading ? "読み込みを中止" : running ? "一時停止" : end && !sample ? "最初から再生" : sample ? "曲に戻る" : live() > 0 ? "ここから再生" : "曲を再生");
     put("status", text || (sample ? (end ? "この区間を聴き終えました。" : running ? "区間を再生中" : "区間を一時停止中")
       : end ? "曲の終わりです。" : running ? "再生中" : "「"+el("play").textContent+"」で始められます。"));
-    for (const [id,withVoice] of [["listen",true],["minus",false]]) {
-      const on = running && sample?.row === row && vocal === withVoice;
-      put(id, on ? "区間を止める" : withVoice ? "歌声ありで聴く" : "伴奏で歌う");
+    const full = part === "voice" ? "歌声ありで聴く" : "全パートで聴く";
+    const minus = part === "voice" ? "伴奏で歌う" : partNames[part]+"抜き";
+    for (const [id,withPart] of [["listen",true],["minus",false]]) {
+      const on = running && sample?.row === row && included === withPart;
+      put(id, on ? "区間を止める" : withPart ? full : minus);
       pressed(id, on);
     }
     put("sample-info",sample && running ? clock(sample.start) + " 〜 " + clock(sample.end) + (loop ? " を反復中" : " を再生中")
@@ -102,7 +118,7 @@ export async function mountKaraoke(query) {
     if (player) return true;
     try {
       ctx ||= new (window.AudioContext || window.webkitAudioContext)();
-      const engine = createPlayer({ song, mix:backing(song,vocal,volume()), context:ctx, reader:takeReader,
+      const engine = createPlayer({ song, mix:mix(), context:ctx, reader:takeReader,
         notify(event) {
           if (engine !== player) return;
           cancelAnimationFrame(raf);
@@ -131,10 +147,10 @@ export async function mountKaraoke(query) {
   }
 
   function go(t) {
-    const restore = sample?.priorVoice ?? vocal;
+    const restore = sample?.priorIncluded ?? included;
     sample = null;
     point = t;
-    voice(restore);
+    include(restore);
     player?.seek(t);
     paint();
     status();
@@ -149,18 +165,18 @@ export async function mountKaraoke(query) {
     exitSample();
     if (ready()) player.toggle();
   }
-  function audition(bounds, withVoice, target = row) {
+  function audition(bounds, withPart, target = row) {
     if (!ready()) return;
     const resume = sample?.resume ?? live();
-    const priorVoice = sample?.priorVoice ?? vocal;
+    const priorIncluded = sample?.priorIncluded ?? included;
     if (!player.cueExcerpt(bounds,loop)) return;
-    sample = { ...bounds, row:target, resume, priorVoice };
-    voice(withVoice);
+    sample = { ...bounds, row:target, resume, priorIncluded };
+    include(withPart);
     player.toggle();
   }
-  function listen(withVoice) {
-    if (sample?.row === row && busy() && vocal === withVoice) { exitSample(); return; }
-    audition(excerpt(song,lines[row]),withVoice);
+  function listen(withPart) {
+    if (sample?.row === row && busy() && included === withPart) { exitSample(); return; }
+    audition(excerpt(song,lines[row]),withPart);
   }
 
   function updateProgress() {
@@ -224,7 +240,7 @@ export async function mountKaraoke(query) {
       button.onclick = () => audition(excerpt(song,{ start:take.t, end:take.t+3.5 }), true, -1);
       return button;
     }));
-    voice(false);
+    include(false);
     selectLine(startRow,startRow > 0);
   }
   function edit() {
@@ -261,9 +277,10 @@ export async function mountKaraoke(query) {
   el("prev").onclick = () => selectSong(index-1);
   el("next").onclick = () => selectSong(index+1);
   el("play").onclick = play;
-  el("voice").onclick = () => { voice(!vocal); status(); };
+  for (const button of choices) button.onclick = () => choosePart(button.dataset.singPart);
+  el("voice").onclick = () => { include(!included); status(); };
   el("start").onclick = () => { player?.pause(); go(0); };
-  el("volume").oninput = () => player?.set(backing(song,vocal,volume()));
+  el("volume").oninput = () => player?.set(mix());
   el("seek").oninput = e => {
     dragging = true;
     put("progress",clock(Number(e.target.value))+" / "+clock(song.seconds));
@@ -297,7 +314,7 @@ export async function mountKaraoke(query) {
   el("loop").onclick = () => {
     loop = !loop;
     pressed("loop",loop);
-    if (sample && busy()) audition({start:sample.start,end:sample.end},vocal,sample.row);
+    if (sample && busy()) audition({start:sample.start,end:sample.end},included,sample.row);
     else status();
   };
   el("english").oninput = el("memo").oninput = el("mark").onchange = edit;
@@ -316,6 +333,20 @@ export async function mountKaraoke(query) {
   document.addEventListener("visibilitychange",() => { if (document.hidden) pause(); });
   window.addEventListener("pagehide",pause);
   selectSong(initial.index, initial.line);
+  // The operator can reopen a part and an exact position without autoplay.
+  if (query.get("song") === song.id && song.parts.includes(query.get("part"))) {
+    choosePart(query.get("part"));
+    const at = query.get("at");
+    if (/^\d{1,3}$/.test(at) && Number(at) < song.seconds) {
+      go(Number(at));
+      const active = frame(lines,Number(at)).index;
+      selectLine(active < 0 ? lines.length - 1 : active,false);
+    }
+  }
+  bindInbox(el, () => ({
+    song:song.id, title:song.title, part, position:clock(live()),
+    line:row+1, atMs:Math.round(lines[row].start*1000)
+  }));
   el("error").hidden = true;
   el("grid").hidden = false;
 }
