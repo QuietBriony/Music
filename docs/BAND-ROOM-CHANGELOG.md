@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v482 compact)
+# Band Room - Changelog (v65 -> v483 compact)
+
+## v483 — 2026-12-31
+
+Band Room「遊び検討」に07「生ベースに返す｜小石」を追加しました。録音したベースにドラムとクリーンギターで応える、歌なしの2分16秒です。「生ベース・小石」で直接再生し、曲中の4か所へ移動できます。共通PWA hazama-fm-v483、band-room.js?v=br-313、band-room.css?v=br-123、audio/premix-preview.mjs?v=46。
 
 ## v482 — 2026-12-31
 
@@ -281,7 +285,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v482. Latest Band Room runtime change: v482 (five-song karaoke with per-line practice and local lyric review). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v483. Latest Band Room runtime change: v483 (approved bass performance mix and listening cues on track 07). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

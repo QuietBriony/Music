@@ -4,7 +4,7 @@ export { PREMIX_GAIN_DB, PREMIX_GAIN } from "./premix-mastering.mjs?v=1";
 
 // Keep the published review set separate from both the live masters and device files.
 export const RETAKE_IDS = Object.freeze(["high-water", "let-it-turn-red", "first-ferry",
-  "bass-reply", "night-steps", "pocket-dub"]);
+  "bass-reply", "night-steps", "pocket-dub", "koishi"]);
 export function retakePath(id) {
   return RETAKE_IDS.includes(id) ? "presets/arcb-retakes/" + id + ".m4a" : null;
 }
@@ -17,7 +17,8 @@ const revisions = Object.freeze({
   "first-ferry": "077f732dba2e",
   "bass-reply": "2fe489dbf58f",
   "night-steps": "4e85e9c3e62d",
-  "pocket-dub": "5c094ce43558"
+  "pocket-dub": "5c094ce43558",
+  "koishi": "67d4950f2ae8"
 });
 export function streamRevision(id) {
   return Object.hasOwn(revisions, id) ? revisions[id] : null;

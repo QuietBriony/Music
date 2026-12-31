@@ -1,5 +1,7 @@
 # Codex CLI Handoff — Music Stack
 
+2026-12-31　共通PWA hazama-fm-v483、band-room.js?v=br-313、band-room.css?v=br-123、audio/premix-preview.mjs?v=46。Band Room「遊び検討」に07「生ベースに返す｜小石」を追加しました。録音したベースにドラムとクリーンギターで応える、歌なしの2分16秒です。「セッション」は04から、[小石](../band-room.html?mode=ideas&song=koishi)は07から。曲のリンクを開いた時点では無音です。
+
 2026-12-31　共通PWA hazama-fm-v482、band-room.js?v=br-312、band-room.css?v=br-122、audio/premix-preview.mjs?v=45。Band Roomの「カラオケ」は月下から5曲。公開済みの英詞案を261の歌唱位置に割り当て、録音の自動聞き取りと別に表示します。選んだ行の歌声と伴奏を聴き比べ、英詞の修正案と要望を端末内に記録できます。 曲と行だけを渡す例は[月下の1行目](../band-room.html?mode=karaoke&song=under-the-moon&line=1)。
 
 2026-12-29 練習PWA v61。初回のオフライン保存が途中で失敗した場合、「更新を確認」や通信の復帰で保存をやり直します。練習画面を読み直さず、作業中の位置を維持します。保存中の二重開始と再試行の繰り返しを防ぎ、内蔵ファイルがそろったときだけ準備完了を表示します。曲・歌詞の追加はありません。

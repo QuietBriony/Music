@@ -4,10 +4,10 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Band Room — Air Rock Connect Box</title>
-<meta name="description" content="ARCB「Tabasco」のライブ原音を全7曲、曲順に連続再生。「カラオケ」は月下から5曲。歌声と伴奏を一行ずつ聴き比べて英詞を見直せます。「リテイク」は同じ7曲のAI再現。「遊び検討」では「いいねのうた（満ち潮）」から全6曲を連続再生。「セッション」からは歌やベースに伴奏が応える「Bass Reply」を聴けます。" />
+<meta name="description" content="ARCB「Tabasco」のライブ原音を全7曲、曲順に連続再生。「カラオケ」は月下から5曲。歌声と伴奏を一行ずつ聴き比べて英詞を見直せます。「リテイク」は同じ7曲のAI再現。「遊び検討」では「いいねのうた（満ち潮）」から全7曲。録音したベースにドラムとギターで応える「生ベースに返す｜小石」も聴けます。" />
 
 <script src="audio/premix-entry.js?v=5"></script>
-<link rel="stylesheet" href="band-room.css?v=br-122" />
+<link rel="stylesheet" href="band-room.css?v=br-123" />
 <link rel="manifest" href="manifest-band-room.webmanifest?v=br-icon-1" />
 <link rel="icon" href="icons/band-room-96.png" />
 <link rel="apple-touch-icon" href="icons/band-room-apple-touch-icon.png" />
@@ -21,7 +21,7 @@
 <template id="br-practice-runtime">
   <script src="https://unpkg.com/tone@14.8.49/build/Tone.js"></script>
   <script src="audio/audio-safety.js?v=br-68"></script>
-  <script src="band-room.js?v=br-312"></script>
+  <script src="band-room.js?v=br-313"></script>
 </template>
 <script>
   if (document.documentElement.dataset.brSurface === "practice") {
@@ -44,7 +44,7 @@
 <script src="audio/dub-mix.js?v=8" defer></script>
 <link rel="modulepreload" href="audio/acid-live-fx.mjs?v=2" />
 <script src="audio/stem-live-mix.js?v=10" defer></script>
-<script type="module" src="audio/premix-preview.mjs?v=45"></script>
+<script type="module" src="audio/premix-preview.mjs?v=46"></script>
 <script type="module" src="audio/physical-band/preview.mjs?v=5"></script>
 <script type="module" src="audio/physical-band/guitar-audition-preview.mjs?v=2"></script>
 <script type="module" src="audio/physical-band/rhythm-preview.mjs?v=2"></script>
@@ -387,7 +387,7 @@
           </section>
         </div>
       </section>
-      <a id="album-tab-back" href="band-room.html?mode=ideas" hidden>← 遊び検討の6曲に戻る</a>
+      <a id="album-tab-back" href="band-room.html?mode=ideas" hidden>← 遊び検討の7曲に戻る</a>
       <div class="album-grid">
         <div class="album-side">
           <div class="album-sleeve">
@@ -420,6 +420,15 @@
               <span id="album-up-next"></span>
             </div>
             <p id="br-premix-status" role="status" aria-live="polite">曲一覧を準備しています…</p>
+            <section id="koishi-notes" aria-label="小石の聴きどころ" hidden>
+              <p>録音した生ベースの刻みにドラムが応え、合間にクリーンギターが入ります。歌なしの一曲です。</p>
+              <div role="group" aria-label="聴きたいところから再生">
+                <button type="button" data-second="31"><time datetime="PT31S">0:31</time>低いリフ</button>
+                <button type="button" data-second="63"><time datetime="PT1M3S">1:03</time>弦の余韻</button>
+                <button type="button" data-second="79"><time datetime="PT1M19S">1:19</time>ドラムの返し</button>
+                <button type="button" data-second="110"><time datetime="PT1M50S">1:50</time>冒頭の再登場</button>
+              </div>
+            </section>
           </div>
           <div id="album-import" hidden>
             <p id="album-message" role="status"></p>

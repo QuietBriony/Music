@@ -1,9 +1,9 @@
 {
-  "version": 4,
+  "version": 5,
   "album": "ARCB 遊び検討",
-  "owner_approval": "2026-12-29: the owner approved replacing track 01 in Band Room with the smoother intro of いいねのうた（満ち潮）. The guitar break at 1:45 and performance B of Let It Turn Red and First Ferry are unchanged. The owner also approved publishing the three finished session mixes Bass Reply, Night Steps and Pocket Dub in Band Room on 2026-12-29.",
-  "source_role": "Original music. Let It Turn Red is the backing track without the pitch guide. Bass Reply demonstrates the response to synthetic guide parts. Night Steps and Pocket Dub are complete arrangements. No separate parts, original session recordings or alternate takes are included.",
-  "processing": "48 kHz stereo AAC-LC. Tracks 01–03 retain the original 256 kbps encodes and both Virtual ARCB B performances. Tracks 04–06 are level-matched to the first three and encoded individually for streaming.",
+  "owner_approval": "2026-12-29: the owner approved replacing track 01 in Band Room with the smoother intro of いいねのうた（満ち潮）. The guitar break at 1:45 and performance B of Let It Turn Red and First Ferry are unchanged. The owner also approved publishing the three finished session mixes Bass Reply, Night Steps and Pocket Dub in Band Room on 2026-12-29. On 2026-12-31 the owner approved public release of the finished mix of 生ベースに返す｜小石 as track 07 only. No source recordings, stems or alternate versions are included.",
+  "source_role": "Original music. Let It Turn Red is the backing track without the pitch guide. Bass Reply demonstrates the response to synthetic guide parts. Night Steps and Pocket Dub are complete arrangements. No separate parts, original session recordings or alternate takes are included. Track 07 is an original instrumental with the owner’s recorded electric bass, newly arranged drums and clean guitar. The accompaniment follows the recorded performance. This is a fixed mix.",
+  "processing": "48 kHz stereo AAC-LC. Tracks 01–03 retain the original 256 kbps encodes and both Virtual ARCB B performances. Tracks 04–06 are level-matched to the first three and encoded individually for streaming. Track 07 uses 48 kHz stereo AAC-LC, 2 min 16 s, approximately −14.7 LUFS.",
   "files": [
     {
       "track": "01",
@@ -66,6 +66,16 @@
       "duration_s": 1074.855,
       "sha256": "5c094ce43558b5dd39159968aef4f9bc2e6cfa8dc121ddaad2baafe9da261254",
       "bytes": 25426273
+    },
+    {
+      "track": "07",
+      "song_id": "koishi",
+      "title": "生ベースに返す｜小石",
+      "group": "セッション",
+      "path": "presets/arcb-retakes/koishi.m4a",
+      "duration_s": 135.679833,
+      "sha256": "67d4950f2ae8f1be909e5dc2887c59302071eb616f19af75574933943c8a36da",
+      "bytes": 5016719
     }
   ]
 }
