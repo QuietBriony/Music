@@ -1,5 +1,7 @@
 # Codex CLI Handoff — Music Stack
 
+2026-12-31　共通PWA hazama-fm-v485、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=48。「カラオケ」と「遊び検討」に、iPhoneのボイスメモでの参加と新ネタの案内を追加しました。「いいねのうた」と「小石」を例に、鼻歌やリフから一緒に曲を作れることを伝えます。「録り直しの受付」は従来の4項目。新ネタの音声は直接受け渡し、サイトへアップロードしません。
+
 2026-12-31　共通PWA hazama-fm-v484、band-room.js?v=br-314、band-room.css?v=br-124、audio/premix-preview.mjs?v=47。[カラオケ](../band-room.html?mode=karaoke)の5曲で、歌・ギター・ベース・ドラムを一つずつ抜けます。録り直しの希望と一行ずつの英詞の修正案を、確認後に管理者へ送れます。公開は送信のみ。管理者はCloudflare D1の既存権限で専用表を確認します。[D1の手順](LYRIC-LAB-D1.md)を参照。
 
 2026-12-31　共通PWA hazama-fm-v483、band-room.js?v=br-313、band-room.css?v=br-123、audio/premix-preview.mjs?v=46。Band Room「遊び検討」に07「生ベースに返す｜小石」を追加しました。録音したベースにドラムとクリーンギターで応える、歌なしの2分16秒です。「セッション」は04から、[小石](../band-room.html?mode=ideas&song=koishi)は07から。曲のリンクを開いた時点では無音です。

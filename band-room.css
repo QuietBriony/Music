@@ -3530,6 +3530,16 @@ html[data-br-album="karaoke"] #br-premix > :not(.album-tabs, #br-karaoke) { disp
 }
 #br-karaoke .sing-live .sing-invite { margin-top:16px; }
 #br-karaoke .sing-invite button { flex:none; color:var(--sleeve); border-color:#f5ca8377; }
+#br-premix .arcb-ideas-note {
+  margin-top:18px; border-left:2px solid var(--sleeve); padding-left:14px;
+  color:var(--paper); text-align:left; font:14px/1.75 system-ui,sans-serif; text-wrap:pretty;
+}
+#br-premix .arcb-ideas-note h3 { margin:0; font-size:16px; letter-spacing:.02em; }
+#br-premix .arcb-ideas-note p { margin:5px 0 0; }
+#br-premix .arcb-ideas-note a {
+  color:var(--sleeve); font-weight:650; text-decoration:underline; text-underline-offset:.22em;
+}
+#br-premix .arcb-ideas-note a:focus-visible { outline:2px solid var(--sleeve); outline-offset:3px; }
 #sing-box {
   margin:auto; padding:0; width:min(440px,calc(100% - 24px)); max-width:100%;
   max-height:90vh; max-height:90dvh; overflow:auto; overscroll-behavior:contain;

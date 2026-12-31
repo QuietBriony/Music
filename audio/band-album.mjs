@@ -65,6 +65,7 @@ export async function mountAlbum({ ideas, ai, query, selectSong, restore, setPro
     $("album-count").textContent = local ? "この端末の検討盤" : ai ? "AI再現" : "新曲・アレンジ・セッション";
     $("album-master").hidden = true;
     $("album-device").hidden = !published;
+    $("album-ideas-note").hidden = !published;
     $("album-tab-back").hidden = !local;
   } else $("br-premix").after($("br-listening-mode"));
   tools.addEventListener("click", () => {

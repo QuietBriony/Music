@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+2026-12-31　共通PWA hazama-fm-v485、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=48。band-album.mjs?v=11は公開の「遊び検討」だけに参加案内を表示。カラオケからの曲別リンクでは再生を開始しません。
+
 2026-12-31　共通PWA hazama-fm-v484、band-room.js?v=br-314、band-room.css?v=br-124、audio/premix-preview.mjs?v=47。カラオケの既存4パートのミュートを切り替えます。karaoke.mjs?v=2、karaoke-inbox.mjs?v=1、karaoke-requests.mjs?v=1。明示的な送信だけが /api/arcb-requests を通り、D1の専用表へ入ります。API応答はPWAに保存しません。
 
 2026-12-31　共通PWA hazama-fm-v483、band-room.js?v=br-313、band-room.css?v=br-123、audio/premix-preview.mjs?v=46。遊び検討の配信記録はv5、band-album.mjs?v=10、premix-player.mjs?v=9。07「生ベースに返す｜小石」は完成ミックスを再生します。入力や録音の開始、リアルタイム生成はありません。
