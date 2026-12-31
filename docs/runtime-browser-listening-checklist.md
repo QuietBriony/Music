@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+2026-12-31　共通PWA hazama-fm-v483、band-room.js?v=br-313、band-room.css?v=br-123、audio/premix-preview.mjs?v=46。[小石](../band-room.html?mode=ideas&song=koishi)を開いて無音の07を確認。再生後に0:31、1:03、1:19、1:50を選び、最後で停止すること。「セッション」で04、06の末尾で07に進むこと。手元の検討盤と原曲には小石の操作を出さない。
+
 2026-12-31　共通PWA hazama-fm-v482、band-room.js?v=br-312、band-room.css?v=br-122、audio/premix-preview.mjs?v=45。[月下](../band-room.html?mode=karaoke)で、選曲時の無音、同じ行の歌声と伴奏、反復解除、末尾の停止、メモの復元、リンクに入力が含まれないことを確認する。実機で歌い出しと分離の残りを聴く。
 
 2026-12-30　共通PWA hazama-fm-v481、band-room.js?v=br-311、band-room.css?v=br-121、audio/premix-preview.mjs?v=44。 「遊び検討」で「セッション」が04を選び、05、06の順で再生して最後で停止すること。01のギターブレイクと端末内の検討盤への切り替えも確認。

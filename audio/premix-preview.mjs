@@ -366,7 +366,7 @@ shareButton.addEventListener("click", async () => {
 if (document.documentElement.dataset.brSurface === "stage") {
   const slot = $("br-stage-slot");
   slot.hidden = false;
-  import("./physical-band/session-panel.mjs?v=10").then(m => m.mountSession(slot)).catch(() => {
+  import("./physical-band/session-panel.mjs?v=11").then(m => m.mountSession(slot)).catch(() => {
     slot.textContent = "4つの音を開けませんでした。「更新を確認」から再度お試しください。";
   });
 }
@@ -375,7 +375,7 @@ if (original && document.documentElement.dataset.brAlbum === "karaoke") {
   $("album-sing").setAttribute("aria-current","page");
   $("br-premix").setAttribute("aria-labelledby","sing-heading");
   $("br-karaoke").hidden = false;
-  $("br-boot-status").textContent = "release v482 · カラオケ";
+  $("br-boot-status").textContent = "release v483 · カラオケ";
   import("./karaoke.mjs?v=1").then(m => m.mountKaraoke(query)).catch(() => {
     $("sing-error").textContent = "歌詞を開けませんでした。接続を確認し、「更新を確認」からもう一度お試しください。";
   });
@@ -383,9 +383,9 @@ if (original && document.documentElement.dataset.brAlbum === "karaoke") {
   const album = document.documentElement.dataset.brAlbum;
   const ideas = album === "ideas", ai = album === "ai";
   const label = ai ? "リテイク · AI再現" : ideas ? "遊び検討" : "Tabasco · ライブ原音";
-  $("br-boot-status").textContent = album ? "release v482 · " + label : "release v482 · ライブ原音";
+  $("br-boot-status").textContent = album ? "release v483 · " + label : "release v483 · ライブ原音";
   $("br-subtitle").textContent = label;
-  import("./band-album.mjs?v=9").then(({ mountAlbum }) => mountAlbum({
+  import("./band-album.mjs?v=10").then(({ mountAlbum }) => mountAlbum({
     ideas, ai, query,
     selectSong(id) {
       navigation("tabasco", id, "original");

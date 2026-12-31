@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+2026-12-31　共通PWA hazama-fm-v483、band-room.js?v=br-313、band-room.css?v=br-123、audio/premix-preview.mjs?v=46。遊び検討の配信記録はv5、band-album.mjs?v=10、premix-player.mjs?v=9。07「生ベースに返す｜小石」は完成ミックスを再生します。入力や録音の開始、リアルタイム生成はありません。
+
 2026-12-31　共通PWA hazama-fm-v482、band-room.js?v=br-312、band-room.css?v=br-122、audio/premix-preview.mjs?v=45。カラオケは既存の4パートを同じ時計で再生し、歌声だけを切り替えます。session-playerのcueExcerptは再生せずに区間を指定し、通常のシークで全曲に戻ります。読み込む歌詞と音声は従来の公開ファイルです。
 
 2026-12-29 練習PWA v61。初回のオフライン保存が途中で失敗した場合、「更新を確認」や通信の復帰で保存をやり直します。練習画面を読み直さず、作業中の位置を維持します。保存中の二重開始と再試行の繰り返しを防ぎ、内蔵ファイルがそろったときだけ準備完了を表示します。曲・歌詞の追加はありません。

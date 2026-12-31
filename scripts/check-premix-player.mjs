@@ -32,25 +32,32 @@ for (const song of catalog) {
 }
 assert.equal(proof.files.reduce((n, f) => n + f.bytes, 0), 46658249);
 
-// A clean install must resolve only the six approved mixes without choosing a file.
+// A clean install must resolve only the seven approved mixes without choosing a file.
 const retakeManifest = "presets/arcb-retakes/provenance.json";
 const { version: releaseVersion, files: releaseFiles } = JSON.parse(readFileSync(retakeManifest, "utf8"));
-assert.equal(releaseVersion, 4);
+assert.equal(releaseVersion, 5);
 const previousFetch = globalThis.fetch;
 let reviewed;
 try {
   let files = releaseFiles, version = releaseVersion;
   globalThis.fetch = async url => {
-    assert.equal(url, retakeManifest + "?v=4");
+    assert.equal(url, retakeManifest + "?v=5");
     return { ok:true, json:async () => ({version, files}) };
   };
   reviewed = await publishedRetakes();
-  assert.deepEqual(reviewed.map(t => t.title), ["いいねのうた（満ち潮）","Let It Turn Red","First Ferry","Bass Reply","Night Steps","Pocket Dub"]);
-  assert.deepEqual(reviewed.map(t => t.track), ["01","02","03","04","05","06"]);
+  assert.deepEqual(reviewed.map(t => t.title), ["いいねのうた（満ち潮）","Let It Turn Red","First Ferry","Bass Reply","Night Steps","Pocket Dub","生ベースに返す｜小石"]);
+  assert.deepEqual(reviewed.map(t => t.track), ["01","02","03","04","05","06","07"]);
   assert.ok(reviewed.every(t => !catalog.some(song => song.id === t.id)));
-  assert.deepEqual(reviewed.map(t => t.take), [null, "B", "B", null, null, null]);
-  assert.deepEqual(reviewed.map(t => t.artist), ["88", "Virtual ARCB", "Virtual ARCB", "88", "88", "88"]);
-  assert.deepEqual(reviewed.map(t => t.group), ["いいねのうた","Virtual ARCB","Virtual ARCB","セッション","セッション","セッション"]);
+  assert.deepEqual(reviewed.map(t => t.take), [null, "B", "B", null, null, null, null]);
+  assert.deepEqual(reviewed.map(t => t.artist), ["88", "Virtual ARCB", "Virtual ARCB", "88", "88", "88", "88"]);
+  assert.deepEqual(reviewed.map(t => t.group), ["いいねのうた","Virtual ARCB","Virtual ARCB","セッション","セッション","セッション","セッション"]);
+  const koishi = reviewed.at(-1);
+  assert.equal(koishi.id, "koishi");
+  assert.equal(Math.round(koishi.duration), 136);
+  const notes = readFileSync("band-room.html", "utf8").split('id="koishi-notes"')[1].split("</section>")[0];
+  const seconds = Array.from(notes.matchAll(/data-second="(\d+)"/g), match => Number(match[1]));
+  assert.deepEqual(seconds, [31, 63, 79, 110]);
+  assert.ok(seconds.every(t => t > 0 && t < koishi.duration));
   for (const item of releaseFiles) {
     const bytes = readFileSync(item.path);
     assert.equal(bytes.length, item.bytes);
@@ -58,10 +65,12 @@ try {
     assert.equal(createHash("sha256").update(bytes).digest("hex"),item.sha256);
     assert.equal(bytes.toString("ascii",4,8),"ftyp");
   }
-  version = 3;
+  version = 4;
   await assert.rejects(publishedRetakes(), /catalog/);
   version = releaseVersion;
-  for (files of [releaseFiles.slice(0,3),
+  for (files of [releaseFiles.slice(0,3), releaseFiles.slice(0,6),
+      releaseFiles.map((s,i) => i === 6 ? {...s, song_id:"bass-reply"} : s),
+      releaseFiles.map((s,i) => i === 6 ? {...s, sha256:releaseFiles[3].sha256} : s),
       releaseFiles.map((s,i) => i === 3 ? {...s, take:"B"} : s),
       releaseFiles.map((s,i) => i === 4 ? {...s, group:"Virtual ARCB"} : s),
       releaseFiles.map((s,i) => i === 5 ? {...s, path:releaseFiles[4].path} : s), [...releaseFiles].reverse(),
@@ -315,6 +324,7 @@ for (const [url, expected] of [
   ["https://test/band-room.html?mode=remake", "original"],
   ["https://test/band-room.html?mode=remake&safe=1", "practice"],
   ["https://test/band-room.html?mode=ideas&band=hazama", "practice"],
+  ["https://test/band-room.html?mode=ideas&song=koishi", "original"],
   ["https://test/band-room.html?mode=retakes", "original"],
   ["https://test/band-room.html?mode=retakes&source=device", "original"],
   ["https://test/band-room.html?mode=stems", "practice"],
@@ -462,6 +472,11 @@ console.log("PASS: seven immutable original assets; routing, streaming lifecycle
       transport.seek(105);
       assert.equal(transport.snapshot().position,105);
     }
+    if (song.id === "koishi") {
+      transport.seek(79);
+      assert.equal(transport.snapshot().position, 79);
+      assert.equal(element.src, "", "Selecting the bass track or seeking cannot start a stream");
+    }
     await transport.play();
     const revision = releaseFiles.find(f => f.song_id === song.id).sha256.slice(0,12);
     const path = song.original_mix.url + "?v=" + revision;
@@ -503,4 +518,4 @@ console.log("PASS: seven immutable original assets; routing, streaming lifecycle
   await assert.rejects(readChapters(album(12000,11999)));
   await assert.rejects(readChapters(new Blob(["no chapter tag"])));
 }
-console.log("PASS: six approved mixes, separate AI and original albums, boundaries, cancellation, local-only playback and chapter validation");
+console.log("PASS: seven approved mixes, separate AI and original albums, boundaries, cancellation, local-only playback and chapter validation");

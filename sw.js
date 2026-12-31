@@ -7,7 +7,7 @@
    - Bypasses Range requests (audio streams) and non-GET.
 ========================================================= */
 
-const VERSION = "hazama-fm-v482";
+const VERSION = "hazama-fm-v483";
 const CACHE_PREFIX = "hazama-fm-";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
@@ -31,8 +31,8 @@ const PRECACHE_URLS = [
   "lyric-lab.js?v=notebook-9",
   "lyric-notebook-model.js?v=notebook-4",
   "band-room.html",
-  "band-room.css?v=br-122",
-  "band-room.js?v=br-312",
+  "band-room.css?v=br-123",
+  "band-room.js?v=br-313",
   "audio/acid-live-state.mjs?v=4",
   "audio/acid-live.mjs?v=4",
   "audio/acid-live-panel.mjs?v=5",
@@ -51,15 +51,15 @@ const PRECACHE_URLS = [
   "audio/karaoke.mjs?v=1",
   "audio/karaoke-sheet.mjs?v=1",
   "audio/karaoke-cues.mjs?v=1",
-  "audio/premix-preview.mjs?v=45",
-  "audio/premix-player.mjs?v=8",
-  "audio/band-album.mjs?v=9",
+  "audio/premix-preview.mjs?v=46",
+  "audio/premix-player.mjs?v=9",
+  "audio/band-album.mjs?v=10",
   "audio/ai-album.mjs?v=6",
   "audio/retake-chapters.mjs?v=1",
   "audio/premix-mastering.mjs?v=1",
   "presets/tabasco-premix/provenance.json",
-  "presets/arcb-retakes/provenance.json?v=4",
-  "audio/physical-band/session-panel.mjs?v=10",
+  "presets/arcb-retakes/provenance.json?v=5",
+  "audio/physical-band/session-panel.mjs?v=11",
   "audio/physical-band/session-media.mjs?v=5",
   "audio/physical-band/session-source.mjs?v=6",
   "audio/physical-band/session-synthesis.mjs?v=2",

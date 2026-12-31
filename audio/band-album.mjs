@@ -1,4 +1,4 @@
-import { createPremixPlayer, RETAKE_IDS, retakePath, streamRevision } from "./premix-player.mjs?v=8";
+import { createPremixPlayer, RETAKE_IDS, retakePath, streamRevision } from "./premix-player.mjs?v=9";
 
 const $ = id => document.getElementById(id);
 const time = seconds => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2,"0");
@@ -22,10 +22,10 @@ export async function liveTracks() {
 }
 
 export async function publishedRetakes() {
-  const response = await fetch("presets/arcb-retakes/provenance.json?v=4");
+  const response = await fetch("presets/arcb-retakes/provenance.json?v=5");
   if (!response.ok) throw new Error("catalog");
   const { version, files } = await response.json();
-  if (version !== 4 || !Array.isArray(files) || files.length !== RETAKE_IDS.length) throw new Error("catalog");
+  if (version !== 5 || !Array.isArray(files) || files.length !== RETAKE_IDS.length) throw new Error("catalog");
   return files.map((file, i) => {
     const id = RETAKE_IDS[i], url = retakePath(id);
     const revision = streamRevision(id);
@@ -94,6 +94,7 @@ export async function mountAlbum({ ideas, ai, query, selectSong, restore, setPro
     }
     $("album-current").textContent = song.title;
     $("album-number").textContent = song.track;
+    $("koishi-notes").hidden = !published || song.id !== "koishi";
     $("album-up-next").textContent = tracks[index+1] ? "次は " + tracks[index+1].title : "最後の曲";
     [...list.children].forEach((li,i) => {
       if (i === index) li.firstChild.setAttribute("aria-current","true");
@@ -177,13 +178,21 @@ export async function mountAlbum({ ideas, ai, query, selectSong, restore, setPro
       tracks[i].group && tracks[i].group !== tracks[i - 1]?.group);
     groupNav.hidden = starts.length < 2;
     if (groupNav.hidden) return;
-    for (const i of starts) {
+    function shortcut(i, label, accessibleName) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = tracks[i].group;
-      button.setAttribute("aria-label", tracks[i].group + "を" + tracks[i].title + "から再生");
+      button.textContent = label;
+      button.setAttribute("aria-label", accessibleName);
       button.addEventListener("click", () => move(i,true));
       groupNav.append(button);
+    }
+    for (const i of starts) {
+      shortcut(i, tracks[i].group, tracks[i].group + "を" + tracks[i].title + "から再生");
+    }
+    // Keep the session shortcut at 04. The long mixes before 07 last about 44 minutes.
+    if (published) {
+      const i = tracks.findIndex(song => song.id === "koishi");
+      if (i >= 0) shortcut(i, "生ベース・小石", "生ベース・小石を最初から再生");
     }
   }
   function showRecord() {
@@ -246,6 +255,13 @@ export async function mountAlbum({ ideas, ai, query, selectSong, restore, setPro
     const requestedSong = query.get("song") || query.get("songId");
     move(Math.max(0, tracks.findIndex(s => s.id === requestedSong)),false);
     if (published) {
+      for (const button of $("koishi-notes").querySelectorAll("button[data-second]")) {
+        button.addEventListener("click", () => {
+          if (tracks[index]?.id !== "koishi") return;
+          seekTo(Number(button.dataset.second));
+          player.play();
+        });
+      }
       const cue = $("album-break");
       cue.hidden = false;
       cue.addEventListener("click", () => {
