@@ -254,7 +254,7 @@ assert.ok(version, "Service worker should expose a hazama-fm-vN version");
   }
 }
 
-for (const path of ["api/lyric-drafts", "api/lyric-drafts?id=d1"]) {
+for (const path of ["api/lyric-drafts", "api/lyric-drafts?id=d1","api/arcb-requests"]) {
   const harness = loadServiceWorkerHarness([]);
   let responded = false;
   harness.listeners.get("fetch")({

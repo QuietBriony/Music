@@ -66,7 +66,7 @@ Verify after deploying, with a cache-bust query: `sw.js` shows the same
 
 ## Data model
 
-The D1 table stores one row per draft:
+The Lyric Lab table stores one row per draft:
 
 - `id`, `title`, `source_url`, `seed`
 - JSON strings for settings and generated output
@@ -83,6 +83,35 @@ not require extra D1 columns.
 
 Audio files are not uploaded or stored. Dropbox or Drive m4a links are saved as
 source URLs only.
+
+## Separate Band Room inbox
+
+The ARCB karaoke page uses the same D1 binding with its own table,
+arcb_requests. Before releasing the form, check the pending migrations and
+apply 0002_arcb_requests.sql to that binding. It creates a table and an index
+without modifying lyric_drafts. To roll back the site, redeploy the prior
+verified build and keep the table so the operator retains incoming messages.
+
+The public function at /api/arcb-requests accepts only explicit JSON
+submissions and browser preflights. The production site and its GitHub Pages
+mirror post to the canonical Cloudflare deployment. Loopback development
+uses its own local endpoint. Origins constrain browser use, not identity.
+The endpoint is anonymous, so treat submissions as untrusted plain text.
+The global admission ceiling is 40 new entries per minute and 400 per
+rolling day. Requests have a 4 KiB cap and a random retry ID.
+
+Each retake has a song, part, place and optional short note. Each lyric
+proposal has a song, one-based line, verified onset in milliseconds and
+one suggested line. The server timestamps receipt. The form never sends
+audio, notebook marks, private memos or the Lyric Lab token. No submission
+changes public material. The operator reads the dedicated table through
+authenticated Cloudflare D1 access. There is no public read route and no
+access through the shared Lyric Lab API. Keep inbox data out of the site,
+repository, service-worker cache and release evidence.
+
+Run the local contract test with Node 24 before deployment.
+
+    node scripts/check-arcb-requests.mjs
 
 ## Private cache boundary
 

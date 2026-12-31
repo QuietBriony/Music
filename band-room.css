@@ -3519,6 +3519,45 @@ html[data-br-album="karaoke"] #br-premix > :not(.album-tabs, #br-karaoke) { disp
 #br-karaoke :is(.sing-actions,#sing-extra) button { padding:7px 0; border:0; background:transparent; color:var(--sleeve); text-align:left; }
 #sing-extra button { width:100%; }
 #sing-other summary { cursor:pointer; color:var(--secondary); padding:10px 0; }
+#br-karaoke .sing-intro p + p { margin-top:4px; color:var(--sleeve); }
+.sing-parts {
+  display:grid; grid-template-columns:auto repeat(4,minmax(0,1fr)); align-items:center;
+  gap:6px; margin-top:12px; font-size:13px; color:var(--secondary);
+}
+#br-karaoke .sing-parts button { padding:6px 2px; }
+#br-karaoke .sing-invite {
+  display:flex; align-items:center; gap:12px; padding:12px; background:#151e2c; border-radius:12px;
+}
+#br-karaoke .sing-live .sing-invite { margin-top:16px; }
+#br-karaoke .sing-invite button { flex:none; color:var(--sleeve); border-color:#f5ca8377; }
+#sing-box {
+  margin:auto; padding:0; width:min(440px,calc(100% - 24px)); max-width:100%;
+  max-height:90vh; max-height:90dvh; overflow:auto; overscroll-behavior:contain;
+  border-radius:18px; border:1px solid #7c8da9; color:var(--paper); background:#0f1724;
+  box-shadow:0 24px 64px #0009; overflow-wrap:anywhere;
+}
+#sing-box::backdrop { background:#030814c9; }
+.sing-box-body { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; padding:clamp(14px,4vw,24px); }
+#sing-box h3 { font-size:19px; }
+#sing-box-target { color:var(--sleeve); font-size:17px; font-weight:650; }
+#sing-retake-fields, #sing-lyric-fields { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+#sing-retake-fields label { color:var(--secondary); font-size:13px; }
+#sing-retake-fields .sing-row { margin-bottom:6px; }
+#sing-revision { font-weight:600; font-size:20px; }
+#sing-receipt { color:var(--sleeve); white-space:pre-wrap; }
+#sing-receipt:empty { display:none; }
+#br-karaoke #sing-send { background:var(--sleeve); color:var(--record); }
+#br-karaoke #sing-send:disabled { opacity:.7; }
+#br-karaoke .sing-box-body > .sing-row:last-child button { flex:1 1 auto; }
+@media (max-width:1000px) {
+  #br-karaoke .sing-invite { flex-direction:column; align-items:stretch; gap:7px; }
+}
+@media (max-width:500px) {
+  .sing-parts { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+  .sing-parts span { grid-column:1 / -1; }
+  #br-karaoke .sing-parts button { font-size:13px; }
+  #br-karaoke .sing-box-body button { padding-inline:9px; font-size:13px; }
+}
 #br-karaoke.sing-wide .sing-grid { grid-template-columns:minmax(0,1fr); }
 #br-karaoke.sing-wide .sing-screen { min-height:clamp(280px,64svh,760px); }
 .sing-wide .sing-verses { font-size:clamp(32px,5.5vw,76px); }

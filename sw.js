@@ -7,7 +7,7 @@
    - Bypasses Range requests (audio streams) and non-GET.
 ========================================================= */
 
-const VERSION = "hazama-fm-v483";
+const VERSION = "hazama-fm-v484";
 const CACHE_PREFIX = "hazama-fm-";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
@@ -31,8 +31,8 @@ const PRECACHE_URLS = [
   "lyric-lab.js?v=notebook-9",
   "lyric-notebook-model.js?v=notebook-4",
   "band-room.html",
-  "band-room.css?v=br-123",
-  "band-room.js?v=br-313",
+  "band-room.css?v=br-124",
+  "band-room.js?v=br-314",
   "audio/acid-live-state.mjs?v=4",
   "audio/acid-live.mjs?v=4",
   "audio/acid-live-panel.mjs?v=5",
@@ -48,10 +48,12 @@ const PRECACHE_URLS = [
   "audio/dub-mix.js?v=8",
   "audio/stem-live-mix.js?v=10",
   "audio/premix-entry.js?v=5",
-  "audio/karaoke.mjs?v=1",
+  "audio/karaoke.mjs?v=2",
+  "audio/karaoke-inbox.mjs?v=1",
+  "audio/karaoke-requests.mjs?v=1",
   "audio/karaoke-sheet.mjs?v=1",
   "audio/karaoke-cues.mjs?v=1",
-  "audio/premix-preview.mjs?v=46",
+  "audio/premix-preview.mjs?v=47",
   "audio/premix-player.mjs?v=9",
   "audio/band-album.mjs?v=10",
   "audio/ai-album.mjs?v=6",
@@ -59,7 +61,7 @@ const PRECACHE_URLS = [
   "audio/premix-mastering.mjs?v=1",
   "presets/tabasco-premix/provenance.json",
   "presets/arcb-retakes/provenance.json?v=5",
-  "audio/physical-band/session-panel.mjs?v=11",
+  "audio/physical-band/session-panel.mjs?v=12",
   "audio/physical-band/session-media.mjs?v=5",
   "audio/physical-band/session-source.mjs?v=6",
   "audio/physical-band/session-synthesis.mjs?v=2",

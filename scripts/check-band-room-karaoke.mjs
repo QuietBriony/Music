@@ -20,12 +20,16 @@ for (const [search, expected] of [
 }
 assert.match(html,/id="album-sing"/);
 assert.match(html,/一行ずつ自然な英詞に仕上げて、今の声でリテイク/);
-for (const [,id] of source.matchAll(/\b(?:el|put|pressed)\("([a-z-]+)"/g)) {
+const inbox = read("audio/karaoke-inbox.mjs");
+for (const [,id] of (source+inbox).matchAll(/\b(?:el|put|pressed)\("([a-z-]+)"/g)) {
   assert.equal(html.split('id="sing-' + id + '"').length,2,"unique karaoke element " + id);
 }
-for (const asset of ["audio/karaoke.mjs?v=1", "audio/karaoke-sheet.mjs?v=1", "audio/karaoke-cues.mjs?v=1",
+for (const asset of ["audio/karaoke.mjs?v=2", "audio/karaoke-sheet.mjs?v=1", "audio/karaoke-cues.mjs?v=1",
+  "audio/karaoke-inbox.mjs?v=1", "audio/karaoke-requests.mjs?v=1",
   "docs/tabasco-lyrics-final.md", "docs/tabasco-lyrics-timed.json"]) assert.ok(sw.includes('"' + asset + '"'), asset);
-assert.doesNotMatch(source,/getUserMedia|MediaRecorder|\.innerHTML|sendBeacon/);
+assert.doesNotMatch(source+inbox,/getUserMedia|MediaRecorder|\.innerHTML|sendBeacon/);
+assert.doesNotMatch(inbox,/localStorage|el\("(memo|mark|draft|take)"\)/);
+assert.deepEqual([...html.matchAll(/data-sing-part="([^"]+)"/g)].map(m=>m[1]),["voice","guitar","bass","drums"]);
 const text = read("docs/tabasco-lyrics-final.md");
 const raw = JSON.parse(read("docs/tabasco-lyrics-timed.json")).songs;
 assert.deepEqual(songs.map(s => s.id),["under-the-moon","human-fly","sister","hey","i-got-a-feeling"]);
@@ -41,6 +45,11 @@ for (const [i,song] of songs.entries()) {
   assert.equal(band["take-voice"],0);
   assert.deepEqual(Object.keys(band).filter(k => band[k] > 0),["take-drums","take-bass","take-guitar"]);
   for (const k of Object.keys(band)) if (k !== "take-voice") assert.equal(withVoice[k],band[k]);
+  for (const part of song.parts) {
+    const minus = levels(song,backing(song,false,0.7,part));
+    assert.deepEqual(minus,{...withVoice,["take-"+part]:0});
+    assert.deepEqual(levels(song,backing(song,true,0.7,part)),withVoice);
+  }
   const {lines, other} = sheet(song,text,raw[song.id]);
   assert.deepEqual(sheet(song,text.replace(/\r?\n/g,"\r\n"),raw[song.id]).lines,lines);
   assert.equal(lines.length,expected[i]);
