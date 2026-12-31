@@ -1,4 +1,8 @@
-# Band Room - Changelog (v65 -> v484 compact)
+# Band Room - Changelog (v65 -> v485 compact)
+
+## v485 — 2026-12-31
+
+「カラオケ」と「遊び検討」に、iPhoneのボイスメモでの参加と新ネタの案内を追加しました。「いいねのうた」と「小石」を例に、鼻歌やリフから一緒に曲を作れることを伝えます。共通PWA hazama-fm-v485、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=48。
 
 ## v484 — 2026-12-31
 
@@ -289,7 +293,7 @@ Cloudflareの仕様: https://developers.cloudflare.com/pages/configuration/servi
 
 A live/dense selection or A/B recall made while the initial song is loading takes precedence over the older saved mastering choice. Untouched sessions still restore preferences. Source recordings, v417 synthesis/transcription and mastering DSP remain unchanged. Cache `hazama-fm-v418`, client `br-251`, CSS br-95, bank v4 / adapter v6.
 
-Current sw.js VERSION: v484. Latest Band Room runtime change: v484 (karaoke part selection, retake requests and lyric proposals). HAZAMA playability candidate remains v401.
+Current sw.js VERSION: v485. Latest Band Room runtime change: v485 (voice memo invitation and links to two arrangements). HAZAMA playability candidate remains v401.
 
 ## v417 — 2026-10-12
 

@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+2026-12-31　共通PWA hazama-fm-v485、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=48。[カラオケ](../band-room.html?mode=karaoke)の「新ネタも聴かせて！」で曲名を選び、01「いいねのうた（満ち潮）」と07「生ベースに返す｜小石」が無音で開くこと。案内からカラオケに戻れること。手元の検討盤には案内を出しません。
+
 2026-12-31　共通PWA hazama-fm-v484、band-room.js?v=br-314、band-room.css?v=br-124、audio/premix-preview.mjs?v=47。[カラオケ](../band-room.html?mode=karaoke)でパートを選んだだけでは無音、全パートへの復帰、区間の同じ位置での比較、曲替えを確認。テスト用D1で再生位置と自由入力、行の修正案、再送、オフライン時のコピーを確認。自分用メモは送らず、公開版で受信箱を閲覧できないこと。
 
 2026-12-31　共通PWA hazama-fm-v483、band-room.js?v=br-313、band-room.css?v=br-123、audio/premix-preview.mjs?v=46。[小石](../band-room.html?mode=ideas&song=koishi)を開いて無音の07を確認。再生後に0:31、1:03、1:19、1:50を選び、最後で停止すること。「セッション」で04、06の末尾で07に進むこと。手元の検討盤と原曲には小石の操作を出さない。
