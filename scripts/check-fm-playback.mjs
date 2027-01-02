@@ -11,7 +11,7 @@ const modeFor = (energy) => (energy < 34 ? "ambient" : energy < 68 ? "lofi" : "t
 // 1画面ぶんの環境。時計は advance() でだけ進む。requestAnimationFrame は動かない
 // （画面を隠した時と同じ）ので、これに頼ると停止も開始も終わらない。
 async function openFm({ startDelay = 0, engineArrives = true } = {}) {
-  const { advance, wait, globals } = createClock();
+  const { advance, stall, wait, globals } = createClock();
   const elements = new Map();
   const byId = (id) => {
     if (!elements.has(id)) elements.set(id, new FakeElement(id));
@@ -126,7 +126,7 @@ async function openFm({ startDelay = 0, engineArrives = true } = {}) {
     target.dispatchEvent(new Event("click"));
   };
   return {
-    advance, press, byId, context, log, audioSession, flavor, media,
+    advance, stall, press, byId, context, log, audioSession, flavor, media,
     level: () => Number(byId("output_level").value),
     engineLevel: () => sandbox.engineOutputGainTarget(),
     playing: () => vm.runInContext("isPlaying", sandbox),
@@ -172,6 +172,7 @@ const play = async (fm, ms = 5000) => { fm.press("fm_play"); await fm.advance(ms
   assert.equal(fm.playing(), false, "下げている途中で隠れたら、すぐ止める");
   assert.ok(Number.isNaN(fm.engineLevel()), "先に並んだ打音が聞こえる大きさへ戻さない");
   fm.hide(false);
+  await fm.advance(2000);
   await play(fm);
   assert.equal(fm.engineLevel(), 88 / 50, "次の START で戻る");
 }
@@ -190,23 +191,49 @@ const play = async (fm, ms = 5000) => { fm.press("fm_play"); await fm.advance(ms
   assert.equal(fm.byId("fm_play").dataset.state, "idle");
 }
 
-// 4. STOP の二度押しでは、また鳴り出さない。画面を消しても同じ。止まってから押せば始まる。
-for (const hide of [false, true]) {
+// 4. STOP を続けて押しても、また鳴り出さない。鳴っている時も準備中も、画面を消しても同じ。
+//    押し終わって START の表示に戻ってから押せば始まる。
+for (const preparing of [false, true]) for (const gap of [100, 200, 500, 1000]) for (const hide of [false, true]) {
+  const fm = await openFm({ startDelay: preparing ? 10000 : 0 });
+  await play(fm, preparing ? 500 : 5000);
+  const begun = fm.log.starts;
+  for (let i = 0; i < 5; i += 1) {
+    fm.press("fm_play");
+    assert.equal(fm.byId("fm_play").textContent, "止めています");
+    await fm.advance(gap);
+  }
+  if (hide) fm.hide(true);
+  await fm.advance(12000);
+  assert.equal(fm.playing(), false, "止めたつもりの音が、また鳴り出さない");
+  assert.equal(fm.log.starts, begun);
+  assert.equal(fm.log.locks, 0);
+  assert.equal(fm.byId("fm_play").textContent, "START");
+  if (hide) fm.hide(false);
+  await play(fm, 12000);
+  assert.equal(fm.playing(), true, "STARTの表示に戻ってから押せば始まる");
+}
+
+// 4b. 止まって START に替わった瞬間の1回も、画面が固まって表示が替わり損ねている間の1回も、
+//     「止めています」を見て押した物。鳴り出さない。
+{
   const fm = await openFm();
   await play(fm);
   fm.press("fm_play");
-  for (let i = 0; i < 3; i += 1) {
-    await fm.advance(200);
-    fm.press("fm_play");
-  }
-  assert.equal(fm.byId("fm_play").textContent, "止めています");
-  if (hide) fm.hide(true);
-  await fm.advance(8000);
-  assert.equal(fm.playing(), false, "止めたつもりの音が、また鳴り出さない");
+  while (fm.byId("fm_play").textContent !== "START") await fm.advance(20);
+  fm.press("fm_play");
+  await fm.advance(5000);
   assert.equal(fm.log.starts, 1);
-  if (hide) fm.hide(false);
   await play(fm);
-  assert.equal(fm.playing(), true, "STARTの表示に戻ってから押せば始まる");
+  assert.equal(fm.playing(), true);
+  fm.press("fm_play");
+  await fm.advance(3000);
+  fm.press("fm_play");
+  fm.stall(1500);
+  assert.equal(fm.byId("fm_play").textContent, "止めています");
+  fm.press("fm_play");
+  await fm.advance(5000);
+  assert.equal(fm.log.starts, 2);
+  assert.equal(fm.byId("fm_play").textContent, "START");
 }
 
 // 5. 止めている途中に押した30分セットは1つだけ覚え、止まった後に一度だけ始まる。

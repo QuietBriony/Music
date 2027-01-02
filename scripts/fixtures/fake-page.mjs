@@ -55,6 +55,7 @@ export function createClock() {
 
   return {
     advance,
+    stall: (ms) => { now += ms; },      // 画面が固まり、時間だけ過ぎる
     wait,
     globals: {
       performance: { now: () => now },

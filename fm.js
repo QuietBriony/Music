@@ -22,8 +22,11 @@
   const FADE_OUT_S = 3;
   // 画面が隠れている時と、まだ鳴り始めたばかりの時は、長く待たせずに止める。
   const FADE_OUT_HIDDEN_S = 0.6;
-  // START直後の二度押しで、始まってすぐ止まるのを防ぐ。
+  // ボタンの表示が替わった直後の1回は、替わる前の表示を見て押した物。START直後の二度押しで
+  // 止まる事も、START に戻った瞬間の押し直しで鳴り出す事も、これで防ぐ。
   const DOUBLE_TAP_MS = 400;
+  // STOPを続けて押している間は START に戻さない。最後に押してからこの間だけ待つ。
+  const STOP_SETTLE_MS = 1200;
   const GENRE_MIX_DIP_S = 0.75;
   const GENRE_MIX_RETURN_S = 2.1;
   const GENRE_MIX_SWITCH_MS = 420;
@@ -190,6 +193,9 @@
   let outputHome = TARGET_LEVEL;
   let afterStop = null;   // 止めている途中に押された30分セット。1つだけ覚える
   let startedAt = 0;
+  let stopTapAt = -Infinity;
+  let idleAt = -Infinity;
+  let idleTimer = null;
   let startWork = Promise.resolve();
   let lastBandRoomGenreLink = null;
   let shuffleAuditionEnabled = false;
@@ -1707,7 +1713,7 @@
     stopTimeOfDayLoop();
     window.MusicPlaybackGuard?.end();
     clearScene();
-    setButtonState("idle");
+    showIdle();
     setMediaPlaybackState("paused");
 
     const next = afterStop;
@@ -1783,18 +1789,34 @@
     timeOfDayLastApplied = null;
   }
 
+  // 止まった。ただし STOP を続けて押している間は「止めています」のままにして受け流す。
+  // すぐ START に戻すと、次の1回で、止めたつもりの音がまた鳴り出す。
+  function showIdle() {
+    clearTimeout(idleTimer);
+    if (started || starting || stopping) return;
+    const left = stopTapAt + STOP_SETTLE_MS - performance.now();
+    setButtonState(left > 0 ? "stopping" : "idle");
+    if (left > 0) idleTimer = setTimeout(showIdle, left);
+    else idleAt = performance.now();
+  }
+
   const justStarted = () => (started || starting) && performance.now() - startedAt < DOUBLE_TAP_MS;
 
   function togglePlay() {
-    if ($("fm_play")?.dataset.state === "unavailable") {
+    const shown = $("fm_play")?.dataset.state;
+    if (shown === "unavailable") {
       window.location.reload();
       return;
     }
     if (justStarted()) return;
-    // 音が下がりきる前のもう一度は「止めたい」の念押し。ここで始め直すと、止めた
-    // つもりの音がまた鳴り出す。始めるのは、止まってSTARTの表示に戻ってから。
+    // START の表示の時だけ始める。「止めています」の間のもう一度は、止めたい人の念押し。
+    if (shown === "idle" && performance.now() - idleAt >= DOUBLE_TAP_MS) {
+      fmStart();
+      return;
+    }
+    stopTapAt = performance.now();
     if (started || starting || stopping) fmStop();
-    else fmStart();
+    else showIdle();
   }
 
   // ---- ENERGY pill ---------------------------------------------
