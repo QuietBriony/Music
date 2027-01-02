@@ -359,7 +359,7 @@ function exportFlowMidi() {
   a.href = url;
   a.download = `flow-${flowTrial(state.working).at + 1}-${p.style}${exchange ? "-exchange" : ""}.mid`;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
   status(
     exchange
       ? "お手本と、自分の番の拍が入ったMIDIを書き出しました"

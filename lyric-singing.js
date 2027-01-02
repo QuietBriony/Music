@@ -158,7 +158,7 @@ const Singing = (() => {
     a.download = name;
     a.href = url;
     a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
   }
   const makeButton = (label, action, css) => {
     const b = node("button", label, css);

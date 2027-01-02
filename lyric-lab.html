@@ -84,6 +84,7 @@
   <section id="ll-shelf" aria-labelledby="ll-shelf-title">
     <div id="ll-drafts-block" hidden>
       <h2>書きかけ</h2>
+      <p id="ll-drafts-where" class="ll-help"></p>
       <div id="ll-drafts" class="ll-rows"></div>
     </div>
     <p id="ll-band-hint" class="ll-help" hidden></p>
@@ -103,10 +104,11 @@
         <h3>バックアップ</h3>
         <p class="ll-help">全部の詩・ひとこと・前の形・書きかけを、1つのファイルに残します。</p>
         <div class="ll-buttons"><button id="ll-export-json" type="button">全部の詩をバックアップ</button><button id="ll-import-json" type="button">バックアップを読み込む</button><input id="ll-import-file" type="file" accept="application/json,.json" hidden /></div>
+        <div id="ll-backup-check" class="ll-notice" hidden><p>書き出しを始めました。「<span id="ll-backup-name"></span>」ができているか、「ダウンロード」を見てください。iPhoneは「ファイル」の中の「ダウンロード」です。</p><button id="ll-backup-found" type="button">見つかりました</button></div>
         <h3>ほかの端末とつなぐ</h3>
-        <p class="ll-help" id="ll-connection-help">同じ合言葉（同期キー）を入れた端末どうしで、同じ詩を読み書きできます。前から使っている端末で「同期キーをコピー」を押し、ここに貼り付けてください。</p>
-        <label class="ll-field"><span>同期キー</span><input id="ll-sync-token-main" type="password" autocomplete="off" aria-describedby="ll-connection-help" placeholder="つなぎたい端末と同じキー" /></label>
-        <div class="ll-buttons"><button id="ll-connect" type="button">つないで詩を読む</button><button id="ll-copy-token" type="button">同期キーをコピー</button></div>
+        <p class="ll-help" id="ll-connection-help"></p>
+        <label class="ll-field"><span>同期キー</span><input id="ll-sync-token-main" type="password" autocomplete="off" aria-describedby="ll-connection-help" placeholder="コピーした同期キーを貼る" /></label>
+        <div class="ll-buttons"><button id="ll-connect" type="button">つないで詩を読む</button><button id="ll-copy-token" type="button">同期キーをコピー</button><button id="ll-disconnect" type="button" class="ll-quiet" hidden>つなぐのをやめる</button></div>
         <p class="ll-help">キーを知っている人は詩を読めます。公開の場所には貼らないでください。</p>
       </details>
       <details id="listen-notes">

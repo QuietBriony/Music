@@ -1336,6 +1336,8 @@ const NB = LyricNotebook;
 state.flowEdits = {};
 state.flowAt = null;
 Object.assign(state, { pending: {}, bases: {}, conflicts: {}, working: null, dirty: false, editing: false, busy: false, storageFailed: false, otherTab: false,
+  // token は、つながったことのある同期キー。欄に打っただけの物は入れない。
+  token: "", backupAt: "",
   // The screen: shelf 一覧／write 書く・直す／read 1篇／sing 歌う／more その他／listen 感想メモ
   view: "", tops: {}, noteOpen: false, singMode: "song", wanted: "",
   // The open work: where its unfinished writing is stored, and which version it started from.
@@ -1366,8 +1368,10 @@ function said(button, text) {
   label.textContent = text;
   setTimeout(() => { label.textContent = label.dataset.label; }, 2200);
 }
-function syncTokenValue() { return $("ll-sync-token-main").value.trim(); }
-function syncHeaders() { return { "Content-Type": "application/json", "X-Lyric-Lab-Token": syncTokenValue() }; }
+function syncTokenValue() { return state.token; }
+function syncHeaders(key = state.token) { return { "Content-Type": "application/json", "X-Lyric-Lab-Token": key }; }
+// 日本語や空白の入った言葉は、通信の見出しに入れられない。送ると「電波がない」ときと同じ失敗になる。
+const usableKey = key => /^[\x21-\x7e]+$/.test(key);
 // 書きかけは DraftStore が作品ごとに持つ。ここでは開いている1篇の「いまの入力」をまとめる。
 function fields() {
   return { title: $("ll-title").value, text: $("ll-view-final").value, note: $("ll-note").value, noteLine: $("ll-note-line").value,
@@ -1479,7 +1483,8 @@ function persist() {
 function restoreNotebook() {
   const unreadable = "端末に残した詩を読み込めない所がありました。元のデータは消さずに残しています。バックアップがあれば読み込んでください。";
   try {
-    $("ll-sync-token-main").value = localStorage.getItem(SYNC_TOKEN_KEY) || "";
+    state.token = (localStorage.getItem(SYNC_TOKEN_KEY) || "").trim();
+    $("ll-sync-token-main").value = state.token;
     const raw = localStorage.getItem(NOTEBOOK_KEY);
     lastNotebook = raw;
     if (raw !== null) {
@@ -1508,7 +1513,7 @@ function renderSaved() {
   if (!state.working) label = "";
   else if (state.otherTab) label = "別の画面に新しい形があります";
   else if (unsafe()) label = "残せていません・閉じないでください";
-  else if (state.dirty) label = state.editing ? "書きかけは残っています" : "書きかけ";
+  else if (state.dirty) label = "この端末に残っています（書きかけ）";
   else if (!kept) label = "打つと、自動で残ります";
   else if (!syncTokenValue()) label = "この端末に残っています";
   else label = state.pending[id] ? "まだ送っていません" : "残っています";
@@ -1562,6 +1567,7 @@ function draftButton({ key, draft }) {
 function renderDrafts(drafts) {
   $("ll-drafts").replaceChildren(...drafts.map(draftButton));
   $("ll-drafts-block").hidden = !drafts.length;
+  $("ll-drafts-where").textContent = unsafe() ? "" : "この端末だけに残っています。" + (syncTokenValue() ? "「できた」を押すと、ほかの端末でも読めます。" : "");
 }
 function renderLibrary() {
   if (state.working) showPattern();
@@ -1604,7 +1610,7 @@ function renderCloudState() {
   let text = "", send = false, backup = false;
   if (unsafe()) { text = "この端末に残せない言葉があります"; backup = true; }
   else if (token && Object.keys(state.conflicts).length) text = "ほかの端末とぶつかった詩があります。「要確認」の詩を開いてください";
-  else if (token && state.cloudStatus === "key") text = "同期キーが違うようです。下の「ほかの端末とつなぐ」で確かめてください";
+  else if (token && state.cloudStatus === "key") { text = "同期キーが違うようです。下の「ほかの端末とつなぐ」で確かめてください"; backup = here.length > 0; }
   else if (token && waiting.length) { text = `${state.cloudStatus === "error" ? "今はつながりません。" : ""}まだ送っていない${poems(waiting) ? `詩が${poems(waiting)}篇` : "感想メモが"}あります`; send = true; }
   else if (token && state.cloudStatus === "error") text = "今はつながりません。この端末の詩は読めます";
   else if (token && state.busy && !state.library.length) text = "ほかの端末の詩を読んでいます…";
@@ -1613,10 +1619,14 @@ function renderCloudState() {
   $("ll-cloud-state-main").textContent = text;
   $("ll-cloud-push-main").hidden = !send; $("ll-cloud-push-main").disabled = state.busy;
   $("ll-keep-copy").hidden = !backup;
+  const same = token && $("ll-sync-token-main").value.trim() === state.token;
   $("ll-connect").disabled = state.busy;
-  $("ll-connect").textContent = state.cloudLoaded ? "最新を読む" : "つないで詩を読む";
+  $("ll-connect").textContent = same && state.cloudLoaded ? "最新を読む" : "つないで詩を読む";
   $("ll-listen-open").disabled = state.busy;
-  $("ll-copy-token").hidden = !token;
+  $("ll-copy-token").hidden = $("ll-disconnect").hidden = !token;
+  $("ll-connection-help").textContent = token
+    ? "ほかの端末を足すときは、「同期キーをコピー」を押し、自分あてのメモやメールで送って、その端末のこの欄に貼ります。"
+    : "同期キーは、自分で決める言葉ではありません。前からつないでいる端末で「同期キーをコピー」を押し、自分あてのメモやメールで送って、ここに貼ります。キーが無くても書けます。詩は、上のバックアップでも別の端末へ移せます。";
 }
 // Suggestions live only in private notebook entries with an explicit hint bank.
 // Never mine unrelated poems, listening notes or the clipboard for lines.
@@ -2342,13 +2352,25 @@ async function copyText(text, label = "本文", button = null) {
 // settled: 競合を片づけた詩 { id, seen }。seen は、写しに残した画面がもとにしていた版。
 async function cloudPull(asked = false, settled = null) {
   if (state.busy) return false;
-  if (!syncTokenValue()) { openConnection(); status("同期キーを貼り付けてください"); return false; }
+  // 欄に貼ったキーは、つながるまで覚えない。前からのキーは、その間もそのまま。
+  const key = asked ? $("ll-sync-token-main").value.trim() : state.token;
+  if (!key) { if (asked) status("同期キーを貼り付けてください"); return false; }
+  if (!usableKey(key)) {
+    if (key === state.token) state.cloudStatus = "key";
+    if (asked) status("このキーは使えません。前からつないでいる端末でコピーした物を、そのまま貼ってください。", true);
+    renderCloudState();
+    return false;
+  }
   state.busy = true; renderCloudState();
   try {
-    const response = await fetch("api/lyric-drafts?limit=500", { headers: syncHeaders(), cache: "no-store" });
-    if (response.status === 401) { openConnection(); throw Object.assign(new Error("同期キーが違うようです"), { key: true }); }
+    const response = await fetch("api/lyric-drafts?limit=500", { headers: syncHeaders(key), cache: "no-store" });
+    if (response.status === 401) throw Object.assign(new Error("同期キーが違うようです"), { key: true });
     if (!response.ok) throw new Error("通信できませんでした");
     const { drafts } = await response.json(); if (!Array.isArray(drafts)) throw new Error("届いた内容を読めませんでした");
+    if (key !== state.token) {
+      state.token = key;
+      try { localStorage.setItem(SYNC_TOKEN_KEY, key); } catch { status("同期キーを、この端末に残せませんでした。", true); }
+    }
     // Another page may have saved while this one was waiting for the cloud.
     syncNotebook();
     const theirs = id => drafts.find(item => item.id === id);
@@ -2387,18 +2409,24 @@ async function cloudPull(asked = false, settled = null) {
       if (fresh && versionOf(fresh) !== state.openedAt) refreshItem(fresh);
     }
     if (!stored) return false;
-    if (asked) status(`${drafts.length}篇を読みました`);
+    const unsent = state.library.filter(item => state.pending[item.id] && !state.conflicts[item.id]).length;
+    if (asked) status("つながりました。" + (drafts.length ? `${drafts.length}篇を読みました。` : "") + (unsent ? `この端末の${unsent}篇は、「送る」を押すと、ほかの端末でも読めます。` : ""));
     return true;
   } catch (error) {
-    // 圏外でも説明の欄は開かない。一覧の1行だけで知らせ、詩はそのまま読める。
-    state.cloudStatus = error.key ? "key" : "error";
-    if (asked || error.key) status(`${error.key ? error.message : "今はつながりません"}。この端末の詩はそのまま読めます。`);
+    // 自動で読んだときは、うまくいかなくても欄を開かず、画面も動かさない。一覧の1行だけで知らせる。
+    if (key === state.token) state.cloudStatus = error.key ? "key" : "error";
+    if (asked) status(`${error.key ? error.message : "今はつながりません"}。この端末の詩はそのまま読めます。`);
     return false;
   }
   finally { state.busy = false; renderLibrary(); }
 }
 async function cloudPush() {
   if (state.busy || !syncTokenValue()) return false;
+  if (!usableKey(state.token)) {
+    state.cloudStatus = "key"; renderCloudState();
+    status("この端末に残しました。同期キーが違うようなので、ほかの端末には送っていません。");
+    return false;
+  }
   if (state.otherTab) { status(OTHER_TAB, true); return false; }
   syncNotebook();
   state.busy = true; renderCloudState();
@@ -2417,7 +2445,7 @@ async function cloudPush() {
         if (!persist()) return false;
         continue;
       }
-      if (response.status === 401) { openConnection(); throw Object.assign(new Error("同期キーが違うようです"), { key: true }); }
+      if (response.status === 401) throw Object.assign(new Error("同期キーが違うようです"), { key: true });
       if (response.status === 413) { tooLong.push(item.title || "無題"); continue; }
       if (!response.ok) throw new Error("今はつながりません");
       sent += 1;
@@ -2472,31 +2500,57 @@ async function settleConflict(id, seen) {
   await cloudPush();
   if (!Object.keys(state.pending).length) status("両方残しました。もとの詩は、ほかの端末で直した形になりました");
 }
-function exportLibraryJson() {
+// 控えは、手元に渡ったと分かるまで「取れた」と言わず、一覧の知らせも消さない。
+function backupKept(at, message) {
+  try { localStorage.setItem(BACKUP_KEY, at); } catch { /* The file is what matters. */ }
+  state.backupAt = ""; $("ll-backup-check").hidden = true;
+  status(message); renderCloudState();
+}
+async function exportLibraryJson() {
   syncNotebook(); saveDraft();
   const workspaces = DraftStore.list().rows.map(row => row.draft);
   // workspace は、書きかけを1件だけ読む以前の版のために残す。
   const payload = { format: "music-stack-lyric-lab-library", version: 2, exportedAt: new Date().toISOString(), drafts: state.library, workspace: workspaces[0] ?? null, workspaces };
-  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
-  const a = node("a"); a.href = url; a.download = `lyric-lab-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-  try { localStorage.setItem(BACKUP_KEY, payload.exportedAt); } catch { /* The file is what matters. */ }
-  status("バックアップを書き出しました"); said($("ll-export-json"), "書き出しました");
-  renderCloudState();
+  const text = JSON.stringify(payload, null, 2), name = `lyric-lab-${payload.exportedAt.slice(0, 10)}.json`;
+  // iPhone：「ファイルに保存」や自分あてのメールを選ぶ画面を出す。渡せたかどうかも分かる。
+  let file = null;
+  try { file = navigator.canShare ? new File([text], name, { type: "application/json" }) : null; } catch { /* Save it as a download instead. */ }
+  if (file && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return backupKept(payload.exportedAt, "バックアップを渡しました");
+    } catch (error) {
+      if (error.name === "AbortError") return status("バックアップは、まだ取れていません");
+    }
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const a = node("a"); a.href = url; a.download = name; a.click();
+  // 保存の確認を出したまま待つ端末があるので、しばらく捨てない。
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+  state.backupAt = payload.exportedAt;
+  $("ll-backup-name").textContent = name; $("ll-backup-check").hidden = false;
+  status("書き出しを始めました");
 }
 async function importLibraryJson(file) {
   if (!file) return;
   try {
-    const data = JSON.parse(await file.text()); const drafts = Array.isArray(data) ? data : data.drafts;
-    if (!Array.isArray(drafts) || !drafts.every(NB.validItem)) throw new Error("format");
+    const data = JSON.parse(await file.text()); const all = Array.isArray(data) ? data : data.drafts;
+    if (!Array.isArray(all)) throw new Error("format");
+    // 形の違う物が混じっていても、読める詩は足す。
+    const drafts = all.filter(NB.validItem), unread = all.length - drafts.length;
+    if (unread && !drafts.length) throw new Error("format");
     const written = (Array.isArray(data.workspaces) ? data.workspaces : [data.workspace]).filter(w => w?.dirty);
     const workspaces = written.filter(w => DraftStore.valid(w) && NB.validItem(w.item)), skipped = written.length - workspaces.length;
     syncNotebook();
     const before = { library: state.library, pending: { ...state.pending } };
     // Import as separate copies: never overwrite an existing/cloud version.
+    // 同じ詩がもうある時だけ、見分けられる題にする。並びは、書き出した時のまま。
     const copies = new Map(), now = new Date().toISOString();
-    for (const draft of drafts) {
+    const here = new Set(before.library.flatMap(item => [item.id, item.title]));
+    const twin = draft => here.has(draft.id) || here.has(draft.title || "無題");
+    for (const draft of [...drafts].reverse()) {
       const item = NB.fork(draft, uid(), now);
-      item.title = `${draft.title || "無題"}（読込）`;
+      item.title = `${draft.title || "無題"}${twin(draft) ? "（読込）" : ""}`;
       copies.set(draft.id, { item, draft });
       state.library = [item, ...state.library]; state.pending[item.id] = true;
     }
@@ -2515,7 +2569,7 @@ async function importLibraryJson(file) {
         title: sameTitle ? item.title : saved.title, singingDraft: saved.singingDraft ? { ...saved.singingDraft, id: item.id } : null });
     }
     if (unsafe()) storageWarning();
-    else status(`${drafts.length}篇${workspaces.length ? `と書きかけ${workspaces.length}件` : ""}を、別の詩として足しました。${skipped ? `書きかけ${skipped}件は読めませんでした。` : ""}`);
+    else status(`${drafts.length}篇${workspaces.length ? `と書きかけ${workspaces.length}件` : ""}を、${drafts.some(twin) ? "別の詩として" : ""}足しました。${unread ? `${unread}篇は読めませんでした。` : ""}${skipped ? `書きかけ${skipped}件は読めませんでした。` : ""}`, unread + skipped > 0);
     renderLibrary();
   } catch (error) { status("バックアップを読み込めませんでした。Lyric Labで書き出したファイルを選んでください。"); }
 }
@@ -2681,13 +2735,18 @@ function bindNotebook() {
       if (box.open && bottom > floor && top > window.innerHeight * .35) box.scrollIntoView({ block: "start" });
     });
   });
-  $("ll-sync-token-main").oninput = () => {
-    try { localStorage.setItem(SYNC_TOKEN_KEY, syncTokenValue()); } catch (error) { status("同期キーを端末に残せませんでした", true); }
-    state.cloudLoaded = false; state.cloudStatus = "idle"; renderCloudState();
+  $("ll-sync-token-main").oninput = renderCloudState;
+  $("ll-disconnect").onclick = () => {
+    if (!window.confirm("つなぐのをやめますか？　詩はこの端末に残ります。もう一度つなぐには、同期キーが要ります。")) return;
+    try { localStorage.removeItem(SYNC_TOKEN_KEY); } catch { /* The page forgets it anyway. */ }
+    state.token = ""; $("ll-sync-token-main").value = "";
+    state.cloudLoaded = false; state.cloudStatus = "idle";
+    renderLibrary(); status("つなぐのをやめました。詩はこの端末に残っています");
   };
   $("ll-sync-token-main").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); void cloudPull(true); } };
   $("ll-copy-token").onclick = () => copyText(syncTokenValue(), "同期キー", $("ll-copy-token"));
   $("ll-export-json").onclick = exportLibraryJson;
+  $("ll-backup-found").onclick = () => backupKept(state.backupAt, "バックアップを確かめました");
   $("ll-import-json").onclick = () => $("ll-import-file").click();
   $("ll-import-file").onchange = e => { void importLibraryJson(e.target.files?.[0]); e.target.value = ""; };
   // Drafts are stored as they are typed; only warn when storage refused them.

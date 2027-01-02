@@ -66,7 +66,7 @@ await c.run("addNote({preventDefault(){}})");
 assert.match(c.elements["ll-saved-state"].textContent,/別の画面/);
 assert.equal(c.elements["ll-note"].value,"まだ送っていない文");
 assert.match(memo(gardenQuery,shared).run("listeningReport()"),/今の余韻/);
-c.elements["ll-sync-token-main"].value="fixture";
+c.run(`state.token="fixture"`);
 let pushes=0;
 c.context.fetch=async()=>{pushes++;return {ok:true}};
 assert.equal(await c.run("cloudPush()"),false);
@@ -299,10 +299,10 @@ assert.equal(restored.run("flowTakes(state.working).length"),0);
   assert.match(f["ll-pattern-status"].textContent, /一行/);
   const bank = {id:"bank",title:"saved",updatedAt:"2026-01-01T00:00:00.000Z",
     result:{final:"not a hint",writingHints:{question:["q1", null, " Q1 ", "q2"],scenery:["s1","s2"]}}};
-  f["ll-sync-token-main"].value = "fixture-token";
+  draft.run(`state.token = "fixture-token"`);
   draft.context.fetch = async () => ({ok:true,json:async()=>({drafts:[bank]})});
   await draft.run("cloudPull()");
-  f["ll-sync-token-main"].value = "";
+  draft.run(`state.token = ""`);
   assert.equal(f["ll-draw-question"].hidden, false, "hints arrive without replacing open edits");
   assert.equal(f["ll-question"].value, "context-only");
   f["ll-draw-question"].onclick();
@@ -441,7 +441,7 @@ assert.equal(reopened.elements["ll-view-final"].value, "unsaved revision");
 // A cloud pull must preserve the base revision of an open dirty editor.
 const fresh = JSON.parse(h.run("JSON.stringify(state.working)")); fresh.updatedAt = "2099-01-01T00:00:00.000Z"; fresh.result.final = "other device";
 h.run(`state.bases[state.working.id] = '2026-01-01T00:00:00.000Z'; delete state.pending[state.working.id]`);
-set("ll-sync-token-main", "fixture-token");
+h.run(`state.token = "fixture-token"`);
 h.context.fetch = async () => ({ ok: true, json: async () => ({ drafts: [fresh] }) });
 await h.run("cloudPull()");
 assert.equal(h.run("state.bases[state.working.id]"), "2026-01-01T00:00:00.000Z");
@@ -461,7 +461,7 @@ assert.equal(h.run("NB.body(state.working)"), "quota text");
 const race = harness();
 race.run("startNewDraft()");
 race.elements["ll-view-final"].value = "sending";
-race.elements["ll-sync-token-main"].value = "fixture-token";
+race.run(`state.token = "fixture-token"`);
 race.context.fetch = async () => {
   race.run("state.library[0].updatedAt = '2099-01-01T00:00:00.000Z'; state.library[0].result.final = 'typed during sync'; state.pending[state.library[0].id] = true");
   return { ok: true, status: 200 };
@@ -472,7 +472,7 @@ assert.match(race.elements["ll-status"].textContent, /新しい変更/, "an olde
 
 const legacyStorage = new Map([["music-stack.lyric-lab.library.v1", JSON.stringify([{id:"offline-legacy",title:"Test",result:{final:"local revision"},updatedAt:"2026-02-01T00:00:00.000Z"}])]]);
 const legacy = harness(legacyStorage);
-legacy.elements["ll-sync-token-main"].value = "fixture-token";
+legacy.run(`state.token = "fixture-token"`);
 legacy.context.fetch = async () => ({ok:true,json:async()=>({drafts:[{id:"offline-legacy",result:{final:"older cloud"},updatedAt:"2026-01-01T00:00:00.000Z"}]})});
 await legacy.run("cloudPull()");
 assert.equal(legacy.run("state.library[0].result.final"), "local revision", "migration must not discard newer offline work");

@@ -274,7 +274,7 @@ function fullStorage(t, allow = () => false) {
     cloud.set(draft.id, draft);
     return { ok: true, status: 200 };
   };
-  t.elements["ll-sync-token-main"].value = "fixture-token";
+  t.run(`state.token = "fixture-token"`);
   await t.run("cloudPull()");
   assert.deepEqual(stored(storage).bases, { a: day(1), b: day(1), c: day(5) });
   for (const id of ["a", "b"]) {
@@ -307,7 +307,7 @@ function fullStorage(t, allow = () => false) {
   const d = device([poem("a", "あ")]), u = tab(d);
   u.edit("a", "捨てる"); u.run("openShelf()");
   u.context.fetch = async () => ({ ok: true, json: async () => ({ drafts: [poem("a", "新しいa", day(5))] }) });
-  u.elements["ll-sync-token-main"].value = "fixture-token";
+  u.run(`state.token = "fixture-token"`);
   await u.run("cloudPull()");
   u.open("a"); u.context.window.confirm = () => true;
   u.elements["ll-cancel-edit"].onclick();
@@ -323,7 +323,7 @@ function fullStorage(t, allow = () => false) {
 {
   const ago = ms => new Date(Date.now() - ms).toISOString();
   const online = (t, cloud, { fail = () => false } = {}) => {
-    t.run("$('ll-sync-token-main').value = 'fixture-token'");
+    t.run(`state.token = "fixture-token"`);
     t.context.fetch = async (_url, init = {}) => {
       if (fail(init.method)) throw new TypeError("offline");
       if (init.method !== "POST") return { ok: true, status: 200, json: async () => ({ drafts: [...cloud.values()].map(i => JSON.parse(quote(i))) }) };
@@ -472,7 +472,7 @@ function fullStorage(t, allow = () => false) {
 {
   const storage = device([poem("a", "あ"), poem("b", "い")]);
   const x = tab(storage), y = tab(storage);
-  x.elements["ll-sync-token-main"].value = "fixture-token";
+  x.run(`state.token = "fixture-token"`);
   x.context.fetch = async () => {
     y.edit("b", "待つ間に保存");
     await y.run("saveFinal()");
@@ -517,12 +517,12 @@ function fullStorage(t, allow = () => false) {
   const again = tab(fresh.storage);
   const saved = entries(fresh.storage);
   assert.deepEqual(saved.map(d => d.text + "|" + d.note).sort(), ["aの途中|", "い|bの一言", "名のない途中|"].sort());
-  const copyOfA = stored(fresh.storage).library.find(i => i.title === "題a（読込）");
+  const copyOfA = stored(fresh.storage).library.find(i => i.title === "題a");
   assert.equal(saved.find(d => d.text === "aの途中").item.id, copyOfA.id, "A draft stays with the poem it belongs to");
   again.open(copyOfA.id);
   await again.run("saveFinal()");
   const finished = stored(fresh.storage).library.find(i => i.id === copyOfA.id);
-  assert.deepEqual([finished.result.final, finished.title], ["aの途中", "題a（読込）"]);
+  assert.deepEqual([finished.result.final, finished.title], ["aの途中", "題a"]);
   assert.equal(finished.result.revisions.at(-1).text, "あ");
   // 今この端末にある詩と書きかけは、読み込みで変わらない。
   const busy = tab(device([poem("a", "この端末のa")]));
@@ -588,7 +588,7 @@ function fullStorage(t, allow = () => false) {
   const widen = fullStorage(n, key => key.startsWith(DRAFT));
   await n.run("saveFinal()");
   assert.match(n.elements["ll-status"].textContent, /書きかけとして残しています/);
-  assert.match(n.elements["ll-saved-state"].textContent, /書きかけは残っています/);
+  assert.match(n.elements["ll-saved-state"].textContent, /この端末に残っています（書きかけ）/);
   assert.equal(narrow.get(NOTEBOOK), shelfBefore);
   assert.equal(resumed(narrow, "a"), "棚に入らない版");
   await restore(n, quote({ drafts: [poem("z", "入らない")] }));
@@ -691,7 +691,7 @@ const on = (t, id) => { t.elements[id].onclick(); return settle(); };
   assert.equal(html.match(/href="listen\.html"/g).length, 1, "One way home");
   assert.doesNotMatch(html, /<details[^>]*\sopen\b/, "Nothing is unfolded before it is asked for");
   const words = html.replace(/<!--[\s\S]*?-->/g, "");
-  assert.doesNotMatch(words, /クラウド|未同期|棚|追記|別案|この版|試聴メモ|言葉を置く/, "The page should use the words its readers use");
+  assert.doesNotMatch(words, /クラウド|未同期|合言葉|棚|追記|別案|この版|試聴メモ|言葉を置く/, "The page should use the words its readers use");
   const empty = tab(new Map());
   assert.deepEqual(shown(empty, ...places), ["ll-home", "ll-editor", "ll-shelf"]);
   assert.deepEqual(shown(empty, "ll-start", "ll-drafts-block", "ll-list-head", "ll-search", "ll-sync-row"), ["ll-start"], "An empty notebook shows three short lines and no sample lyric");
@@ -796,35 +796,107 @@ assert.match(html, /音が出ないときは、iPhoneの消音スイッチを確
   assert.equal(direct.run("state.view"), "shelf");
 }
 
-// 通信の失敗では説明を開かない。キーが違うときだけ開く。どちらでも詩は読める。
+// 自動で読むときは、圏外でもキー違いでも説明を開かない（画面を動かさない）。知らせは1行。詩は読める。
 {
   const KEY = "music-stack.lyric-lab.sync-token.v1";
-  for (const [answer, open, line] of [
-    [() => Promise.reject(new TypeError("offline")), false, /今はつながりません/],
-    [async () => ({ ok: false, status: 500 }), false, /今はつながりません/],
-    [async () => ({ ok: false, status: 401 }), true, /同期キーが違う/],
+  for (const [answer, line] of [
+    [() => Promise.reject(new TypeError("offline")), /今はつながりません/],
+    [async () => ({ ok: false, status: 500 }), /今はつながりません/],
+    [async () => ({ ok: false, status: 401 }), /同期キーが違う/],
   ]) {
     const t = tab(device([poem("a", "あ")]));
-    t.context.localStorage.setItem(KEY, "dummy"); t.elements["ll-sync-token-main"].value = "dummy";
+    t.context.localStorage.setItem(KEY, "dummy"); t.run(`state.token = "dummy"`);
     t.context.fetch = answer;
     await t.run("cloudPull()");
-    assert.equal(Boolean(t.elements["ll-cloud-settings-main"].open), open);
+    assert.equal(Boolean(t.elements["ll-cloud-settings-main"].open), false);
     assert.match(t.elements["ll-cloud-state-main"].textContent, line);
     assert.equal(t.elements["ll-library-main"].children.length, 1);
   }
 }
 
-// この端末だけの詩は1行で知らせ、バックアップを書き出したら黙る。新しく直したら、また知らせる。
+// 同期キー：自分で決めた言葉は送らない。つながるまで覚えない。前からのキーは、その間もそのまま。
+{
+  const KEY = "music-stack.lyric-lab.sync-token.v1", field = "ll-sync-token-main";
+  const storage = device([poem("a", "あ")]), t = tab(storage), used = [];
+  const line = () => t.elements["ll-cloud-state-main"].textContent;
+  t.context.fetch = async (_url, { headers }) => {
+    used.push(headers["X-Lyric-Lab-Token"]);
+    return headers["X-Lyric-Lab-Token"] === "real-key" ? { ok: true, status: 200, json: async () => ({ drafts: [poem("b", "い", day(5))] }) } : { ok: false, status: 401 };
+  };
+  const enter = async value => { t.elements[field].value = value; t.elements[field].oninput(); await t.elements["ll-connect"].onclick(); };
+  for (const own of ["わたしのことば", "my key", "neko1234"]) {
+    await enter(own);
+    assert.equal(storage.get(KEY), undefined, "A key that never connected is not kept");
+    assert.match(t.elements["ll-status"].textContent, own === "neko1234" ? /同期キーが違う/ : /このキーは使えません/);
+    assert.equal(line(), "1篇は、この端末だけにあります", "The reminder to back up stays");
+  }
+  assert.deepEqual(used, ["neko1234"], "Words that cannot be sent are never blamed on the connection");
+  await enter("real-key");
+  assert.equal(storage.get(KEY), "real-key");
+  assert.match(t.elements["ll-status"].textContent, /つながりました。1篇を読みました/);
+  assert.equal(t.elements["ll-disconnect"].hidden, false);
+  await enter("other-key");
+  assert.equal(storage.get(KEY), "real-key", "A mistyped key does not replace the one that works");
+  await t.run("cloudPull()");
+  assert.equal(used.at(-1), "real-key");
+  // 書きかけは、つないであっても、この端末だけ。そう書いてある。
+  t.edit("a", "途中"); t.run("openShelf()");
+  assert.match(t.elements["ll-drafts-where"].textContent, /この端末だけ.*「できた」を押すと、ほかの端末でも/);
+  t.context.window.confirm = () => true; t.elements["ll-disconnect"].onclick();
+  assert.equal(storage.get(KEY), undefined);
+  assert.equal(t.run("state.library.length"), 2, "The poems stay on this device");
+  assert.equal(t.elements["ll-drafts-where"].textContent, "この端末だけに残っています。");
+  // 前の版で覚えてしまった、使えないキー。圏外とは言わない。
+  const kept = device([poem("a", "あ")]); kept.set(KEY, "わたしのことば");
+  const old = tab(kept); await settle();
+  assert.match(old.elements["ll-cloud-state-main"].textContent, /同期キーが違う/);
+  assert.equal(old.elements["ll-keep-copy"].hidden, false);
+}
+
+// この端末だけの詩は1行で知らせ、バックアップが手元に渡ったら黙る。新しく直したら、また知らせる。
 {
   const t = tab(device([poem("a", "あ"), poem("b", "い")]));
   const line = () => t.elements["ll-sync-row"].hidden ? "" : t.elements["ll-cloud-state-main"].textContent;
   assert.equal(line(), "2篇は、この端末だけにあります");
   assert.equal(t.elements["ll-keep-copy"].hidden, false);
+  // 書き出しただけでは、取れたとは言えない。本人が見つけたら黙る。
   await backup(t);
+  assert.equal(line(), "2篇は、この端末だけにあります");
+  assert.equal(t.elements["ll-backup-check"].hidden, false);
+  t.elements["ll-backup-found"].onclick();
   assert.equal(line(), "");
+  assert.equal(t.elements["ll-backup-check"].hidden, true);
   await settle();
   t.edit("b", "い、つづき"); await t.run("saveFinal()"); t.run("openShelf()");
   assert.equal(line(), "1篇は、この端末だけにあります");
+  // 共有の画面が使える端末。やめたら取れていない。渡せたら黙る。
+  let answer = () => { throw Object.assign(new Error("closed"), { name: "AbortError" }); };
+  const given = [];
+  t.context.File = class { constructor(parts, name) { Object.assign(this, { text: parts[0], name }); } };
+  Object.assign(t.context.navigator, { canShare: ({ files }) => files.length === 1, share: async ({ files }) => { given.push(files[0]); answer(); } });
+  await t.elements["ll-export-json"].onclick();
+  assert.match(t.elements["ll-status"].textContent, /まだ取れていません/);
+  assert.equal(line(), "1篇は、この端末だけにあります");
+  answer = () => {}; await t.elements["ll-export-json"].onclick();
+  assert.equal(line(), "");
+  assert.equal(JSON.parse(given[1].text).drafts.length, 2);
+  assert.match(given[1].name, /^lyric-lab-\d{4}-\d\d-\d\d\.json$/);
+  // 渡す画面が開けない端末では、これまでどおり書き出す。
+  answer = () => { throw new Error("NotAllowedError"); };
+  await t.elements["ll-export-json"].onclick();
+  assert.equal(t.elements["ll-backup-check"].hidden, false);
+}
+
+// 読み込み：空の端末では題も並びも元のまま。同じ詩がもうあれば見分けられる題。形の違う物は数えて飛ばす。
+{
+  const text = await backup(tab(device([poem("a", "あ"), poem("b", "い"), poem("c", "う")])));
+  const t = tab(new Map()), titles = () => stored(t.storage).library.map(i => i.title);
+  await restore(t, text);
+  assert.deepEqual(titles(), ["題a", "題b", "題c"]);
+  const mixed = JSON.parse(text); mixed.drafts[1].result.notes = [{ text: 5 }];
+  await restore(t, quote(mixed));
+  assert.deepEqual(titles(), ["題a（読込）", "題c（読込）", "題a", "題b", "題c"]);
+  assert.match(t.elements["ll-status"].textContent, /2篇を、別の詩として足しました。1篇は読めませんでした/);
 }
 
 // 音楽を聴いた感想は、詩の一覧に混ぜない。探したときだけ一緒に出る。
