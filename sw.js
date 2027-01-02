@@ -9,6 +9,8 @@
    検査：scripts/check-sw-update.mjs（v485からの更新）、check-cloudflare-pwa-contract.mjs
 ========================================================= */
 
+// このファイルか、一覧のファイルを変えて公開する時は、必ず番号を上げる。
+// 同じ番号のまま出すと、今動いている版の保存を直接書き換えてしまう。
 const VERSION = "hazama-fm-v486";
 const CACHE_PREFIX = "hazama-fm-";
 const STATIC_CACHE = `${VERSION}-static`;    // この版の一組。取り込みの時だけ書く
@@ -17,6 +19,7 @@ const PARTS_CACHE = "hazama-fm-parts";       // 外部の版つき部品。版�
 const PARTS_LIMIT = 260;                     // 曲目の全サンプル220件＋AI fillが収まる数
 const PAGE_WAIT_MS = 2500;
 const EXTRAS_WAIT_MS = 8000;
+const SWITCH_WAIT_MS = 1500;
 const TONE_URL = "https://unpkg.com/tone@14.8.49/build/Tone.js";
 
 // 1行に1つ。自分のファイルの ?v= を上げたら、同じ行だけを合わせる。
@@ -289,12 +292,20 @@ async function takeSnapshot() {
 }
 
 // Tone.jsは先に受け取っておき、この版に替わってから保存する（取れなくても更新は成功）。
-let tone = null;
+// 本文の最後まで届いた物だけを渡す。途中の物を渡すと、切り替えが受信の終わりを待つ。
+let tone = null, switched = false;
+async function takeTone() {
+  if ((await (await caches.open(PARTS_CACHE)).match(TONE_URL))?.ok) return;
+  const response = await fetchPart(TONE_URL);
+  if (!response?.ok) return;
+  await response.clone().arrayBuffer();
+  if (switched) await (await caches.open(PARTS_CACHE)).put(TONE_URL, response);
+  else tone = response;
+}
+
 async function takeExtras(cache) {
   await Promise.allSettled([
-    caches.open(PARTS_CACHE).then(async (parts) => {
-      if (!await parts.match(TONE_URL)) tone = await fetchPart(TONE_URL);
-    }),
+    takeTone(),
     ...PRECACHE_URLS.filter(isOptional).map(async (file) => cache.put(scopeUrl(file), await download(file)))
   ]);
 }
@@ -313,30 +324,36 @@ async function olderSnapshots() {
   return names.sort((a, b) => releaseNumber(b) - releaseNumber(a));
 }
 
+async function tidyUp() {
+  const parts = await openFresh(PARTS_CACHE);
+  switched = true;
+  if (tone) await parts.put(TONE_URL, tone);
+  const old = (await caches.keys()).filter((name) =>
+    name.startsWith(CACHE_PREFIX) && ![STATIC_CACHE, RUNTIME_CACHE, PARTS_CACHE].includes(name));
+  // v485までは外部の部品も版ごとの保存に入っていた。確かめられる物だけ引き継ぐ。
+  // Tone.jsだけは確かめられない形でも引き継ぎ、次に使う時に取り直す（part）。
+  for (const name of old.filter((name) => name.endsWith("-runtime"))) {
+    const cache = await caches.open(name);
+    for (const request of await cache.keys()) {
+      if (!isPart(new URL(request.url)) || await parts.match(request.url)) continue;
+      const response = await cache.match(request);
+      if (response?.ok || request.url === TONE_URL) await parts.put(request.url, response);
+    }
+  }
+  await trimParts(parts);
+  // 開いたままの画面が後から読む部品のために、そろっている1つ前の版だけ残す。
+  let previous = null;
+  for (const name of await olderSnapshots()) {
+    if (await (await caches.open(name)).match(scopeUrl("listen.html"))) { previous = name; break; }
+  }
+  await Promise.all(old.filter((name) => name !== previous).map((name) => caches.delete(name)));
+}
+
+// 切り替えの間は、開いている画面も開こうとする画面も、通信を全部ここで待つ。
+// 片付けが長引いたら（外部の音が多い端末など）、画面を先に通して続きは裏で行う。
 self.addEventListener("activate", (event) => {
-  event.waitUntil((async () => {
-    const parts = await openFresh(PARTS_CACHE);
-    if (tone?.ok) await parts.put(TONE_URL, tone);
-    const old = (await caches.keys()).filter((name) =>
-      name.startsWith(CACHE_PREFIX) && ![STATIC_CACHE, RUNTIME_CACHE, PARTS_CACHE].includes(name));
-    // v485までは外部の部品も版ごとの保存に入っていた。確かめられる物だけ引き継ぐ。
-    for (const name of old.filter((name) => name.endsWith("-runtime"))) {
-      const cache = await caches.open(name);
-      for (const request of await cache.keys()) {
-        if (!isPart(new URL(request.url)) || await parts.match(request.url)) continue;
-        const response = await cache.match(request);
-        if (response?.ok) await parts.put(request.url, response);
-      }
-    }
-    await trimParts(parts);
-    // 開いたままの画面が後から読む部品のために、そろっている1つ前の版だけ残す。
-    let previous = null;
-    for (const name of await olderSnapshots()) {
-      if (await (await caches.open(name)).match(scopeUrl("listen.html"))) { previous = name; break; }
-    }
-    await Promise.all(old.filter((name) => name !== previous).map((name) => caches.delete(name)));
-  })().catch((error) => console.warn("[Music Stack SW] activate:", error))
-    .then(() => self.clients.claim()));
+  const tidied = tidyUp().catch((error) => console.warn("[Music Stack SW] activate:", error));
+  event.waitUntil(Promise.race([tidied, sleep(SWITCH_WAIT_MS)]).then(() => self.clients.claim()));
 });
 
 self.addEventListener("message", (event) => {
@@ -394,7 +411,7 @@ async function navigate(event, url) {
   });
   network.catch(() => {});
   const saved = key
-    ? await (await caches.open(STATIC_CACHE)).match(key)
+    ? await caches.open(STATIC_CACHE).then((cache) => cache.match(key)).catch(() => undefined)
     : await savedCopy(request, url);
   if (!saved) {
     try {
@@ -426,7 +443,10 @@ function ignoresQuery(url) {
   return /\/(?:presets|docs)\//.test(url.pathname) && /\.(?:json|md|html)$/.test(url.pathname);
 }
 
-async function savedCopy(request, url) {
+// 保存の仕組みが使えない端末（容量切れなど）では「保存なし」として通信へ進む。
+const savedCopy = (request, url) => findSaved(request, url).catch(() => undefined);
+
+async function findSaved(request, url) {
   const versioned = url.searchParams.has("v");
   const options = { ignoreSearch: !versioned && ignoresQuery(url) };
   for (const name of [STATIC_CACHE, RUNTIME_CACHE]) {
@@ -513,18 +533,21 @@ async function trimParts(cache) {
 const fetchPart = (url) => fetch(url, { mode: "cors", credentials: "omit" }).catch(() => null);
 
 async function part(request, keep) {
-  const cache = await caches.open(PARTS_CACHE);
-  const saved = await cache.match(request.url, { ignoreVary: true });
-  if (saved) return saved;
-  // 版を替えても残る保存なので、成功した返事だけを入れる。
-  const response = await fetchPart(request.url);
-  if (!response) return fetch(request);
-  if (response.ok) {
-    const stored = cache.put(request.url, response.clone());
-    trimming = Promise.allSettled([trimming, stored]).then(() => trimParts(cache)).catch(() => {});
-    keep(trimming);
-  }
-  return response;
+  const cache = await caches.open(PARTS_CACHE).catch(() => null);
+  const saved = await cache?.match(request.url, { ignoreVary: true }).catch(() => undefined);
+  if (saved?.ok) return saved;
+  const arriving = fetchPart(request.url).then((response) => {
+    // 版を替えても残る保存なので、成功した返事だけを入れる。
+    if (response?.ok && cache) {
+      const stored = cache.put(request.url, response.clone());
+      trimming = Promise.allSettled([trimming, stored]).then(() => trimParts(cache)).catch(() => {});
+      keep(trimming);
+    }
+    return response;
+  });
+  if (!saved) return (await arriving) || fetch(request);
+  keep(arriving);
+  return saved;
 }
 
 self.addEventListener("fetch", (event) => {

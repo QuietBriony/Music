@@ -3,6 +3,7 @@
 //   1. 今の端末に入っている v485 から、途中の切断・503・圏外をはさんでも開ける
 //   2. 弱い電波では約2.5秒で保存済みの画面を出す
 //   3. Tone.js などの外部の部品は、更新しても残り、上限を超えて増えない
+//   4. 切り替えの間はどの画面も待たされるので、通信の終わりを待たずに切り替える
 // scripts/fixtures/sw-v485.js は 2027-01-02 に公開中だった sw.js の写し（変更しない）。
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -82,11 +83,14 @@ class Clock {
 // 公開先は拡張子なしのURLでも同じ画面を返す。
 const pageOf = (url) => { const path = bare(url).slice(SITE.length); return !path ? "index.html" : current.pages.includes(path + ".html") ? path + ".html" : path; };
 const urlOf = (request) => new URL(typeof request === "string" ? request : request.url, SITE).href;
+// <script src> で読んだ外部の部品は、中身も成否も見えない（opaque）。v485はこの形のまま保存していた。
+const veil = (response) => Object.defineProperties(response, { type: { value: "opaque" }, ok: { value: false }, status: { value: 0 }, clone: { value: () => veil(Response.prototype.clone.call(response)) } });
 class FakeCache {
-  entries = new Map();
-  constructor(fetcher) { this.fetcher = fetcher; }
+  entries = new Map(); slow = 0;
+  constructor(fetcher, clock) { this.fetcher = fetcher; this.clock = clock; }
   async put(request, response) {
     const body = await response.arrayBuffer();
+    if (this.slow) await new Promise((r) => this.clock.setTimeout(r, this.slow));
     this.touched = true;
     if (this.broken) return;
     this.entries.delete(urlOf(request));
@@ -98,14 +102,14 @@ class FakeCache {
     const key = this.entries.has(wanted) ? wanted : ignoreSearch ? [...this.entries.keys()].find((url) => bare(url) === bare(wanted)) : null;
     if (!key) return undefined;
     const { body, response } = this.entries.get(key);
-    return new Response(body, { status: response.status, headers: response.headers });
+    return response.type === "opaque" ? veil(new Response(body)) : new Response(body, { status: response.status, headers: response.headers });
   }
   async keys() { return [...this.entries.keys()].map((url) => new Request(url)); }
   async delete(request) { return this.entries.delete(urlOf(request)); }
 }
 
 class Browser {
-  clock = new Clock(); stores = new Map(); active = null; clients = 0; log = [];
+  clock = new Clock(); stores = new Map(); active = null; clients = 0; log = []; switchMs = 0;
   online = true; site = null; rule = () => ({});   // rule(url) → { fail, status, delay, stall }
   constructor(release, { webkit = false } = {}) { this.site = release; this.webkit = webkit; }
 
@@ -115,19 +119,22 @@ class Browser {
     await new Promise((r) => this.clock.setTimeout(r, rule.delay ?? 20));
     if (!this.online || rule.fail) throw new TypeError("network");
     if (rule.status) return new Response("unavailable", { status: rule.status, headers: { "Content-Type": "text/html" } });
-    if (!url.startsWith(SITE)) return new Response(`part ${url}`);
+    // stall：返事の頭だけ先に届き、残りの本文は stall ミリ秒後に届く。
+    const { stall } = rule, clock = this.clock, bytes = (text) => new TextEncoder().encode(text);
+    const send = (text, type = "text/plain") => new Response(!stall ? text : new ReadableStream({ start(c) {
+      c.enqueue(bytes(text.slice(0, 4))); clock.setTimeout(() => { c.enqueue(bytes(text.slice(4))); c.close(); }, stall);
+    } }), { headers: { "Content-Type": type } });
+    if (!url.startsWith(SITE)) return request.noCors ? veil(send(`part ${url}`)) : send(`part ${url}`);
     const path = bare(url).slice(SITE.length), page = pageOf(url);
-    if (this.site.html.has(page)) {
-      const stall = rule.stall, text = this.site.html.get(page), clock = this.clock;
-      const body = stall ? new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(text.slice(0, 20))); clock.setTimeout(() => { c.enqueue(new TextEncoder().encode(text.slice(20))); c.close(); }, stall); } }) : text;
-      return new Response(body, { headers: { "Content-Type": "text/html" } });
-    }
-    if (path.startsWith("practice/")) return new Response("<html>practice</html>", { headers: { "Content-Type": "text/html" } });
-    return new Response(this.site.body(path, new URL(url).search));
+    if (this.site.html.has(page)) return send(this.site.html.get(page), "text/html");
+    if (path.startsWith("practice/")) return send("<html>practice</html>", "text/html");
+    return send(this.site.body(path, new URL(url).search));
   };
+  // 何もせずに時間だけ進める。
+  pass = (ms) => this.clock.settle(new Promise((r) => this.clock.setTimeout(r, ms)));
 
   caches = {
-    open: async (name) => { if (!this.stores.has(name)) this.stores.set(name, new FakeCache(this.network)); return this.stores.get(name); },
+    open: async (name) => { if (!this.stores.has(name)) this.stores.set(name, new FakeCache(this.network, this.clock)); return this.stores.get(name); },
     keys: async () => [...this.stores.keys()],
     delete: async (name) => this.stores.delete(name),
     match: async (request, options) => {
@@ -164,13 +171,15 @@ class Browser {
       return false;
     }
     assert.ok(worker.skipped);
+    const start = this.clock.now;
     await this.clock.settle((await this.dispatch(worker, "activate")).drain());
+    this.switchMs = this.clock.now - start;
     this.active = worker;
     return true;
   }
 
-  async get(url, { html = false, clientId, resultingClientId } = {}) {
-    const request = new Request(new URL(url, SITE), { headers: html ? { Accept: "text/html" } : {} });
+  async get(url, { html = false, script = false, clientId, resultingClientId } = {}) {
+    const request = Object.assign(new Request(new URL(url, SITE), { headers: html ? { Accept: "text/html" } : {} }), { noCors: script });
     if (!this.active) return this.clock.settle(this.network(request));
     const { answer, drain } = await this.dispatch(this.active, "fetch", { request, clientId, resultingClientId });
     const response = await this.clock.settle(answer ?? this.network(request));
@@ -254,6 +263,58 @@ for (const webkit of [false, true]) for (const [kind, rule] of Object.entries(in
   await allPages(phone, current, "絵とTone.jsが届かなかった更新の後");
 }
 
+// 切り替えの間は、どの画面の通信もPWAの手前で止まる。通信の終わりを待ってはいけない。
+for (const [name, slow] of Object.entries({ "Tone.jsの本文": /unpkg/, "絵と説明書の本文": /icons\/|assets\/|docs\// })) {
+  const phone = await device(v485);
+  const tone = await phone.get(TONE, { script: true });
+  assert.equal(tone.type, "opaque");
+  phone.site = current; phone.rule = (url) => slow.test(url) && !url.includes("lyrics") ? { stall: 45000 } : {};
+  const start = phone.clock.now;
+  assert.equal(await phone.update(), true, `${name}が途中で止まっても更新できる`);
+  assert.ok(phone.switchMs < 100, `${name}が途中で止まっても、切り替えは待たない（${phone.switchMs}ms）`);
+  assert.ok(phone.clock.now - start < 10000, `${name}が途中で止まっても、更新は10秒以内に終わる`);
+  phone.rule = (url) => slow.test(url) ? { stall: 45000 } : { delay: 9000 };
+  for (const page of current.pages) assert.ok((await phone.expectSet(page, current, `${name}が止まった更新の直後`)).ms <= 2700, `${name}：${page} は約2.5秒で出る`);
+  phone.online = false;
+  assert.match(await (await phone.get(TONE, { script: true })).text(), /tone/, `${name}が止まった後も、v485で使っていたTone.jsが圏外で使える`);
+}
+{
+  // v485から引き継いだTone.jsは、正しい物か確かめられない。次に使う時に取り直す。
+  const phone = await device(v485), parts = () => phone.stores.get("hazama-fm-parts").entries;
+  await phone.get(TONE, { script: true });
+  phone.site = current; phone.rule = (url) => url === TONE ? { fail: true } : {};
+  await phone.update();
+  assert.equal(parts().get(TONE).response.type, "opaque");
+  phone.rule = () => ({});
+  await phone.get(TONE, { script: true });
+  assert.equal(parts().get(TONE).response.ok, true, "使いながら、確かめられる物へ入れ替える");
+}
+{
+  // 上限の8秒を過ぎてから届いたTone.jsも、切り替えの後で保存する。
+  const phone = await device(v485), parts = () => phone.stores.get("hazama-fm-parts").entries;
+  phone.site = current; phone.rule = (url) => url === TONE ? { stall: 12000 } : {};
+  await phone.update();
+  assert.ok(!parts().has(TONE));
+  await phone.pass(6000);
+  assert.ok(parts().has(TONE), "遅れて届いたTone.jsも残す");
+}
+{
+  // 引き継ぐ音が多くて片付けが長引く端末でも、画面を先に通し、続きは裏で終える。
+  const phone = await device(v485);
+  for (let i = 0; i < 40; i++) await phone.get(`${SAMPLE}${i}.wav`);
+  const parts = await phone.caches.open("hazama-fm-parts");
+  await parts.put("https://cdn.jsdelivr.net/npm/@tonejs/x", new Response("x")); // 空だと作り直される
+  parts.slow = 200;
+  phone.site = current;
+  await phone.update();
+  assert.ok(phone.switchMs <= 1600, `片付けが長引いても、切り替えは約1.5秒まで（${phone.switchMs}ms）`);
+  assert.ok(phone.stores.has("hazama-fm-v485-runtime"), "引き継ぎが終わるまで、元の音は消さない");
+  await phone.pass(12000);
+  assert.ok(!phone.stores.has("hazama-fm-v485-runtime"));
+  phone.online = false;
+  assert.equal((await phone.get(SAMPLE + "39.wav")).ok, true, "続きの音も引き継ぐ");
+}
+
 // ---- 2. これからの更新（この版 → 次の版） ------------------------------
 {
   const phone = await device(current);
@@ -299,6 +360,14 @@ for (const webkit of [false, true]) for (const [kind, rule] of Object.entries(in
   assert.equal(dead.status, 503);
   assert.deepEqual([...dead.text.matchAll(/<a href="([^"]+)">([^<]+)/g)].map((m) => [m[1].replaceAll("&amp;", "&"), m[2]]),
     [[SITE + "listen.html", "← 音を選ぶ"], [SITE + "experiments/none.html?a=1&b=2", "もう一度試す"]], "圏外の行き止まりに、帰り道とやり直しがある");
+}
+
+{
+  // 保存の仕組みそのものが使えない端末でも、電波があれば開ける。
+  const phone = await device(current);
+  phone.caches.open = async () => { throw new DOMException("quota", "QuotaExceededError"); };
+  await allPages(phone, current, "保存が使えない端末");
+  assert.equal((await phone.get(TONE)).ok, true);
 }
 
 // ---- 4. 外部の部品 ------------------------------------------------

@@ -818,7 +818,8 @@ sw.js                        ← 共通 Service Worker
   ├ /api/: bypass             (private Lyric Lab data; Functionsがno-storeを所有)
   ├ hazama-fm-vN-static      1つの版の組。HTMLとJSが必ず同じ版。取り込む時だけ書く。欠けたら使わず、前の版を残す
   ├ hazama-fm-vN-runtime     一覧になく、開いた時に増えた物
-  ├ hazama-fm-parts          Tone / sample CDN。版が替わっても残す。260件まで。CORSで取り、成功した返事だけ保存
+  ├ hazama-fm-parts          Tone / sample CDN。版が替わっても残す。260件まで。CORSで取り、成功した返事だけ保存（v485から引き継いだTone.jsは、次に使う時に取り直す）
+  ├ 切り替え: activate         この間は全部の画面が待つ。通信の終わりを待たず、片付けが残っても約1.5秒で通す
   ├ HTML: network-first       約2.5秒で保存済みへ。届いたHTMLは保存しない（古い版に新しいHTMLを混ぜない）
   ├ same-origin static/docs: cache-first
   └ 圏外で保存がない画面: 「← 音を選ぶ」「もう一度試す」
