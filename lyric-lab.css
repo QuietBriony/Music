@@ -73,7 +73,7 @@ input[type="checkbox"] { width: 22px; min-height: 22px; flex: none; margin: 1px 
   min-height: 52px;
   padding: env(safe-area-inset-top) var(--gutter) 0;
 }
-.ll-app:not([data-view="shelf"]) .ll-top { position: sticky; top: 0; z-index: 3; background: var(--bg); }
+.ll-app:not([data-view="shelf"]) .ll-top { position: sticky; top: 0; z-index: 3; background: var(--bg); transform: translateY(var(--above, 0)); }
 .ll-back { display: inline-flex; align-items: center; min-height: 44px; margin-left: -8px; padding: 0 8px; background: transparent; color: var(--green); font-size: .9375rem; text-decoration: none; white-space: nowrap; }
 .ll-state { flex: 1; min-width: 0; font-size: .8125rem; line-height: 1.4; color: var(--muted); text-align: right; }
 .ll-state[data-kind="warn"] { color: var(--amber); }
@@ -112,14 +112,14 @@ input[type="checkbox"] { width: 22px; min-height: 22px; flex: none; margin: 1px 
   letter-spacing: .035em;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  transition: min-height .2s;
 }
 .ll-page::after { content: attr(data-text) "\A"; visibility: hidden; padding-inline: 4px; }
 .ll-page > textarea { width: 100%; background: transparent; border-radius: 0; resize: none; overflow: hidden; caret-color: var(--green); }
 .ll-page > textarea:focus-visible { outline: none; }
 [data-view="shelf"] .ll-page { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); cursor: text; }
 [data-view="shelf"] .ll-page:focus-within { box-shadow: inset 0 0 0 2px #6a8358; }
-[data-view="write"] .ll-page > textarea, [data-view="write"] .ll-page::after { min-height: 42vh; }
+/* 書く画面へは広がり、一覧へ戻るときはすぐ畳む（一覧の位置をずらさない） */
+[data-view="write"] .ll-page > textarea, [data-view="write"] .ll-page::after { min-height: 42vh; transition: min-height .2s; }
 #ll-title { padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 1.375rem; font-weight: 600; }
 #ll-title:focus-visible { outline: none; box-shadow: 0 1px 0 #6a8358; }
 #ll-title::placeholder { font-weight: 400; font-size: 1rem; }
@@ -291,7 +291,7 @@ input[type="range"] { padding: 0; }
 #ll-flow-saved button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--green); }
 
 /* 下：親指の届く所 */
-.ll-foot { position: sticky; bottom: 0; z-index: 4; transform: translateY(calc(-1 * var(--kb, 0px))); }
+.ll-foot { position: sticky; bottom: 0; z-index: 4; transform: translateY(calc(-1 * var(--below, 0px))); }
 .ll-dock { padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
 .ll-actions { display: flex; gap: 8px; }
 .ll-actions button { flex: 1; min-height: 52px; padding-inline: 4px; font-size: 1.0625rem; }

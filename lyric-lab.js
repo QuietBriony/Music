@@ -1927,6 +1927,7 @@ function renderWork() {
   state.reroll = Number(item.reroll || 0);
   const untitled = !item.title || item.title === "無題";
   for (const id of ["ll-work-title", "ll-more-title"]) { $(id).textContent = item.title || "無題"; $(id).className = untitled ? "ll-untitled" : ""; }
+  $("ll-sing-title").textContent = `${item.title || "無題"}を歌う`;
   $("ll-poem").textContent = NB.body(item) || "（本文はまだありません）";
   $("ll-edit-heading").textContent = state.library.some(i => i.id === item.id) ? "詩を直す" : "詩を書く";
   $("ll-open-singing").hidden = !canSing(item);
@@ -1992,9 +1993,14 @@ function showFoot() {
 }
 // top: where to show the page. null keeps the lines that are in front of the reader.
 function showWork(view = state.editing ? "write" : "read", { top = 0 } = {}) {
+  const from = state.view;
   showView(view);
   address(`#work=${encodeURIComponent(state.working.id)}`, view === "sing" || view === "more" ? 2 : 1, view);
   if (top !== null) window.scrollTo({ top });
+  if (from === view) return;
+  // 押した物が見えなくなっても、読み上げとキーボードは今の場所から続く。
+  const place = { sing: "ll-sing-title", more: "ll-more-title", read: { sing: "ll-open-singing", more: "ll-open-more" }[from] || "ll-work-title" }[view];
+  if (place) $(place).focus({ preventScroll: true });
 }
 function openNote() {
   state.noteOpen = true; showFoot();
@@ -2099,7 +2105,6 @@ function loadDraftFromLibrary(id, view) {
   const item = state.library.find(i => i.id === id); if (!item) { openShelf(); return true; }
   openItem(item); renderWork();
   showWork(view === "more" && !isMemo(item) || view === "sing" && canSing(item) ? view : "read");
-  $("ll-work-title").focus({ preventScroll: true });
   return true;
 }
 // 最初の画面の欄に打ち始めた言葉を、そのまま新しい1篇にする。欄は作り直さず、値にも触らない。
@@ -2271,6 +2276,7 @@ async function addNote(event) {
   else if (line) note.quote = line;
   item.result.notes = [...(item.result.notes || []), note];
   await commitItem(item, item.result.listeningRoute ? "感想を残しました" : "ひとことを残しました（本文の下にあります）", { clearNote: true });
+  if (state.view === "read") $("ll-open-note").focus({ preventScroll: true });
 }
 async function forkDraftToLibrary() {
   saveDraft(); // 書きかけは元の詩に残る。写しは、残してある本文から作る。
@@ -2490,13 +2496,15 @@ function onType({ target }) {
   }
   if (state.working && !target.closest("#ll-shelf, #ll-singing, #ll-player")) markDirty();
 }
-// キーボードが出ている間、下の欄と知らせをその上へ持ち上げる。
+// キーボードが出ている間、上の「できた」と下の欄を、見えている範囲の中に置く。
 function followKeyboard() {
   const view = window.visualViewport;
   if (!view) return;
   const lift = () => {
-    const covered = document.documentElement.clientHeight - view.height - view.offsetTop;
-    $("ll-app").style.setProperty("--kb", (view.scale < 1.05 && covered > 80 ? Math.round(covered) : 0) + "px");
+    const hidden = document.documentElement.clientHeight - view.height, up = view.scale < 1.05 && hidden > 80;
+    const px = value => (up ? Math.max(0, Math.round(value)) : 0) + "px";
+    $("ll-app").style.setProperty("--above", px(view.offsetTop));
+    $("ll-app").style.setProperty("--below", px(hidden - view.offsetTop));
   };
   view.addEventListener("resize", lift);
   view.addEventListener("scroll", lift);
