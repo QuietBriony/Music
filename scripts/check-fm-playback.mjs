@@ -40,6 +40,7 @@ async function openFm({ startDelay = 0, engineArrives = true } = {}) {
   Object.assign(context, { state: "running", resume: async () => { context.state = "running"; } });
   const log = { starts: 0, stops: 0, baseline: undefined, modeAtStart: null, energyAtStart: null, flavor: [], trims: [], locks: 0 };
   const audioSession = { type: "auto" };
+  const media = {};
   const document = new EventTarget();
   Object.assign(document, {
     readyState: "complete", visibilityState: "visible", title: "Hazama FM",
@@ -67,6 +68,7 @@ async function openFm({ startDelay = 0, engineArrives = true } = {}) {
     document, Event, CustomEvent, EventTarget, URL, URLSearchParams,
     navigator: {
       audioSession,
+      mediaSession: { setActionHandler: (action, handler) => { media[action] = handler; } },
       wakeLock: { request: async () => {
         log.locks += 1;
         const lock = new EventTarget();
@@ -94,6 +96,8 @@ async function openFm({ startDelay = 0, engineArrives = true } = {}) {
       vm.runInContext("isPlaying = true", sandbox);
       return true;
     },
+    // engine.js は、止まっている間も約0.2秒ごとにこの値へ音量を寄せる。
+    engineOutputGainTarget: () => Number(byId("output_level").value) / 50,
     stopPlayback() {
       log.stops += 1;
       vm.runInContext("isPlaying = false", sandbox);
@@ -122,9 +126,16 @@ async function openFm({ startDelay = 0, engineArrives = true } = {}) {
     target.dispatchEvent(new Event("click"));
   };
   return {
-    advance, press, byId, context, log, audioSession, flavor,
+    advance, press, byId, context, log, audioSession, flavor, media,
     level: () => Number(byId("output_level").value),
+    engineLevel: () => sandbox.engineOutputGainTarget(),
     playing: () => vm.runInContext("isPlaying", sandbox),
+    // engine.js の知らせ。鳴っている間だけ届く。
+    scene(active, next) {
+      sandbox.SectionState = { started: true, name: "submerge" };
+      sandbox.dispatchEvent(new CustomEvent("music-runtime-state", { detail: { radioBrain: { active, next } } }));
+    },
+    texts: () => ["fm-now", "fm-section", "fm-next"].map((id) => byId(id).textContent),
     engineMix: (genre) => vm.runInContext(`({ ...HAZAMA_FM_ENGINE_MIXES.${genre} })`, sandbox),
     hide(hidden) {
       document.visibilityState = hidden ? "hidden" : "visible";
@@ -159,6 +170,10 @@ const play = async (fm, ms = 5000) => { fm.press("fm_play"); await fm.advance(ms
   fm.hide(true);
   await fm.advance(50);
   assert.equal(fm.playing(), false, "下げている途中で隠れたら、すぐ止める");
+  assert.ok(Number.isNaN(fm.engineLevel()), "先に並んだ打音が聞こえる大きさへ戻さない");
+  fm.hide(false);
+  await play(fm);
+  assert.equal(fm.engineLevel(), 88 / 50, "次の START で戻る");
 }
 
 // 3. 準備中でも止められ、あとから鳴り出さない。二度押しでは止まらない。
@@ -175,20 +190,44 @@ const play = async (fm, ms = 5000) => { fm.press("fm_play"); await fm.advance(ms
   assert.equal(fm.byId("fm_play").dataset.state, "idle");
 }
 
-// 4. 止めている途中の START は1回だけ覚え、止まった後に一度だけ始まる。
-{
+// 4. STOP の二度押しでは、また鳴り出さない。画面を消しても同じ。止まってから押せば始まる。
+for (const hide of [false, true]) {
   const fm = await openFm();
   await play(fm);
   fm.press("fm_play");
-  await fm.advance(300);
-  fm.press("fm_play");
-  fm.press("fm_play");
+  for (let i = 0; i < 3; i += 1) {
+    await fm.advance(200);
+    fm.press("fm_play");
+  }
+  assert.equal(fm.byId("fm_play").textContent, "止めています");
+  if (hide) fm.hide(true);
   await fm.advance(8000);
-  assert.equal(fm.playing(), true);
-  assert.equal(fm.log.starts, 2, "二重に始めない");
+  assert.equal(fm.playing(), false, "止めたつもりの音が、また鳴り出さない");
+  assert.equal(fm.log.starts, 1);
+  if (hide) fm.hide(false);
+  await play(fm);
+  assert.equal(fm.playing(), true, "STARTの表示に戻ってから押せば始まる");
 }
 
-// 5. ジャンルを続けて押しても、音量は元の大きさへ戻る。
+// 5. 止めている途中に押した30分セットは1つだけ覚え、止まった後に一度だけ始まる。
+//    丸いボタンを押せば取り消せる。
+for (const cancel of [false, true]) {
+  const fm = await openFm();
+  fm.press("fm-dj-set", "night-30");
+  await fm.advance(5000);
+  fm.press("fm_play");
+  await fm.advance(300);
+  fm.press("fm-dj-set", "focus-30");
+  fm.press("fm-dj-set", "night-30");      // いま止めているのと同じセットでも選び直せる
+  if (cancel) fm.press("fm_play");
+  await fm.advance(8000);
+  assert.equal(fm.playing(), !cancel);
+  assert.equal(fm.log.starts, cancel ? 1 : 2, "二重に始めない");
+  const pressed = fm.byId("fm-dj-set").children.filter((button) => button.attributes["aria-pressed"] === "true");
+  assert.deepEqual(pressed.map((button) => button.dataset.djset), cancel ? [] : ["night-30"]);
+}
+
+// 6. ジャンルを続けて押しても、音量は元の大きさへ戻る。
 {
   const fm = await openFm();
   await play(fm);
@@ -200,7 +239,7 @@ const play = async (fm, ms = 5000) => { fm.press("fm_play"); await fm.advance(ms
   assert.equal(fm.level(), 88, "連打しても音量が下がったままにならない");
 }
 
-// 6. START の時点で、選んだジャンルのモードになっている。エナジーは帯をまたがない。
+// 7. START の時点で、選んだジャンルのモードになっている。エナジーは帯をまたがない。
 for (const genre of GENRES) {
   const energies = [];
   for (const energy of ["low", "mid", "high"]) {
@@ -223,7 +262,7 @@ for (const genre of GENRES) {
   assert.ok(energies[0] <= energies[1] && energies[1] < energies[2], `${genre}: low から high へ上がる`);
 }
 
-// 7. 再生中のエナジーは、戻り先の値と、拍・低音・ジャンル層の大きさへ同時に効く。
+// 8. 再生中のエナジーは、戻り先の値と、拍・低音・ジャンル層の大きさへ同時に効く。
 {
   const fm = await openFm();
   fm.press("fm-genre", "jazz");
@@ -241,7 +280,7 @@ for (const genre of GENRES) {
   assert.ok(levels.low.baseline < levels.high.baseline);
 }
 
-// 8. 30分セットは、止まっている時に押せばそのまま鳴る。もう一度押すと解除だけする。
+// 9. 30分セットは、止まっている時に押せばそのまま鳴る。もう一度押すと解除だけする。
 {
   const fm = await openFm();
   fm.press("fm-dj-set", "night-30");
@@ -254,8 +293,8 @@ for (const genre of GENRES) {
   assert.ok(fm.byId("fm-dj-set").children.every((button) => button.attributes["aria-pressed"] === "false"));
 }
 
-// 9. 音が切れたら「再生中」をやめ、勝手には鳴らさず、次に押せば必ず戻る。
-//    iPhoneの消音スイッチの扱い（audioSession）には、鳴らしている間も触らない。
+// 10. 音が切れたら「再生中」をやめ、勝手には鳴らさず、次に押せば必ず戻る。
+//     iPhoneの消音スイッチの扱い（audioSession）には、鳴らしている間も触らない。
 {
   const fm = await openFm();
   await play(fm);
@@ -282,7 +321,7 @@ for (const genre of GENRES) {
   assert.equal(fm.level(), 88);
 }
 
-// 10. 隠れている間に切れていて、知らせが来なかった時も、戻った画面が無音の「再生中」にならない。
+// 11. 隠れている間に切れていて、知らせが来なかった時も、戻った画面が無音の「再生中」にならない。
 {
   const fm = await openFm();
   await play(fm);
@@ -294,7 +333,37 @@ for (const genre of GENRES) {
   assert.equal(fm.byId("fm_play").dataset.state, "idle");
 }
 
-// 11. 音の部品が届かない時は、押しても何も起きない START を見せない。
+// 12. ロック画面の早送り・早戻しは、いつもの音量を動かす。止まっている間に押しても、
+//     次の START が聞こえない大きさにならない。
+{
+  const fm = await openFm();
+  await play(fm);
+  await play(fm);
+  assert.equal(fm.playing(), false);
+  fm.media.seekforward();
+  await play(fm, 1500);
+  fm.media.seekforward();
+  await fm.advance(5000);
+  assert.equal(fm.level(), 98);
+  fm.media.seekbackward();
+  assert.equal(fm.level(), 93);
+}
+
+// 13. 番組と場面は鳴っている間だけ見せる。止めたら、開いた時の文へ戻す。
+{
+  const fm = await openFm();
+  const idle = "考える時、つくる時の音";
+  await play(fm);
+  fm.scene("fieldStudy", "glassCoding");
+  assert.deepEqual(fm.texts(), ["霞の作業部屋", "静かに沈んでいる", "次は「硝子の粒」"]);
+  fm.scene("glassCoding", "voidRoom");      // 切り替わりの途中（0.2秒後に書く）で止める
+  fm.hide(true);
+  fm.press("fm_play");
+  await fm.advance(1000);
+  assert.deepEqual(fm.texts(), [idle, "", ""]);
+}
+
+// 14. 音の部品が届かない時は、押しても何も起きない START を見せない。
 {
   const fm = await openFm({ engineArrives: false });
   assert.equal(fm.byId("fm_play").dataset.state, "unavailable");
@@ -304,4 +373,4 @@ for (const genre of GENRES) {
   assert.equal(ready.byId("fm_play").dataset.state, "idle", "そろったら押せる");
 }
 
-console.log("Hazama FM playback checks passed: hidden stop, start order, energy bands, DJ sets, interruptions and missing audio");
+console.log("Hazama FM playback checks passed: hidden stop, start order, energy bands, DJ sets, interruptions, scene text and missing audio");

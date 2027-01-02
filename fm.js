@@ -188,7 +188,7 @@
   let genreMixSeq = 0;
   // いつも戻る先の音量。今の値ではなくこれへ戻すので、続けて押しても小さくならない。
   let outputHome = TARGET_LEVEL;
-  let afterStop = null;   // 止めている途中に押された「次に始めること」。1つだけ覚える
+  let afterStop = null;   // 止めている途中に押された30分セット。1つだけ覚える
   let startedAt = 0;
   let startWork = Promise.resolve();
   let lastBandRoomGenreLink = null;
@@ -526,8 +526,8 @@
     idle:     ["START", "再生を始める"],
     starting: ["準備中", "始める準備中。押すとやめます"],
     playing:  ["STOP", "再生を止める"],
-    stopping: ["停止中", "音を下げて止めています"],
-    queued:   ["準備中", "止めたあと、もう一度始めます"]
+    stopping: ["止めています", "音を下げて止めています"],
+    queued:   ["準備中", "止めたあと、選んだ30分セットを始めます。押すとやめます"]
   };
 
   function setButtonState(state) {
@@ -600,15 +600,22 @@
     return Number.isFinite(value) ? value : TARGET_LEVEL;
   }
 
-  function adjustOutputLevel(delta) {
+  function writeOutputLevel(value) {
     const slider = $("output_level");
     if (!slider) return;
+    slider.value = String(value);
+    dispatchInput(slider);
+  }
+
+  // ロック画面の早送り・早戻し。いつもの音量を動かす。止まっている間や上がる途中の
+  // 小さい値を基準にすると、次の START がほとんど聞こえなくなる。
+  function adjustOutputLevel(delta) {
+    const base = sleepRamping ? currentOutputLevel() : outputHome;
+    outputHome = Math.max(0, Math.min(100, Math.round(base + delta)));
+    if (!started || stopping) return;
     settleOutputRamp();
     sleepRamping = false;
-    const next = Math.max(0, Math.min(100, Math.round(currentOutputLevel() + delta)));
-    outputHome = next;
-    slider.value = String(next);
-    dispatchInput(slider);
+    writeOutputLevel(outputHome);
   }
 
   function clearGenreMixTimers() {
@@ -1166,7 +1173,7 @@
       const btn = e.target.closest("button[data-djset]");
       if (!btn) return;
       const key = btn.dataset.djset;
-      if (djSetActive && djSetActive === DJ_SETS[key]) {
+      if (!stopping && djSetActive && djSetActive === DJ_SETS[key]) {
         // 選んでいるセットをもう一度押すと解除。音はそのまま続く。
         if (!justStarted()) stopDjSet({ reason: "user-toggle" });
         return;
@@ -1394,6 +1401,18 @@
     }, 220);
   }
 
+  // 止まると engine からの知らせも止まる。最後の景色を残さず、開いた時の文へ戻す。
+  function clearScene() {
+    clearTimeout(programLabelTimer);
+    programLabelTimer = null;
+    const now = $("fm-now");
+    if (now) {
+      now.classList.remove("transitioning");
+      now.textContent = IDLE_LABEL;
+    }
+    [$("fm-section"), $("fm-next")].forEach((line) => { if (line) line.textContent = ""; });
+  }
+
   // ---- Runtime state subscription ------------------------------
 
   function onRuntimeState(event) {
@@ -1544,30 +1563,14 @@
 
   // ---- START / STOP --------------------------------------------
 
-  const AUDIO_UNLOCK_MS = 8000;
-  const wait = (ms) => new Promise((resolve) => setTimeout(() => resolve(), ms));
   const pageHidden = () => document.visibilityState === "hidden";
 
   function audioContext() {
     return typeof Tone !== "undefined" ? Tone.getContext?.().rawContext || null : null;
   }
 
-  // 本人が押した、その操作の中で呼ぶ。電話の直後などで戻れない時は、待ち続けずに諦める。
-  async function unlockAudio() {
-    const opening = [Tone.start(), audioContext()?.resume?.()]
-      .map((work) => Promise.resolve(work).catch(() => {}));
-    await Promise.race([Promise.all(opening), wait(AUDIO_UNLOCK_MS)]);
-    const context = audioContext();
-    return !context || context.state === "running";
-  }
-
   async function fmStart() {
-    if (stopping) {
-      afterStop = afterStop || fmStart;
-      setButtonState("queued");
-      return;
-    }
-    if (started || starting) return;
+    if (started || starting || stopping) return;
     const intentSeq = ++playbackIntentSeq;
     const wasCancelled = () => intentSeq !== playbackIntentSeq;
     starting = true;
@@ -1576,14 +1579,12 @@
     clearResumeHint();
     setNotice("");
 
-    // 途中でやめた前回の開始が残っていたら、片づくのを待つ（二重に始めない）。
     const previousWork = startWork;
     let workDone = () => {};
     startWork = new Promise((resolve) => { workDone = resolve; });
 
     try {
-      const unlocked = await unlockAudio();
-      await Promise.race([previousWork, wait(AUDIO_UNLOCK_MS)]);
+      const unlocked = await window.MusicEngineStart.unlock(previousWork);
       if (wasCancelled()) return;
       if (!unlocked) throw new Error("audio context did not start");
       if (typeof window.startPlayback !== "function") throw new Error("engine unavailable");
@@ -1594,11 +1595,7 @@
 
       // Reset master to silent so engine's restoreMasterLevel snaps to 0,
       // then fm.js ramps it up audibly.
-      const out = $("output_level");
-      if (out) {
-        out.value = "1"; // not exactly 0 to avoid -Infinity dB / clicks
-        dispatchInput(out);
-      }
+      writeOutputLevel(1); // not exactly 0 to avoid -Infinity dB / clicks
 
       if (shuffleAuditionEnabled && getCurrentGenre() === "any") {
         runShuffleAuditionStep("start", { apply: false });
@@ -1657,6 +1654,7 @@
 
   async function fmStop() {
     if (stopping) {
+      // 止めた後に始めるはずだった30分セットも、やめる。
       afterStop = null;
       setButtonState("stopping");
       return;
@@ -1684,13 +1682,13 @@
 
   // 止まった後の片づけは、停止・中断・開始の失敗のどれでもここを通る。
   function finishStop(source) {
+    settleOutputRamp();
     try { window.GenreFlavor?.stop?.(); } catch (e) {}
     try { window.stopPlayback?.({ source }); } catch (e) {}
     started = false;
     stopping = false;
     starting = false;
     sleepRamping = false;
-    settleOutputRamp();
     clearProfileApplyTimers();
     applyFocusModePreference();
     clearGenreMixTimers();
@@ -1701,6 +1699,7 @@
     cancelSleepTimer("stop");
     stopTimeOfDayLoop();
     window.MusicPlaybackGuard?.end();
+    clearScene();
     setButtonState("idle");
     setMediaPlaybackState("paused");
 
@@ -1785,7 +1784,9 @@
       return;
     }
     if (justStarted()) return;
-    if (!stopping && (started || starting)) fmStop();
+    // 音が下がりきる前のもう一度は「止めたい」の念押し。ここで始め直すと、止めた
+    // つもりの音がまた鳴り出す。始めるのは、止まってSTARTの表示に戻ってから。
+    if (started || starting || stopping) fmStop();
     else fmStart();
   }
 
@@ -2285,6 +2286,7 @@
     }
     window.MusicPlaybackGuard?.watch({ context: audioContext, onInterrupted: onPlaybackInterrupted });
     window.MusicEngineStart.ownLayerStops();
+    window.MusicEngineStart.staySilentAfterStop();
 
     bindEnergyPill();
     bindGenrePill();

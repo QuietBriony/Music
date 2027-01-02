@@ -375,7 +375,7 @@
           "target": "document.getElementById(id)"
         },
         "dollar_calls": {
-          "literal_call_count": 65,
+          "literal_call_count": 67,
           "literal_call_counts": {
             "auto_toggle": 1,
             "background_value": 2,
@@ -391,9 +391,9 @@
             "fm-focus-mode": 2,
             "fm-focus-status": 1,
             "fm-genre": 2,
-            "fm-next": 1,
+            "fm-next": 2,
             "fm-notice": 1,
-            "fm-now": 2,
+            "fm-now": 3,
             "fm-resume": 2,
             "fm-route": 2,
             "fm-route-close": 1,
@@ -403,7 +403,7 @@
             "fm-route-status": 1,
             "fm-runtime-mode": 2,
             "fm-runtime-status": 1,
-            "fm-section": 1,
+            "fm-section": 2,
             "fm-shuffle-status": 1,
             "fm-sync-next": 1,
             "fm-sync-status": 1,
@@ -420,7 +420,7 @@
             "install-hint-dismiss": 1,
             "install-hint-toggle": 1,
             "mandala-container": 1,
-            "output_level": 4
+            "output_level": 3
           },
           "literal_ids": [
             "auto_toggle",
