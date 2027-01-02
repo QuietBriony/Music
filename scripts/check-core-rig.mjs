@@ -59,11 +59,9 @@ async function openRig({ engineArrives = true, startWorks = true } = {}) {
     let isPlaying = false;
     const UCM_CUR = ${JSON.stringify(FADERS)}, UCM_TARGET = { ...UCM_CUR };
     const EngineParams = { mode: "lofi" }, BarCounter = { pendingMode: null }, MODE_LAYERS = {};
-    const MicFollowState = { enabled: false, pending: false };
     function resolveMode() { return UCM_CUR.energy < 34 ? "ambient" : UCM_CUR.energy < 68 ? "lofi" : "techno"; }
     function applyModeChangeHooks() {}
     function crossfadeOutOtherModes() {}
-    function updateMicFollowButton() {}
   `, sandbox);
   for (const [file, source] of SOURCES) vm.runInContext(source, sandbox, { filename: file });
   await settle();
@@ -90,9 +88,9 @@ async function openRig({ engineArrives = true, startWorks = true } = {}) {
 {
   const rig = await openRig();
   rig.tap("punch");
-  assert.equal(rig.audioSession.type, "playback", "押した操作の中で、消音スイッチの扱いを替える");
   await rig.advance(300);
   assert.equal(rig.log.starts.length, 1, "touchend と click が両方来ても二重に始めない");
+  assert.equal(rig.audioSession.type, "auto", "iPhoneが消音の時は鳴らさない決まりなので、扱いを替えない");
   assert.deepEqual(rig.log.hits, [["punch", true, true]], "音が出るようになってから一打");
   await rig.advance(1000);
   assert.deepEqual(rig.log.hits.at(-1), ["punch", false, true], "押しっぱなしにならない");
@@ -116,7 +114,6 @@ async function openRig({ engineArrives = true, startWorks = true } = {}) {
   await blocked.advance(1000);
   assert.deepEqual(blocked.log.hits, []);
   assert.equal(blocked.log.locks, 0);
-  assert.equal(blocked.audioSession.type, "auto");
 }
 
 // 3. 止まっている間に動かした ENERGY は、鳴り始めの音の種類に効く。鳴っている間は

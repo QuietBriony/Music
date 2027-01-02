@@ -113,9 +113,6 @@ async function openFm({ startDelay = 0, engineArrives = true } = {}) {
     function resolveMode() { return UCM_CUR.energy < 34 ? "ambient" : UCM_CUR.energy < 68 ? "lofi" : "techno"; }
     function applyModeChangeHooks() {}
     function crossfadeOutOtherModes() {}
-    const MicFollowState = { enabled: false, pending: false };
-    function updateMicFollowButton() {}
-    function setMicState(state) { Object.assign(MicFollowState, state); updateMicFollowButton(); }
   `, sandbox);
   for (const [file, source] of SOURCES) vm.runInContext(source, sandbox, { filename: file });
   await settle();
@@ -128,7 +125,6 @@ async function openFm({ startDelay = 0, engineArrives = true } = {}) {
     advance, press, byId, context, log, audioSession, flavor,
     level: () => Number(byId("output_level").value),
     playing: () => vm.runInContext("isPlaying", sandbox),
-    mic: (state) => sandbox.setMicState(state),
     engineMix: (genre) => vm.runInContext(`({ ...HAZAMA_FM_ENGINE_MIXES.${genre} })`, sandbox),
     hide(hidden) {
       document.visibilityState = hidden ? "hidden" : "visible";
@@ -259,10 +255,11 @@ for (const genre of GENRES) {
 }
 
 // 9. 音が切れたら「再生中」をやめ、勝手には鳴らさず、次に押せば必ず戻る。
+//    iPhoneの消音スイッチの扱い（audioSession）には、鳴らしている間も触らない。
 {
   const fm = await openFm();
   await play(fm);
-  assert.equal(fm.audioSession.type, "playback");
+  assert.equal(fm.audioSession.type, "auto", "消音の時は鳴らさない決まり");
   const change = (state) => { fm.context.state = state; fm.context.dispatchEvent(new Event("statechange")); };
   change("interrupted");
   await fm.advance(300);
@@ -274,7 +271,6 @@ for (const genre of GENRES) {
   assert.equal(fm.playing(), false, "中断したら再生中をやめる");
   assert.equal(fm.byId("fm_play").dataset.state, "idle");
   assert.equal(fm.byId("fm-notice").hidden, false, "止まった事を1行で伝える");
-  assert.equal(fm.audioSession.type, "auto", "消音スイッチの扱いを元へ戻す");
   assert.equal(fm.log.locks, 0);
   change("running");
   fm.hide(true);
@@ -298,24 +294,7 @@ for (const genre of GENRES) {
   assert.equal(fm.byId("fm_play").dataset.state, "idle");
 }
 
-// 11. マイクの間だけ録音できる扱いにし、切ったら再生の扱いへ、止めたら元へ戻す。
-{
-  const fm = await openFm();
-  await play(fm);
-  fm.mic({ pending: true });
-  assert.equal(fm.audioSession.type, "play-and-record", "許可を求める前に切り替える");
-  fm.mic({ pending: false, enabled: true });
-  assert.equal(fm.audioSession.type, "play-and-record");
-  fm.mic({ enabled: false });
-  assert.equal(fm.audioSession.type, "playback");
-  await play(fm);
-  assert.equal(fm.audioSession.type, "auto");
-  fm.mic({ pending: true });
-  fm.mic({ pending: false });
-  assert.equal(fm.audioSession.type, "auto", "止まっている時の許可の取り消しでも元へ戻る");
-}
-
-// 12. 音の部品が届かない時は、押しても何も起きない START を見せない。
+// 11. 音の部品が届かない時は、押しても何も起きない START を見せない。
 {
   const fm = await openFm({ engineArrives: false });
   assert.equal(fm.byId("fm_play").dataset.state, "unavailable");
@@ -325,4 +304,4 @@ for (const genre of GENRES) {
   assert.equal(ready.byId("fm_play").dataset.state, "idle", "そろったら押せる");
 }
 
-console.log("Hazama FM playback checks passed: hidden stop, start order, energy bands, DJ sets, interruptions, microphone and missing audio");
+console.log("Hazama FM playback checks passed: hidden stop, start order, energy bands, DJ sets, interruptions and missing audio");

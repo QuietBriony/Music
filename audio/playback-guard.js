@@ -2,7 +2,8 @@
    再生中の見張り（Hazama FM と Core Rig の共用）
    - 再生している間だけ画面を消さない。止めたら必ず放す
    - 電話などで音が切れたら「再生中」をやめる。勝手に鳴らし直さない
-   - iPhoneの消音スイッチに左右されないのは、本人が再生を押した時だけ
+   - iPhoneの消音スイッチには逆らわない。消音の時は鳴らさない（本人の決定）ので、
+     navigator.audioSession には触らない
    設定項目は持たない。使えない端末では何もしない。
 ========================================================= */
 
@@ -14,7 +15,6 @@
   const GRACE_MS = 1200;
 
   let playing = false;
-  let micActive = false;
   let getContext = () => null;
   let onInterrupted = () => {};
   let context = null;
@@ -22,22 +22,6 @@
   let graceTimer = null;
   let screenLock = null;
   let screenLockPending = false;
-  let sessionBefore = null;
-
-  // ---- 消音スイッチ ---------------------------------------------
-
-  function syncAudioSession() {
-    try {
-      const session = navigator.audioSession;
-      if (!session || typeof session.type !== "string") return;
-      const want = micActive ? "play-and-record" : (playing ? "playback" : sessionBefore);
-      if (!want || session.type === want) return;
-      if (sessionBefore === null) sessionBefore = session.type;
-      session.type = want;
-    } catch (error) {
-      // 読み取り専用や未対応の端末。普通の鳴り方のまま続ける。
-    }
-  }
 
   // ---- 画面を消さない -------------------------------------------
 
@@ -111,16 +95,10 @@
     if (typeof options?.onInterrupted === "function") onInterrupted = options.onInterrupted;
   }
 
-  // 本人が再生を押した、その操作の中で呼ぶ。
-  function begin() {
+  // 音が出始めたら呼ぶ。
+  function started() {
     playing = true;
     clearGrace();
-    syncAudioSession();
-  }
-
-  // 音が出始めたら呼ぶ。begin だけでは画面の点灯を始めない。
-  function started() {
-    if (!playing) begin();
     let next = null;
     try { next = getContext(); } catch (error) {}
     if (next !== context) {
@@ -136,23 +114,6 @@
     playing = false;
     clearGrace();
     releaseScreen();
-    syncAudioSession();
-  }
-
-  function setMic(active) {
-    micActive = active === true;
-    syncAudioSession();
-  }
-
-  // engine.js はマイクの状態が変わるたび updateMicFollowButton を呼ぶ。許可を求める
-  // 直前にも必ず通るので、ここで録音できる扱いへ替え、切れたら元へ戻す。
-  function followMic(inUse) {
-    const original = window.updateMicFollowButton;
-    if (typeof original !== "function") return;
-    window.updateMicFollowButton = (...args) => {
-      setMic(inUse());
-      return original(...args);
-    };
   }
 
   document.addEventListener("visibilitychange", () => {
@@ -163,12 +124,10 @@
 
   window.MusicPlaybackGuard = {
     watch,
-    begin,
     started,
     end,
-    followMic,
     get state() {
-      return { playing, interrupted: brokenAt > 0, screenHeld: !!screenLock, mic: micActive };
+      return { playing, interrupted: brokenAt > 0, screenHeld: !!screenLock };
     }
   };
 })();

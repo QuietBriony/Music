@@ -74,7 +74,6 @@
       if (starting) return false;
       starting = true;
       note = "";
-      guard.begin();
       if (!isPlaying) window.MusicEngineStart.settle(faderValues());
       render();
       let playing = false;
@@ -100,7 +99,6 @@
         say("音が途切れて止まりました。STARTで続けられます", 20000);
       }
     });
-    guard.followMic(() => MicFollowState.enabled || MicFollowState.pending);
   }
 
   // ---- パッド ----------------------------------------------------

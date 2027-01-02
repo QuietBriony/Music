@@ -1575,7 +1575,6 @@
     setButtonState("starting");
     clearResumeHint();
     setNotice("");
-    window.MusicPlaybackGuard?.begin();
 
     // 途中でやめた前回の開始が残っていたら、片づくのを待つ（二重に始めない）。
     const previousWork = startWork;
@@ -2285,7 +2284,6 @@
       return;
     }
     window.MusicPlaybackGuard?.watch({ context: audioContext, onInterrupted: onPlaybackInterrupted });
-    window.MusicPlaybackGuard?.followMic(() => MicFollowState.enabled || MicFollowState.pending);
     window.MusicEngineStart.ownLayerStops();
 
     bindEnergyPill();
