@@ -23,6 +23,8 @@
   ];
 
   let starting = false;
+  let startSeq = 0;                    // 開始ごとの番号。STOPか中断で進み、前の開始は無効になる
+  let startWork = Promise.resolve();
   let note = "";
   let noteTimer = null;
 
@@ -70,23 +72,45 @@
     const engineStart = window.startPlayback;
     const engineStop = window.stopPlayback;
 
-    window.startPlayback = async (options) => {
-      if (starting) return false;
-      starting = true;
-      note = "";
-      if (!isPlaying) window.MusicEngineStart.settle(faderValues());
-      render();
+    async function begin(options, seq) {
+      const stopped = () => seq !== startSeq;
       let playing = false;
       try {
-        playing = await engineStart(options);
-      } finally {
-        starting = false;
-        if (playing) guard.started(); else guard.end();
-        render();
+        const unlocked = await window.MusicEngineStart.unlock(startWork);
+        if (stopped()) return false;
+        if (!isPlaying) window.MusicEngineStart.settle(faderValues());
+        playing = unlocked && await engineStart(options);
+      } catch (error) {
+        console.warn("[Core Rig] start failed:", error);
       }
-      return playing;
+      if (stopped()) {
+        // 準備している間に止められていた。あとから鳴り出さないよう、その場で止める。
+        if (playing) engineStop({ source: "start-cancelled" });
+        return false;
+      }
+      if (!playing) {
+        window.stopPlayback({ source: "start-failed" });
+        say("始められませんでした。もう一度押してください", 20000);
+        return false;
+      }
+      starting = false;
+      guard.started();
+      render();
+      return true;
+    }
+
+    window.startPlayback = (options) => {
+      if (starting) return Promise.resolve(false);
+      starting = true;
+      note = "";
+      render();
+      startWork = begin(options, ++startSeq);
+      return startWork;
     };
     window.stopPlayback = (options) => {
+      startSeq += 1;
+      starting = false;
+      note = "";
       guard.end();
       engineStop(options);
       render();
@@ -211,6 +235,7 @@
       return;
     }
     window.MusicEngineStart.ownLayerStops();
+    window.MusicEngineStart.staySilentAfterStop();
     watchPlayback();
     bindPads();
     bindSync();
