@@ -45,7 +45,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
  // what the video or the microphone is really doing.
  function syncPlaying(){
   const on=playing();$('singalong-screen').dataset.playing=String(on);
-  text('sing-play',on?'■ 止める':player?.localClock?'▶ コード送り開始':'▶ 再生');
+  text('sing-play',on?'■ 止める':waiting?'▶ 続ける':player?.localClock?'▶ コード送り開始':'▶ 再生');
   if(on&&prompt&&$('sing-status').textContent===prompt)status('');
   holdScreen('singalong',on||!!ctx);
  }

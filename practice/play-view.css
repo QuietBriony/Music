@@ -28,6 +28,7 @@
 /* The microphone tip says nothing while the screen keys or the guide are in use. */
 body.focused:is([data-mode=touch],[data-mode=demo]) #practice-input-status{display:none}
 
+@media(min-width:651px){body.focused :is(.view-switch,.instrument-switch) button{white-space:nowrap}body.focused .instrument-switch{max-width:330px}}
 /* Shown only when the page could not finish loading. */
 #practice-start:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0;padding:12px 14px;border-left:4px solid #b86d46;background:#f8e8d9;color:#5f2c17;font-size:.88rem;line-height:1.7}
 #practice-start button{flex-shrink:0;min-height:44px;background:#fffdf8;border-color:#b86d46;color:#78371b}
@@ -94,7 +95,7 @@ body[data-view=tuner] .session-heading{position:static}
 /* Once the video is there, its controls sit right under it and the notes about
    loading it come after them. */
 @media(min-width:651px){
- #singalong-screen[data-player-ready=true] .sing-video-card{display:flex;flex-direction:column}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-video-card{display:flex;flex-direction:column}
  #singalong-screen[data-player-ready=true] .sing-video-card .sing-load-area{order:1;padding-block:12px 0}
  #singalong-screen[data-player-ready=true] .sing-video-card .sing-source-links{order:2}
 }
@@ -140,3 +141,19 @@ body[data-view=tuner] .session-heading{position:static}
  body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-load-area{order:22;padding:8px 0 0}
  body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-source-links{order:23}
 }
+
+/* Readable floor: on a music stand nothing in daily use is smaller than 12px,
+   and anything pressed is at least 44px high. Larger sizes stay as they are. */
+:is(.instrument-switch button>span,.first-song-eyebrow,#beginner-path p.small,#practice-app-info,#practice-app-info>span,#input-label,#practice-input-status,#study-note,#offline-state,.mic-note,.tuner>span,body:not(.focused) .heard>span:first-child,#tuner-clear,#tuner-detail,#tuner-strings small,#score-range,#score-help,#progress-text,.practice-note,#full-score-open,#edit-lyrics,#sing-lyrics-edit-lyrics,#session-help,#session-lyric-status,#loop-summary,#loop-visible,.loop-details>summary,.loop>div label,#chord-hand-open,#sing-hand-open,#focus-mode,.session-settings label,.setup label,#style-label,#tuning-heading,.guitar-guide-choice,.midi-import label,.midi-inputs label,.local-lyrics label,.local-lyrics .small,.learning-card label,.learning-card .small,.help label,.preset-section .small,#preset-songs small,#easy-song-card p,#easy-song-start,#singalong-song-start,#resume-focus,#credit-text,#credit-link,#song-credit,#song-credit a,#lyric-credit,#lyric-cues,#lyric-status,#lyric-time,#lyric-overview-credit,#lyric-overview-note,#lyric-source-links a,#chord-barre,#shape-status,.chord-group>span,.chord-group small,.fret-row>span,footer a,footer span,#guitar-playlist .small,#guitar-playlist-scope,#sanshin-playlist .small,#playlist-scope,body[data-instrument=guitar] .score button small,.tab-label,.note-length,.guitar-reading-help){font-size:.75rem!important}
+:is(#guitar-playlist,#sanshin-playlist) :is(label,legend),:is(#session-lyric-prev,#session-lyric-next,#session-lyric-forward){font-size:.78rem!important}
+:is(body.focused .view-switch button,body[data-view=practice] .session-buttons button,#target-heading,#score-heading,#sing-video-time){font-size:.8rem!important}
+:is(body.focused #position,body[data-view=practice] #cents,#full-score-dialog[data-instrument=guitar] .sheet-header-actions button){font-size:.75rem!important}
+#singalong-screen :is(.sing-course-label,.sing-follow-controls span,#sing-guide-quality,#sing-layout,#sing-warmup,#sing-outside,.sing-layout-controls button,.sing-layout-controls label,#sing-reference-note,#sing-arrangement-note,#sing-capo-badge,.sing-capo-label,#sing-target-label,.sing-next-label,#sing-next-countdown,.sing-video-controls label,.sing-loop-controls label,#sing-loop-state,.sing-source-links a,.song-practice-tools label,.sing-mic-boost-label,.chord-finger-short,details label,#sing-code-save,#sing-code-reset,#sing-earlier,#sing-later,#sing-offset-reset,#sing-offset-value){font-size:.75rem!important}
+:is(#edit-lyrics,#sing-lyrics-edit-lyrics,#loop-visible,#chord-hand-open,#sing-hand-open,#focus-mode,#tempo,#mic-boost,#chord-check,#tuning,#tuner-clear,#tuner-sensitivity,#sensitivity,#lesson,#practice-style,#loop-start,#loop-end,#score-prev,#score-next,#study-select,#midi-track,#midi-shift,#midi-url,.midi-import button,#lyric-line,#sing-capo,#sing-speed,#sing-mic-boost,#sing-easy,#sing-reference,#sing-sections,#sing-chord-picker,#sing-correct-name,#sing-correct-step,#sing-correct-time,.sing-layout-controls button){min-height:44px!important}
+:is(.sing-follow-controls,.sing-loop-controls,.song-practice-tools,.session-settings) label:has(>[type=checkbox]){align-items:center}
+:is(#fret-details,#lyric-overview,#sing-finger-details,#sing-input-options,#sing-position-details,#sing-timing-editor,.chord-catalog,.loop-details,.midi-import,.help,.lyric-notes-editor,.sing-offset-controls,.sing-custom-details,.sing-ipad-help)>summary{min-height:44px;padding-block:10px;line-height:24px}
+:is(#sing-outside,.sing-source-links a,#learn-links a,#study-links a,#beginner-resources,#guitar-playlist-apple,#guitar-playlist-source,#guitar-playlist-sheets a,#playlist-apple,#playlist-source,#playlist-sheets a,#jidai-sheet-link,.sing-ipad-help a){display:inline-flex;align-items:center;min-height:44px}
+body.focused .heard>span:first-child:after{font-size:.75rem}
+@media(max-width:650px){#position{font-size:.75rem!important}#feedback{font-size:.8rem!important}.fret-row>button{font-size:.75rem!important}#beginner-path>summary{min-height:44px}}
+@media(max-width:999px){:is(.sing-follow-controls,.sing-loop-controls,.song-practice-tools,.session-settings) label:has(>[type=checkbox]){min-height:44px}}
+@media(min-width:651px){#sing-course,body.focused :is(.view-switch,.instrument-switch) button{min-height:44px!important}}
