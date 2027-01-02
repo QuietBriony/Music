@@ -301,8 +301,6 @@ const Singing = (() => {
     const p = current();
     if (!p) return;
     if (!p.paused) { p.pause(); return; }
-    // iPhone：本人が再生を押したときだけ、消音スイッチに左右されない鳴らし方にする。
-    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* Ordinary playback. */ }
     p.play().catch(() => { if (current() === p) localStatus("再生できませんでした。もう一度押してください。"); });
   }
   function clearLoop() {
