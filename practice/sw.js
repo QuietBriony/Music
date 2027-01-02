@@ -11,6 +11,7 @@ SHELL.push('./app-update.mjs?v=62','./first-song.mjs?v=62');
 SHELL.push('./song-coach.mjs?v=62','./material-courses.mjs?v=62','./material-arrangements.mjs?v=62','./sanshin-materials.mjs?v=62','./materials.css?v=62','./songs/material-provenance.json');
 const VERSION = '62';
 SHELL.push('./mic-permission.mjs?v=62');
+SHELL.push('./practice-output.mjs?v=62','./device-session.mjs?v=62');
 SHELL.push('./sanshin-session.mjs?v=62','./sanshin-study.css?v=62','./sanshin-follow.mjs?v=62','./songs/asatoya.mid','./songs/asatoya-provenance.json');
 SHELL.push('./songs/tsukinu.mid','./songs/tsukinu-provenance.json');
 SHELL.push('./minyo-lyrics.mjs?v=62','./minyo-verses.mjs?v=62','./songs/minyo-v42-research.json');

@@ -3,6 +3,7 @@ import { mountVideoLyrics } from './video-lyrics.mjs?v=62';
 import { scoreLyricAnnotations,setScoreLyric } from './score-lyrics.mjs?v=62';
 import { songSupport } from './song-support.mjs?v=62';
 import { MicInputBoost } from './mic-input.mjs?v=62';
+import { holdAudio } from './device-session.mjs?v=62';
 import { cueAt } from './video-cues.mjs?v=62';
 import { PREPARED_COURSES,courseState } from './singalong-courses.mjs?v=62';
 import { MATERIAL_COURSES,materialChoice,materialLyricKey,materialUpgradeState } from './material-courses.mjs?v=62';
@@ -98,7 +99,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
  function stopInput(){
   inputTicket++;clearInterval(meter);meter=null;stream?.getTracks().forEach(t=>t.stop());stream=null;
   for(const node of [source,analyser,silent])try{node?.disconnect();}catch{}source=analyser=silent=null;
-  const old=ctx;ctx=null;if(old&&old.state!=='closed')old.close().catch(()=>{});
+  const old=ctx;ctx=null;if(old&&old.state!=='closed')old.close().catch(()=>{});holdAudio('sing-mic',null);
   inputBoost?.disconnect();inputBoost=null;gate.reset();$('sing-mic').disabled=!steps.length||state.index>=steps.length||finishedVideo()||waitingToStart()||!!steps[state.index]?.silent;$('sing-mic-stop').disabled=true;text('sing-heard','—');
  }
  function pause(){waiting=false;$('sing-continue').hidden=true;if(ready){const time=player?.getCurrentTime?.();if(Number.isFinite(time)){state.videoTime=time;store();}}try{player?.pauseVideo?.();}catch{}stopInput();}
@@ -186,7 +187,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
   if(following()&&!ready){state.follow=false;store();}
   if(!steps.length||state.index>=steps.length||finishedVideo()||waitingToStart()||steps[state.index]?.silent)return;$('sing-position-details').open=true;onTakeOver();stopInput();render();const ticket=inputTicket;$('sing-mic').disabled=true;$('sing-mic-stop').disabled=false;status('マイクの許可を待っています。動画の音はイヤホンで聴いてください。');let acquired;
   try{
-   if(!navigator.mediaDevices?.getUserMedia)throw new Error('マイクはHTTPSかlocalhostで使えます。');const Audio=window.AudioContext||window.webkitAudioContext;ctx=new Audio({latencyHint:'interactive'});const audio=ctx;await audio.resume();if(ticket!==inputTicket)return;
+   if(!navigator.mediaDevices?.getUserMedia)throw new Error('マイクはHTTPSかlocalhostで使えます。');const Audio=window.AudioContext||window.webkitAudioContext;holdAudio('sing-mic','play-and-record');ctx=new Audio({latencyHint:'interactive'});const audio=ctx;await audio.resume();if(ticket!==inputTicket)return;
    acquired=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});if(ticket!==inputTicket){acquired.getTracks().forEach(t=>t.stop());return;}
    if(audio.state!=='running'){
     let resumeTimer;try{await Promise.race([audio.resume(),new Promise((_,reject)=>{resumeTimer=setTimeout(()=>reject(new Error('音声が一時停止しています。マイクをもう一度始めてください。')),2000);})]);}finally{clearTimeout(resumeTimer);}
@@ -196,7 +197,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
    stream=acquired;source=audio.createMediaStreamSource(stream);analyser=audio.createAnalyser();analyser.fftSize=8192;analyser.smoothingTimeConstant=.1;silent=audio.createGain();silent.gain.value=0;inputBoost=new MicInputBoost(audio,source,analyser);analyser.connect(silent).connect(audio.destination);
    acquired.getTracks().forEach(t=>t.addEventListener('ended',()=>{if(stream===acquired){stopInput();status('マイクが切断されました。もう一度始めてください。');}}));
    const wave=new Float32Array(analyser.fftSize),spectrum=new Float32Array(analyser.frequencyBinCount);status(following()?'動画に合わせて、今のコードを確認します（試験）。動画の音はイヤホンで聴いてください。':'和音を聴いて次へ進めます（試験）。歌声・周囲の音で検出できないことがあります。');
-   meter=setInterval(()=>{if(!analyser||!stream)return;analyser.getFloatTimeDomainData(wave);const rms=Math.sqrt(wave.reduce((s,v)=>s+v*v,0)/wave.length);if(inputBoost?.settling(gate,rms))return;analyser.getFloatFrequencyData(spectrum);const found=detectChord(spectrum,audio.sampleRate,8192,{rms,capo:state.capo,expected:steps[state.index]?.name,previous:gate.last});text('sing-heard',found.name||'—');
+   meter=setInterval(()=>{if(!analyser||!stream)return;if(audio.state!=='running'){stopInput();render();status('音声が一時停止しました。マイクをもう一度始めてください。');return;}analyser.getFloatTimeDomainData(wave);const rms=Math.sqrt(wave.reduce((s,v)=>s+v*v,0)/wave.length);if(inputBoost?.settling(gate,rms))return;analyser.getFloatFrequencyData(spectrum);const found=detectChord(spectrum,audio.sampleRate,8192,{rms,capo:state.capo,expected:steps[state.index]?.name,previous:gate.last});text('sing-heard',found.name||'—');
     if(gate.feed(found,steps[state.index]?.name,performance.now(),rms,.006,chordAttackLevel(wave))){const name=steps[state.index].name;if(following()){if(waiting)continueVideo();status(`${name}を確認しました。図は動画に合わせて進みます。`);return;}advance();if(state.index<steps.length)status(`${name}を確認しました。次の押さえ方を準備しましょう。`);}
    },80);
   }catch(error){if(ticket!==inputTicket){acquired?.getTracks().forEach(t=>t.stop());return;}stopInput();status(error.name==='NotAllowedError'?'マイクが許可されていません。手動の「次へ」でも進められます。':error.message||'マイクを開始できませんでした。');}

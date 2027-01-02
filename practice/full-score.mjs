@@ -396,9 +396,9 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     // example its own lyric button is the stop control.
     $('stop').hidden=playing;
     guide.hidden=playing&&(state.previewLine!=null||state.previewSegment);
-    if (guitar) guide.textContent = state.mode === 'demo' ? '■ ガイドを止める' : '♪ ガイドで進む';
+    if (guitar) guide.textContent = state.mode === 'demo' ? '■ ガイドを止める' : state.paused ? '▶ ここから続ける' : '♪ ガイドで進む';
     else {
-      guide.textContent = playing ? (state.loop?'停止':'一時停止') : '♪ お手本';
+      guide.textContent = playing ? (state.loop?'停止':'一時停止') : state.paused ? '▶ ここから続ける' : '♪ お手本';
       guide.setAttribute('aria-label', playing ? (state.loop?'反復のお手本を停止':'お手本を今の音で一時停止') :
         state.loop ? '反復範囲の最初からお手本を聴く' : state.done ? '曲の最初からお手本を聴く' : '今の音からお手本を聴く');
     }

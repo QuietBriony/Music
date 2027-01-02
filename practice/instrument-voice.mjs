@@ -4,7 +4,9 @@ const PROFILES = {
   guitar: { modes: 20, pick: .21, slope: 1.35, decay: 2.15, damping: .38, attack: .0018, noise: .025, body: [[110,.09,.065],[205,.055,.045],[385,.025,.028]] },
   sanshin: { modes: 28, pick: .115, slope: 1.04, decay: 1.35, damping: .22, attack: .0009, noise: .06, body: [[380,.08,.045],[650,.055,.028],[1100,.025,.018]] }
 };
-const buffers = new WeakMap();
+// Keep finished strings by sample rate, not by context: each stop closes its
+// context, and re-synthesizing the same string is what made chords late.
+const banks = new Map(), BANK_SECONDS = 120;
 
 export function pluckDuration(instrument, noteLength = .55, reference = false) {
   const sanshin = instrument === 'sanshin';
@@ -58,32 +60,36 @@ export function renderPluck({ instrument = 'guitar', midi, sampleRate, duration 
   return samples;
 }
 
-// Render into this context's bounded bank without starting or connecting any
-// sound. A cold first chord can otherwise take longer to synthesize than the
-// gap between its strings.
+// Render into the bounded bank without starting or connecting any sound. A
+// cold first chord can otherwise take longer to synthesize than the gap
+// between its strings.
 export function preparePluck(ctx, { instrument = 'guitar', midi, duration }) {
   if (ctx.state === 'closed') return null;
-  let bank = buffers.get(ctx);
-  if (!bank) { bank = new Map(); buffers.set(ctx, bank); }
+  let bank = banks.get(ctx.sampleRate);
+  if (!bank) { bank = new Map(); banks.set(ctx.sampleRate, bank); }
   const key = `${instrument}:${midi}:${duration}`;
-  let buffer = bank.get(key);
-  if (!buffer) {
+  let entry = bank.get(key);
+  if (!entry) {
     const pcm = renderPluck({ instrument, midi, sampleRate: ctx.sampleRate, duration });
-    buffer = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
+    const buffer = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
     buffer.getChannelData(0).set(pcm);
-    // Bound memory during imported MIDI playback, including variable note lengths.
-    if (bank.size >= 16) bank.delete(bank.keys().next().value);
-    bank.set(key, buffer);
+    entry = { buffer, duration };
   }
-  return buffer;
+  // Most recently used last. Bound memory for imported MIDI, whose note
+  // lengths can all differ.
+  bank.delete(key); bank.set(key, entry);
+  let held = 0;
+  for (const item of bank.values()) held += item.duration;
+  for (const [oldest, item] of bank) { if (held <= BANK_SECONDS || oldest === key) break; bank.delete(oldest); held -= item.duration; }
+  return entry.buffer;
 }
 
-export function schedulePluck(ctx, { instrument = 'guitar', midi, duration, when = ctx.currentTime, volume = .12 }) {
+export function schedulePluck(ctx, { instrument = 'guitar', midi, duration, when = ctx.currentTime, volume = .12, destination = ctx.destination }) {
   const buffer = preparePluck(ctx, { instrument, midi, duration });
   if (!buffer) return null;
   const source = ctx.createBufferSource(), gain = ctx.createGain();
-  source.buffer = buffer; gain.gain.value = Math.max(0, Math.min(.25, volume));
-  source.connect(gain).connect(ctx.destination);
+  source.buffer = buffer; gain.gain.value = Math.max(0, Math.min(.6, volume));
+  source.connect(gain).connect(destination);
   source.addEventListener('ended', () => { source.disconnect(); gain.disconnect(); }, { once: true });
   source.start(Math.max(ctx.currentTime, when));
   return source;
