@@ -57,6 +57,9 @@ const DraftStore = (() => {
     held.delete(at.key);
     try { if (at.raw != null && localStorage.getItem(at.key) === at.raw) localStorage.removeItem(at.key); } catch { /* nothing to remove */ }
   }
+  function changed(at) {
+    try { return localStorage.getItem(at.key) !== at.raw; } catch { return false; }
+  }
   // 容量いっぱいのとき：書きかけの分を空けて保存を試す。だめなら書きかけを元へ戻す。
   function without(at, save) {
     if (at?.raw == null) return false;
@@ -72,29 +75,47 @@ const DraftStore = (() => {
   function retry(...skip) {
     for (const row of [...held.values()]) if (!skip.includes(row.key)) put(row.draft, row);
   }
+  // newer が older の続きを書いただけか。older の言葉と設定が全部入っているときだけ true。
+  function covers(newer, older) {
+    const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const has = (a, b) => b == null || b === "" || (typeof a === "string" && typeof b === "string" ? a.includes(b) : same(a, b));
+    const empty = value => value == null || !Object.keys(value).length;
+    return same(newer.item, older.item) &&
+      ["title", "text", "note", "noteLine", "sound", "audio", "seed"].every(key => has(newer[key], older[key])) &&
+      Object.entries(older.settings || {}).every(([key, value]) => has(newer.settings?.[key], value)) &&
+      ["flowEdits", "singingDraft"].every(key => empty(older[key]) || same(newer[key], older[key]));
+  }
   // v485までの「1件だけの書きかけ」を引き継ぐ。source は移す前の文字列で、写しとして別名に1つ残す。
-  // moved が false のときは、呼んだ側が元の場所に残しておくこと。
-  function moveIn(source, draft, heldKey) {
+  // 前に引き継いだ書きかけの続きなら、それと入れかえる。言葉が1つでも減るなら、別の書きかけとして並べる。
+  // openKey は画面に開いている書きかけで、入れかえない。moved が false のときは、呼んだ側が元の場所に残しておくこと。
+  function moveIn(source, draft, heldKey, openKey) {
     const kept = held.get(heldKey);
-    const own = kept?.key ?? PREFIX + draft.item.id;
-    const row = kept?.draft ?? { ...draft, savedAt: draft.savedAt ?? "" }, raw = JSON.stringify(row);
-    let key = own;
+    const row = kept?.draft ?? { ...draft, savedAt: draft.savedAt ?? "" };
+    const older = kept ? null : list().rows.find(old => old.key !== openKey && covers(row, old.draft));
+    if (older) Object.assign(row, { openedAt: older.draft.openedAt, base: older.draft.base });
+    const raw = JSON.stringify(row);
+    let key = kept?.key ?? older?.key ?? PREFIX + row.item.id, there = null;
     try {
       if (parse(localStorage.getItem(BEFORE_KEY))?.source === source) return { moved: true, key };
-      const there = localStorage.getItem(own);
-      if (there !== null && there !== raw) key = another(draft.item.id);
+      there = localStorage.getItem(key);
+      const known = there === null || there === raw || there === (kept ?? older)?.raw;
+      if (!known || (!kept && !older && held.has(key))) { key = another(row.item.id); there = null; }
       if (there !== raw) localStorage.setItem(key, raw);
       try { keepBefore(source); }
-      catch (error) { if (there !== raw) localStorage.removeItem(key); throw error; }
+      catch (error) {
+        if (there === null) localStorage.removeItem(key);
+        else if (there !== raw) localStorage.setItem(key, there);
+        throw error;
+      }
       held.delete(key);
       return { moved: true, key };
     } catch {
-      held.set(key, { key, raw: null, draft: row, failed: true });
+      held.set(key, { key, raw: there, draft: row, failed: true });
       return { moved: false, key };
     }
   }
   function keepBefore(source) {
     localStorage.setItem(BEFORE_KEY, JSON.stringify({ movedAt: new Date().toISOString(), source }));
   }
-  return { PREFIX, BEFORE_KEY, valid, owns, list, put, drop, without, retry, moveIn, keepBefore, get unsaved() { return held.size; } };
+  return { PREFIX, BEFORE_KEY, valid, owns, list, put, drop, changed, without, retry, moveIn, keepBefore, get unsaved() { return held.size; } };
 })();

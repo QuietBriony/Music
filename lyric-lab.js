@@ -1341,7 +1341,8 @@ Object.assign(state, { pending: {}, bases: {}, conflicts: {}, working: null, dir
   // The open work: where its unfinished writing is stored, and which version it started from.
   draft: null, clean: "", openedAt: null, base: null,
   // v485's single draft while it cannot be moved, and a notebook that could not be read in full.
-  slot: null, slotKey: "", rescue: null });
+  // slotKey と slotSource は、その書きかけを移した先と、移した時の中身。
+  slot: null, slotKey: "", slotSource: "", rescue: null });
 const fieldNames = { productionSource: "production-source", productionTarget: "production-target", gestureLine: "gesture-line" };
 const defaults = { productionSource: "notes", productionTarget: "ace-step", meter: "4/4", direction: "hitotobi", taste: "era-rap", dialect: "none", worldview: "gap", form: "full", voice: "collective", heat: "58", weird: "64" };
 const uid = () => `draft-${crypto.randomUUID()}`;
@@ -1406,16 +1407,23 @@ function dropDraft() {
 function draftFor(id) { return DraftStore.list().rows.find(row => row.draft.item.id === id); }
 
 // v485 and earlier kept one draft inside the notebook. Move it out, keeping a copy.
-function moveWorkspace() {
-  if (!DraftStore.valid(state.slot)) return;
-  const id = state.slot.item.id;
-  const moved = DraftStore.moveIn(JSON.stringify(state.slot),
-    { ...state.slot, dirty: true, openedAt: versionOf(state.slot.item), base: state.bases[id] ?? null }, state.slotKey);
-  state.slotKey = moved.key;
+// A v485 tab that is still open keeps writing there, so a new one can arrive at any time.
+// over: 開いている書きかけの続きなら、それとも入れかえてよい。
+function moveWorkspace(over = false) {
+  if (!DraftStore.valid(state.slot) || ownsSlot(state.draft?.key)) return;
+  const id = state.slot.item.id, source = JSON.stringify(state.slot);
+  if (source !== state.slotSource) state.slotKey = "";
+  const moved = DraftStore.moveIn(source,
+    { ...state.slot, dirty: true, openedAt: versionOf(state.slot.item), base: state.bases[id] ?? null }, state.slotKey, over ? null : state.draft?.key);
+  state.slotKey = moved.key; state.slotSource = source;
   if (moved.moved) state.slot = null;
 }
+// その書きかけが、いま slot にある物そのものか。前の版のタブがあとから書いた別の物なら false。
+function ownsSlot(key) {
+  return Boolean(state.slot && key) && key === state.slotKey && JSON.stringify(state.slot) === state.slotSource;
+}
 function releaseSlot(key) {
-  if (!state.slot || !key || key !== state.slotKey) return;
+  if (!ownsSlot(key)) return;
   try { DraftStore.keepBefore(JSON.stringify(state.slot)); } catch { /* The newer draft is already stored. */ }
   state.slot = null;
   persist();
@@ -1454,7 +1462,7 @@ function persist() {
       if (kept !== state.rescue) localStorage.setItem(kept === null ? UNREADABLE_KEY : `${UNREADABLE_KEY}.${Date.now()}`, state.rescue);
       state.rescue = null;
     }
-    if (state.slot && state.draft?.key !== state.slotKey) moveWorkspace();
+    moveWorkspace();
     const data = JSON.stringify({ library: state.library, pending: state.pending, bases: state.bases, conflicts: state.conflicts, workspace: state.slot });
     if (data !== lastNotebook) localStorage.setItem(NOTEBOOK_KEY, data);
     lastNotebook = data;
@@ -1477,7 +1485,7 @@ function restoreNotebook() {
     if (raw !== null) {
       Object.assign(state, readNotebook(raw));
       if (state.rescue !== null) status(unreadable, true);
-      if (state.slot) moveWorkspace();
+      moveWorkspace();
     } else {
       const legacy = JSON.parse(localStorage.getItem(LIBRARY_KEY) || "[]");
       state.library = Array.isArray(legacy) ? legacy.filter(item => item && typeof item.id === "string") : [];
@@ -2089,7 +2097,7 @@ function openShelf() {
   Singing.close(); Singing.restore(null);
   state.wanted = "";
   putText(""); $("ll-title").value = "";
-  syncNotebook(); renderLibrary(); renderSaved(); showView("shelf");
+  syncNotebook(); moveWorkspace(); renderLibrary(); renderSaved(); showView("shelf");
   address("#shelf", 0, "shelf");
   window.scrollTo({ top: state.tops.shelf || 0 });
   const row = left && $("ll-library-main").children.find?.(el => el.dataset.work === left);
@@ -2099,7 +2107,7 @@ function loadDraftFromLibrary(id, view) {
   syncNotebook();
   const unfinished = draftFor(id);
   if (!unfinished && !state.library.some(i => i.id === id)) { state.wanted = id; return false; }
-  leaveWork();
+  leaveWork(); moveWorkspace();
   const still = draftFor(id);
   if (still) { resumeWorkspace(still.key, view); return true; }
   const item = state.library.find(i => i.id === id); if (!item) { openShelf(); return true; }
@@ -2116,7 +2124,7 @@ function startNewDraft() {
 }
 // Without a key, continue the newest draft.
 function resumeWorkspace(key, view) {
-  leaveWork();
+  leaveWork(); syncNotebook(); moveWorkspace();
   const { rows } = DraftStore.list();
   const row = key ? rows.find(r => r.key === key) : rows[0];
   if (!row) return openShelf();
@@ -2161,8 +2169,14 @@ function discardDraft() {
   openItem(item); renderWork(); showFoot(); status("書きかけを捨てました");
 }
 // Another page saved something. Update what nobody is writing in.
-function lookAgain() {
+// back: 本人がこの画面へ戻ってきた。前の版のタブで書いた続きを、ここで受け取る。
+function lookAgain(back = false) {
   syncNotebook();
+  if (back && state.slot) {
+    const open = state.draft;
+    moveWorkspace(true);
+    if (open && open.key === state.slotKey && DraftStore.changed(open)) return resumeWorkspace(open.key, state.view);
+  }
   if (!state.working) { renderLibrary(); return; }
   const latest = state.library.find(i => i.id === state.working.id);
   if (latest && !state.dirty && !state.editing && !state.otherTab && versionOf(latest) !== state.openedAt) refreshItem(latest);
@@ -2174,6 +2188,20 @@ function keepBoth() {
   state.otherTab = true;
   status(OTHER_TAB, true); renderSaved();
   return false;
+}
+// ほとんど同時にほかの画面も書いていると、あとの書き込みに消されることがある。少しあとに見て、無ければ入れ直す。
+const justSaved = new Map();
+function makeSure(item) {
+  justSaved.set(item.id, item);
+  setTimeout(() => {
+    if (justSaved.get(item.id) !== item) return;
+    justSaved.delete(item.id);
+    syncNotebook();
+    const there = state.library.find(i => i.id === item.id);
+    if (there && String(there.updatedAt) >= String(item.updatedAt)) return;
+    state.library = [item, ...state.library.filter(i => i.id !== item.id)]; state.pending[item.id] = true;
+    if (persist() && !state.working) renderLibrary();
+  }, 400);
 }
 // carry: the visible fields and unsent words belong to the work being saved.
 // view: the screen to show afterwards. Saving from 歌う or その他 stays there.
@@ -2211,7 +2239,7 @@ async function commitItem(edited, message, { clearNote = false, carry = state.wo
   state.library = [next, ...state.library.filter(i => i.id !== next.id)];
   state.pending[next.id] = true;
   const finished = carry ? state.draft : null;
-  if (finished && finished.key === state.slotKey) state.slot = null;
+  if (ownsSlot(finished?.key)) state.slot = null;
   const saved = persist() || DraftStore.without(finished, persist);
   // Not stored: the notebook stays as it was, and these words stay as a draft.
   if (!saved) Object.assign(state, before);
@@ -2238,6 +2266,7 @@ async function commitItem(edited, message, { clearNote = false, carry = state.wo
     return false;
   }
   if (!same) DraftStore.drop(finished);
+  makeSure(next);
   // 読む画面は、直していた所をそのまま見せる。
   renderWork(); renderLibrary(); showWork(shown, { top: same ? null : 0 });
   status(message);
@@ -2308,7 +2337,8 @@ async function copyText(text, label = "本文", button = null) {
   catch (error) { status("コピーできませんでした。文字を選んでコピーしてください。"); }
 }
 // asked: 本人が押したとき。自動で読むときは、うまくいっても知らせない。
-async function cloudPull(asked = false) {
+// settled: 競合を片づけた詩 { id, seen }。seen は、写しに残した画面がもとにしていた版。
+async function cloudPull(asked = false, settled = null) {
   if (state.busy) return false;
   if (!syncTokenValue()) { openConnection(); status("同期キーを貼り付けてください"); return false; }
   state.busy = true; renderCloudState();
@@ -2319,11 +2349,26 @@ async function cloudPull(asked = false) {
     const { drafts } = await response.json(); if (!Array.isArray(drafts)) throw new Error("届いた内容を読めませんでした");
     // Another page may have saved while this one was waiting for the cloud.
     syncNotebook();
+    const theirs = id => drafts.find(item => item.id === id);
+    const kept = settled && state.library.find(item => item.id === settled.id);
+    if (kept && theirs(kept.id)) {
+      // 別の画面で仕上げて、まだ送っていない形が端末にあれば、それも別の詩として残す。
+      if (state.pending[kept.id] && ![settled.seen, versionOf(theirs(kept.id))].includes(versionOf(kept))) {
+        const extra = NB.fork(kept, uid(), nowFor(kept));
+        state.library = [extra, ...state.library]; state.pending[extra.id] = true;
+      }
+      delete state.pending[kept.id]; delete state.conflicts[kept.id]; justSaved.delete(kept.id);
+    }
     // A legacy browser may have saved a newer local revision without syncing it.
     // Keep it pending instead of replacing it with an older cloud record.
+    // 片づけた詩だけは別。こちらの形はもう写しにあるので、時刻に関係なくクラウドの形を受け取る。
     for (const local of state.library) {
-      const remote = drafts.find(item => item.id === local.id);
-      if (remote && Date.parse(local.updatedAt) > Date.parse(remote.updatedAt)) state.pending[local.id] = true;
+      const remote = theirs(local.id);
+      if (!remote) continue;
+      if (remote.updatedAt === local.updatedAt && NB.body(remote) === NB.body(local)) {
+        // 送った物は届いていて、返事だけが届かなかった。
+        delete state.pending[local.id]; delete state.conflicts[local.id];
+      } else if (local.id !== kept?.id && Date.parse(local.updatedAt) > Date.parse(remote.updatedAt)) state.pending[local.id] = true;
     }
     state.library = NB.mergeCloud(state.library, drafts, state.pending);
     // Every work with unfinished writing, here or in another page, keeps the base it started from.
@@ -2356,6 +2401,7 @@ async function cloudPush() {
   syncNotebook();
   state.busy = true; renderCloudState();
   let sent = 0;
+  const tooLong = [];
   try {
     for (const id of Object.keys(state.pending)) {
       const found = state.library.find(i => i.id === id);
@@ -2370,7 +2416,8 @@ async function cloudPush() {
         continue;
       }
       if (response.status === 401) { openConnection(); throw Object.assign(new Error("同期キーが違うようです"), { key: true }); }
-      if (!response.ok) throw new Error(response.status === 413 ? "前の形やひとことが多すぎて送れません。バックアップを取り、写しを作って分けてください" : "今はつながりません");
+      if (response.status === 413) { tooLong.push(item.title || "無題"); continue; }
+      if (!response.ok) throw new Error("今はつながりません");
       sent += 1;
       state.bases[id] = item.updatedAt;
       if (state.library.find(i => i.id === id)?.updatedAt === item.updatedAt) delete state.pending[id];
@@ -2379,6 +2426,7 @@ async function cloudPush() {
     state.cloudStatus = "connected";
     const remaining = Object.keys(state.pending).length;
     if (Object.keys(state.conflicts).length) status("ほかの端末に新しい形があったので、上書きせずに止めました。その詩を開いて確かめてください。", true);
+    else if (tooLong.length) status(`「${tooLong[0]}」は、前の形やひとことが多すぎて送れません。この端末には残っています。バックアップを取ってください。`, true);
     else if (remaining) status(`この端末に残しました。まだ送っていない新しい変更が${remaining}篇あります。`);
     else if (sent) status("残しました。ほかの端末でも読めます");
     return true;
@@ -2390,7 +2438,11 @@ async function cloudPush() {
   finally { state.busy = false; renderLibrary(); renderSaved(); }
 }
 async function resolveConflict() {
-  const opened = state.working, oldId = opened.id, fromOtherTab = state.otherTab;
+  syncNotebook();
+  const opened = state.working, oldId = opened.id, fromOtherTab = state.otherTab, seen = state.openedAt;
+  // 前に押したとき、写しはできたのに、もとの詩を読めなかった。写しは増やさず、続きから。
+  const copied = !fromOtherTab && !state.dirty && state.library.some(i => i.settings?.forkedFrom === oldId && sameWords(i, opened));
+  if (copied) return settleConflict(oldId, seen);
   const now = new Date().toISOString();
   let copy = NB.fork(opened, uid(), now);
   const text = $("ll-view-final").value;
@@ -2403,9 +2455,20 @@ async function resolveConflict() {
   // First persist the local version under its own id, then refresh the original.
   // 書きかけのひとことなどは、写しのほうへ一緒に移る。
   if (!(await commitItem(copy, "こちらを別の詩として残しました", { carry: true, view: "read" })) || fromOtherTab) return;
-  syncNotebook();
-  delete state.pending[oldId]; delete state.conflicts[oldId];
-  persist(); await cloudPull(); await cloudPush();
+  await settleConflict(oldId, seen);
+}
+function sameWords(copy, item) {
+  const words = i => JSON.stringify([NB.body(i), i.result?.notes || [], i.result?.soundNote || "", i.result?.audioUrl || ""]);
+  return copy.title === `${item.title || "無題"}（写し）` && words(copy) === words(item);
+}
+// もとの詩を、ほかの端末で直した形にする。読めるまでは、未送信と競合の印を消さない。
+async function settleConflict(id, seen) {
+  if (!(await cloudPull(false, { id, seen })) || state.conflicts[id]) {
+    status("こちらは別の詩として残しました。もとの詩は、つながるときに開いて、もう一度押すと片づきます。", true);
+    return;
+  }
+  await cloudPush();
+  if (!Object.keys(state.pending).length) status("両方残しました。もとの詩は、ほかの端末で直した形になりました");
 }
 function exportLibraryJson() {
   syncNotebook(); saveDraft();
@@ -2531,7 +2594,7 @@ function bindNotebook() {
   $("ll-flow-play").onclick = () => { Singing.pause(); previewFlow(); };
   $("ll-flow-save").onclick = keepFlow;
   $("ll-flow-midi").onclick = exportFlowMidi;
-  document.addEventListener?.("visibilitychange", () => { if (document.hidden) { saveDraft(); stopFlowPreview(); } else lookAgain(); });
+  document.addEventListener?.("visibilitychange", () => { if (document.hidden) { saveDraft(); stopFlowPreview(); } else lookAgain(true); });
   $("ll-listen-open").onclick = openListeningNote;
   $("ll-listen-route").onchange = $("ll-listen-view").onchange = refreshListeningChoice;
   $("ll-listen-filter").onchange = renderListeningQueue;
