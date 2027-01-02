@@ -35,6 +35,7 @@
     copy.createdAt = now;
     copy.updatedAt = now;
     copy.settings = { ...copy.settings, forkedFrom: item.id };
+    delete copy.settings.putAway; // 写しは、いつも一覧に出す。
     return copy;
   }
   // listening-tracks:begin

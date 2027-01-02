@@ -99,6 +99,10 @@
       <li><b>歌う</b><span>手持ちの曲や伴奏を流しながら歌えます</span></li>
     </ol>
     <div class="ll-doors">
+      <details id="ll-away" hidden>
+        <summary>片づけた詩<small id="ll-away-count"></small></summary>
+        <div id="ll-away-list" class="ll-rows"></div>
+      </details>
       <details id="ll-cloud-settings-main">
         <summary>ほかの端末とつなぐ・バックアップ<small id="ll-find-old" hidden>前に書いた詩が見えないときも、ここから</small></summary>
         <h3>バックアップ</h3>
@@ -154,6 +158,7 @@
   <section id="ll-work" aria-labelledby="ll-work-title" hidden>
     <div id="ll-reading">
       <div class="ll-head"><h1 id="ll-work-title" tabindex="-1"></h1></div>
+      <p id="ll-away-note" class="ll-sync-row" hidden><span>一覧の下に片づけてあります</span><button type="button" id="ll-bring-back">一覧に戻す</button></p>
       <button type="button" id="ll-discard-draft" class="ll-quiet" hidden>書きかけを捨てる</button>
       <article id="ll-poem" class="ll-poem" aria-label="詩の本文"></article>
       <div id="ll-listen-actions" class="ll-buttons" hidden>
@@ -369,6 +374,7 @@
         <details><summary>試した下書き</summary><pre id="ll-view-draft"></pre><button id="ll-use-draft" type="button">この下書きを別の詩にする</button></details>
         <details><summary>曲づくりへ渡す内容</summary><button id="ll-copy-production" type="button">制作メモをコピー</button><pre id="ll-view-suno"></pre></details>
       </details>
+      <button id="ll-put-away" type="button" class="ll-item"><b>一覧から片づける</b><small>消えません。いつでも一覧に戻せます</small></button>
     </div>
   </section>
 </main>

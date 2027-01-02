@@ -171,7 +171,7 @@ const Singing = (() => {
     const root = $("ll-song-filter");
     const matching = new Set();
     const all = state.library.filter(item => {
-      const rows = songs(item);
+      const rows = isAway(item) ? [] : songs(item);
       if (band && rows.some(x => forBand(x.href, band))) matching.add(item);
       return rows.length > 0;
     });

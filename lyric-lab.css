@@ -161,6 +161,7 @@ input[type="checkbox"] { width: 22px; min-height: 22px; flex: none; margin: 1px 
 .ll-song-tag { color: var(--green); font-size: .875rem; }
 .ll-sync-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; font-size: .875rem; line-height: 1.5; color: var(--amber); }
 .ll-sync-row button { flex: none; background: transparent; color: var(--green); padding-inline: 8px; margin-right: -8px; font-size: .875rem; }
+#ll-away-note { color: var(--muted); }
 .ll-search { display: block; margin: 8px 0 2px; }
 .ll-song-filter { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 0 -10px; }
 .ll-song-filter button { padding: 6px 10px; background: transparent; color: var(--muted); font-size: .875rem; }
@@ -199,7 +200,7 @@ summary small:empty { display: none; }
 .ll-doors > details { border-top: 1px solid var(--line); scroll-margin-top: 0; }
 .ll-doors > details[open] { padding-bottom: 28px; }
 .ll-doors > details:not([open]) > summary { color: var(--muted); font-size: .875rem; }
-[data-view="listen"] #ll-shelf > :not(.ll-doors), [data-view="listen"] #ll-cloud-settings-main { display: none; }
+[data-view="listen"] #ll-shelf > :not(.ll-doors), [data-view="listen"] #ll-cloud-settings-main, [data-view="listen"] #ll-away { display: none; }
 [data-view="listen"] .ll-doors { margin-top: 0; }
 [data-view="listen"] #listen-notes { border: 0; }
 [data-view="listen"] #listen-notes > summary { pointer-events: none; font-size: 1.375rem; font-weight: 600; }

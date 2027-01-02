@@ -1541,6 +1541,8 @@ const firstLine = text => String(text || "").split(/\r?\n/).find(line => line.tr
 // 一覧に出す言葉。「（1番）」のような見出しは飛ばす。
 const firstWords = text => String(text || "").split(/\r?\n/).filter(line => !NB.heading(line)).map(firstLine).find(Boolean) || firstLine(text);
 const isMemo = item => Boolean(item.result?.listeningRoute);
+// 一覧から片づけた詩。消さず、印だけを settings に残すので、ほかの端末にも届く。確かめが要る間は一覧に出す。
+const isAway = item => Boolean(item.settings?.putAway) && !state.conflicts[item.id];
 function dayLabel(value) {
   const date = new Date(value);
   if (Number.isNaN(+date)) return "";
@@ -1573,30 +1575,36 @@ function renderDrafts(drafts) {
   $("ll-drafts-block").hidden = !drafts.length;
   $("ll-drafts-where").textContent = unsafe() ? "" : "この端末だけに残っています。" + (syncTokenValue() ? "「できた」を押すと、ほかの端末でも読めます。" : "");
 }
+function poemRow(item, writing) {
+  const memo = isMemo(item), notes = item.result?.notes || [];
+  const line = memo ? firstLine(notes.at(-1)?.text) : firstWords(NB.body(item));
+  const untitled = !item.title || item.title === "無題";
+  const { button, name } = row(untitled ? line || "無題" : item.title, untitled ? "" : line,
+    [dayLabel(item.updatedAt), state.conflicts[item.id] ? "要確認" : writing.has(item.id) ? "書きかけ" : state.librarySearch && isAway(item) ? "片づけた" : notes.length && !memo ? `ひとこと${notes.length}` : ""],
+    () => loadDraftFromLibrary(item.id));
+  Singing.addBadge(name, item);
+  button.dataset.work = item.id;
+  return button;
+}
 function renderLibrary() {
   if (state.working) showPattern();
-  const root = $("ll-library-main"); root.replaceChildren();
   const drafts = DraftStore.list().rows, writing = new Set(drafts.map(d => d.draft.item.id));
   renderDrafts(drafts);
-  // 一覧は詩だけ。聴いた感想は「音楽を聴いた感想メモ」に並び、探したときだけここにも出る。
+  // 一覧は詩だけ。聴いた感想は「音楽を聴いた感想メモ」に、片づけた詩は「片づけた詩」に並び、探したときだけここにも出る。
   const poems = state.library.filter(item => !isMemo(item)), q = state.librarySearch.trim().toLowerCase();
-  const items = Singing.filterShelf((q ? state.library : poems).filter(item => [item.title, NB.body(item), item.seed,
+  const out = poems.filter(item => !isAway(item)), away = poems.filter(isAway);
+  const items = Singing.filterShelf((q ? state.library : out).filter(item => [item.title, NB.body(item), item.seed,
     ...Singing.songs(item).map(song => song.name), ...(item.result?.notes || []).flatMap(n => [n.quote, n.text])].join("\n").toLowerCase().includes(q)));
   $("ll-search").hidden = poems.length < 8 && !q;
-  $("ll-list-head").hidden = !poems.length;
-  $("ll-library-main-count").textContent = poems.length ? `${items.length}篇` : "";
-  if (!items.length && poems.length) root.append(node("p", q ? "その言葉は、まだ見つかりません。" : "ここに入る詩は、まだありません。", "ll-help"));
-  for (const item of items) {
-    const memo = isMemo(item), notes = item.result?.notes || [];
-    const line = memo ? firstLine(notes.at(-1)?.text) : firstWords(NB.body(item));
-    const untitled = !item.title || item.title === "無題";
-    const { button, name } = row(untitled ? line || "無題" : item.title, untitled ? "" : line,
-      [dayLabel(item.updatedAt), state.conflicts[item.id] ? "要確認" : writing.has(item.id) ? "書きかけ" : notes.length && !memo ? `ひとこと${notes.length}` : ""],
-      () => loadDraftFromLibrary(item.id));
-    Singing.addBadge(name, item);
-    button.dataset.work = item.id;
-    root.append(button);
-  }
+  const listed = out.length > 0 || (q !== "" && poems.length > 0);
+  $("ll-list-head").hidden = !listed;
+  $("ll-library-main-count").textContent = listed ? `${items.length}篇` : "";
+  const rows = items.map(item => poemRow(item, writing));
+  if (!rows.length && listed) rows.push(node("p", q ? "その言葉は、まだ見つかりません。" : "ここに入る詩は、まだありません。", "ll-help"));
+  $("ll-library-main").replaceChildren(...rows);
+  $("ll-away").hidden = !away.length || q !== "";
+  $("ll-away-count").textContent = `${away.length}篇`;
+  $("ll-away-list").replaceChildren(...away.map(item => poemRow(item, writing)));
   const fresh = !poems.length && !drafts.length;
   $("ll-start").hidden = !fresh || q !== "";
   $("ll-find-old").hidden = !fresh || Boolean(syncTokenValue());
@@ -1963,6 +1971,7 @@ function renderWork() {
   renderNotes($("ll-edit-note-list"), references);
   renderNotes($("ll-notes-list"), notes, isMemo(item));
   $("ll-notes").hidden = !notes.length;
+  $("ll-away-note").hidden = !isAway(item); $("ll-put-away").hidden = isAway(item);
   renderHistory(item);
   const audioUrl = normalizedSourceUrl(item.result?.audioUrl);
   $("ll-audio-link").hidden = !audioUrl; $("ll-audio-link").href = audioUrl || "#";
@@ -2326,6 +2335,11 @@ async function addNote(event) {
   await commitItem(item, item.result.listeningRoute ? "感想を残しました" : "ひとことを残しました（本文の下にあります）", { clearNote: true });
   if (state.view === "read") $("ll-open-note").focus({ preventScroll: true });
 }
+async function putAway(on) {
+  const item = NB.clone(state.working);
+  item.settings = { ...item.settings, putAway: on ? new Date().toISOString() : undefined };
+  await commitItem(item, on ? "片づけました" : "一覧に戻しました", { view: "read" });
+}
 async function forkDraftToLibrary() {
   saveDraft(); // 書きかけは元の詩に残る。写しは、残してある本文から作る。
   const copy = NB.fork(state.working, uid(), new Date().toISOString());
@@ -2558,6 +2572,7 @@ async function importLibraryJson(file) {
     for (const draft of [...drafts].reverse()) {
       const item = NB.fork(draft, uid(), now);
       item.title = `${draft.title || "無題"}${twin(draft) ? "（読込）" : ""}`;
+      if (draft.settings?.putAway) item.settings.putAway = draft.settings.putAway;
       copies.set(draft.id, { item, draft });
       state.library = [item, ...state.library]; state.pending[item.id] = true;
     }
@@ -2702,6 +2717,8 @@ function bindNotebook() {
   $("ll-discard-draft").onclick = discardDraft;
   $("ll-note-form").onsubmit = addNote;
   $("ll-fork-draft").onclick = forkDraftToLibrary;
+  $("ll-put-away").onclick = () => putAway(true);
+  $("ll-bring-back").onclick = () => putAway(false);
   $("ll-conflict-fork").onclick = resolveConflict;
   $("ll-copy-view").onclick = () => copyText(NB.body(state.working), "本文", $("ll-copy-view"));
   $("ll-save-sound").onclick = async () => {

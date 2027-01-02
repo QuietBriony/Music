@@ -1046,4 +1046,43 @@ assert.match(html, /音が出ないときは、iPhoneの消音スイッチを確
   assert.deepEqual([at.length, t.run("state.view")], [1, "read"]);
 }
 
+// 片づけた詩：消えず、一覧の下に移り、探せば出る。印は settings だけ。写しには付かず、確かめが要る間は一覧に出る。
+{
+  const storage = device([poem("a", "よるのはし"), poem("b", "かわのおと"), poem("c", "ひかる")]), t = tab(storage);
+  const list = id => t.elements[id].children.map(el => el.dataset.work).filter(Boolean);
+  const before = stored(storage).library.find(i => i.id === "b");
+  t.open("b"); await on(t, "ll-open-more"); await on(t, "ll-put-away");
+  assert.equal(t.run("state.view"), "read");
+  assert.deepEqual(shown(t, "ll-away-note", "ll-put-away"), ["ll-away-note"]);
+  await on(t, "ll-back");
+  assert.deepEqual([list("ll-library-main"), list("ll-away-list")], [["a", "c"], ["b"]]);
+  assert.deepEqual([t.elements["ll-library-main-count"].textContent, t.elements["ll-away-count"].textContent, t.elements["ll-away"].hidden], ["2篇", "1篇", false]);
+  const kept = stored(storage).library.find(i => i.id === "b");
+  assert.deepEqual([kept.result.final, kept.result.revisions.length, kept.title], [before.result.final, 0, before.title], "Only the mark was added");
+  assert.ok(kept.settings.putAway);
+  const again = tab(storage);
+  assert.equal(again.elements["ll-away"].hidden, false, "It stays away after the page is opened again");
+  // 探したときは、片づけた詩も出る。
+  again.elements["ll-library-search-main"].oninput({ target: { value: "かわ" } });
+  assert.deepEqual(again.elements["ll-library-main"].children.map(el => [el.dataset.work, el.children[1].children.at(-1).textContent]), [["b", "片づけた"]]);
+  // ほかの端末とぶつかったときは、一覧に出て確かめられる。
+  again.run('state.librarySearch = ""; state.conflicts.b = true; renderLibrary()');
+  assert.ok(again.elements["ll-library-main"].children.some(el => el.dataset.work === "b"));
+  // 写しは一覧に出る。
+  t.open("b"); await on(t, "ll-fork-draft");
+  assert.equal(stored(storage).library.find(i => i.title === "題b（写し）").settings.putAway, undefined);
+  await on(t, "ll-back"); t.open("b"); await on(t, "ll-bring-back"); await on(t, "ll-back");
+  assert.ok(list("ll-library-main").includes("b"));
+  assert.equal(t.elements["ll-away"].hidden, true);
+  assert.equal("putAway" in stored(storage).library.find(i => i.id === "b").settings, false);
+  // 全部片づけても、はじめての画面には戻らない。
+  for (const { id } of stored(storage).library) { t.open(id); await on(t, "ll-put-away"); await on(t, "ll-back"); }
+  assert.deepEqual(shown(t, "ll-start", "ll-list-head", "ll-away"), ["ll-away"]);
+  // バックアップを読み込んでも、片づけた詩は片づけたまま。
+  const copy = tab(device([]));
+  await copy.run("importLibraryJson")({ text: async () => JSON.stringify({ drafts: stored(storage).library }) });
+  assert.deepEqual(shown(copy, "ll-list-head", "ll-away"), ["ll-away"]);
+  assert.equal(copy.elements["ll-away-count"].textContent, "4篇");
+}
+
 console.log("Lyric Lab check passed: many drafts, move from v485, late words from an old page, versions, settled conflicts, two pages, sync, backup, full and damaged storage, first screen, typing, history, one step back, waking");
