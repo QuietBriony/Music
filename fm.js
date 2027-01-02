@@ -20,6 +20,10 @@
   const LISTENING_TRACE_MAX_TRANSITIONS = 24;
   const FADE_IN_S = 4;
   const FADE_OUT_S = 3;
+  // 画面が隠れている時と、まだ鳴り始めたばかりの時は、長く待たせずに止める。
+  const FADE_OUT_HIDDEN_S = 0.6;
+  // START直後の二度押しで、始まってすぐ止まるのを防ぐ。
+  const DOUBLE_TAP_MS = 400;
   const GENRE_MIX_DIP_S = 0.75;
   const GENRE_MIX_RETURN_S = 2.1;
   const GENRE_MIX_SWITCH_MS = 420;
@@ -34,7 +38,20 @@
   const DESTINATION_BOOST_DB = 0;
   const SLEEP_FADE_AFTER_MS = 90 * 60 * 1000;  // 90 min: start auto fade-to-sleep
   const SLEEP_FADE_DURATION_S = 30 * 60;       // 30 min: ramp output to quiet
-  const ENERGY_VALUES = { low: 25, mid: 45, high: 70 };
+  // エナジーは「ジャンルの基準値からの増減」。34と68をまたぐと別のモード
+  // （静かな部屋／テープの拍／4つ打ち）へ変わるので、帯の中だけで動かす。
+  const ENERGY_STEPS = { low: -14, mid: 0, high: 18 };
+  const ENERGY_BANDS = [[6, 32], [35, 66], [69, 96]];
+  // ANY は決まった帯を持たない。mid は自動の展開に任せ、low / high だけ固定する。
+  const ANY_ENERGY = { low: 20, high: 60 };
+  // ANY の展開は静かな場面から始まる。最初の1小節からそこに合わせる。
+  const ANY_START_ENERGY = 24;
+  // 帯の中の上下だけでは耳で分からないので、拍・低音・厚みの大きさにも効かせる。
+  const ENERGY_MIX = {
+    low:  { drumBus: 0.6, bassBus: 0.72, padBus: 0.9, flavor: 0.72 },
+    mid:  { drumBus: 1, bassBus: 1, padBus: 1, flavor: 1 },
+    high: { drumBus: 1.26, bassBus: 1.2, padBus: 1.06, flavor: 1.18 }
+  };
   const SESSION_WRITE_HEARTBEAT_MS = 10000;
   const SHUFFLE_AUDITION_INTERVAL_MS = 42000;
   const SHUFFLE_AUDITION_GENRES = ["ambient", "techno", "lofi", "jazz", "funk", "piano"];
@@ -147,6 +164,11 @@
   let genreMixTimer = null;
   let genreMixReturnTimer = null;
   let genreMixSeq = 0;
+  // いつも戻る先の音量。今の値ではなくこれへ戻すので、続けて押しても小さくならない。
+  let outputHome = TARGET_LEVEL;
+  let afterStop = null;   // 止めている途中に押された「次に始めること」。1つだけ覚える
+  let startedAt = 0;
+  let startWork = Promise.resolve();
   let lastBandRoomGenreLink = null;
   let shuffleAuditionEnabled = false;
   let shuffleAuditionTimer = null;
@@ -490,28 +512,36 @@
     }
   }
 
+  const PLAY_BUTTON = {
+    loading:  ["準備中", "音の準備をしています"],
+    idle:     ["START", "再生を始める"],
+    starting: ["準備中", "始める準備中。押すとやめます"],
+    playing:  ["STOP", "再生を止める"],
+    stopping: ["停止中", "音を下げて止めています"],
+    queued:   ["準備中", "止めたあと、もう一度始めます"]
+  };
+
   function setButtonState(state) {
     const btn = $("fm_play");
     if (!btn) return;
+    const [text, label] = PLAY_BUTTON[state] || PLAY_BUTTON.idle;
     btn.dataset.state = state;
-    if (state === "playing") {
-      btn.textContent = "STOP";
-      btn.setAttribute("aria-label", "Stop playback");
-    } else if (state === "starting") {
-      btn.textContent = "WARMING UP";
-      btn.setAttribute("aria-label", "Warming up audio engine");
-    } else if (state === "stopping") {
-      btn.textContent = "FADING";
-      btn.setAttribute("aria-label", "Fading out");
-    } else {
-      btn.textContent = "START";
-      btn.setAttribute("aria-label", "Start playback");
-    }
+    btn.disabled = state === "loading";
+    btn.textContent = text;
+    btn.setAttribute("aria-label", label);
+  }
+
+  // 音が切れた・始められなかった時だけ、再生ボタンのそばに1行出す。
+  function setNotice(text) {
+    const notice = $("fm-notice");
+    if (!notice) return;
+    notice.textContent = text || "";
+    notice.hidden = !text;
   }
 
   function settleOutputRamp() {
     if (rampHandle) {
-      cancelAnimationFrame(rampHandle);
+      clearTimeout(rampHandle);
       rampHandle = null;
     }
     if (rampResolve) {
@@ -521,6 +551,8 @@
     }
   }
 
+  // 画面の描き直し（requestAnimationFrame）は、画面を隠すと止まる。
+  // 音量はタイマーと経過時間で進め、ロック中でも下げきり・上げきりまで届かせる。
   function rampOutputLevel(target, seconds) {
     const slider = $("output_level");
     settleOutputRamp();
@@ -529,24 +561,27 @@
     const start = Number(slider.value) || 0;
     const t0 = performance.now();
     const duration = Math.max(50, seconds * 1000);
+    const interval = Math.max(40, Math.min(1000, duration / 250));
 
     return new Promise((resolve) => {
       rampResolve = resolve;
-      function step(now) {
-        const t = Math.min(1, (now - t0) / duration);
+      function step() {
+        const t = Math.min(1, (performance.now() - t0) / duration);
         const eased = t * (2 - t); // easeOutQuad — gentler at the top
-        const v = Math.round(start + (target - start) * eased);
-        slider.value = String(v);
-        dispatchInput(slider);
+        const v = String(Math.round(start + (target - start) * eased));
+        if (slider.value !== v || t >= 1) {
+          slider.value = v;
+          dispatchInput(slider);
+        }
         if (t < 1) {
-          rampHandle = requestAnimationFrame(step);
+          rampHandle = setTimeout(step, interval);
         } else {
           rampHandle = null;
           rampResolve = null;
           resolve();
         }
       }
-      rampHandle = requestAnimationFrame(step);
+      rampHandle = setTimeout(step, interval);
     });
   }
 
@@ -560,7 +595,9 @@
     const slider = $("output_level");
     if (!slider) return;
     settleOutputRamp();
+    sleepRamping = false;
     const next = Math.max(0, Math.min(100, Math.round(currentOutputLevel() + delta)));
+    outputHome = next;
     slider.value = String(next);
     dispatchInput(slider);
   }
@@ -577,7 +614,8 @@
   }
 
   function shouldDjMixGenre(options = {}) {
-    return options.mix !== false && started && !starting && !stopping;
+    // 寝落ち用に下げている途中は、音量の上げ下げを重ねない。
+    return options.mix !== false && started && !starting && !stopping && !sleepRamping;
   }
 
   function beginGenreDjMix(name, options = {}) {
@@ -586,8 +624,7 @@
 
     const seq = ++genreMixSeq;
     clearGenreMixTimers();
-    const returnLevel = Math.max(62, currentOutputLevel());
-    const dipLevel = Math.max(48, Math.round(returnLevel * 0.68));
+    const dipLevel = Math.min(currentOutputLevel(), Math.max(48, Math.round(outputHome * 0.68)));
     const reason = options.reason || "profile";
 
     rampOutputLevel(dipLevel, GENRE_MIX_DIP_S).catch(() => {});
@@ -601,17 +638,131 @@
     genreMixReturnTimer = setTimeout(() => {
       if (seq !== genreMixSeq) return;
       genreMixReturnTimer = null;
-      rampOutputLevel(returnLevel, GENRE_MIX_RETURN_S).catch(() => {});
+      rampOutputLevel(outputHome, GENRE_MIX_RETURN_S).catch(() => {});
     }, GENRE_MIX_RETURN_MS);
   }
 
-  function applyEnergyValue(name) {
+  function energyValueFor(genre, name) {
+    if (genre === "any") return ANY_ENERGY[name] ?? GENRE_PROFILES.any.faders.energy;
+    const base = GENRE_PROFILES[genre].faders.energy;
+    const [low, high] = ENERGY_BANDS.find(([, top]) => base <= top + 1);
+    return Math.max(low, Math.min(high, base + (ENERGY_STEPS[name] || 0)));
+  }
+
+  function genreFaders(genre, energyName = getCurrentEnergy()) {
+    return { ...GENRE_PROFILES[genre].faders, energy: energyValueFor(genre, energyName) };
+  }
+
+  // ANY の mid だけが自動の展開（AUTO MIX）。それ以外は選んだ値を守る。
+  function wantsAutoMix(genre, energyName = getCurrentEnergy()) {
+    return genre === "any" && energyName === "mid";
+  }
+
+  function setAutoMix(enabled) {
+    const toggle = $("auto_toggle");
+    if (!toggle || toggle.checked === enabled) return;
+    toggle.checked = enabled;
+    dispatchChange(toggle);
+  }
+
+  // engine.js の曲の展開は、渡した基準値へ必ず戻る。エナジー込みの値を渡さないと、
+  // 約10秒で押す前の音へ戻ってしまう。
+  function lockGenreBaseline(genre, faders, energyName = getCurrentEnergy()) {
+    setAutoMix(wantsAutoMix(genre, energyName));
+    if (typeof window.setMusicGenreSectionBaseline === "function") {
+      window.setMusicGenreSectionBaseline(wantsAutoMix(genre, energyName) ? null : faders);
+    }
+  }
+
+  let engineMixBase = null;
+  function applyEnergyMix(name) {
+    const mix = ENERGY_MIX[name] || ENERGY_MIX.mid;
+    try {
+      if (typeof HAZAMA_FM_ENGINE_MIXES !== "undefined" && typeof HAZAMA_FM_ENGINE_MIX_DEFAULT !== "undefined") {
+        const buses = ["drumBus", "bassBus", "padBus"];
+        if (!engineMixBase) {
+          engineMixBase = Object.fromEntries(Object.entries(HAZAMA_FM_ENGINE_MIXES).map(([genre, values]) => [
+            genre,
+            Object.fromEntries(buses.map((bus) => [bus, values[bus] ?? HAZAMA_FM_ENGINE_MIX_DEFAULT[bus]]))
+          ]));
+        }
+        Object.entries(engineMixBase).forEach(([genre, values]) => {
+          buses.forEach((bus) => { HAZAMA_FM_ENGINE_MIXES[genre][bus] = values[bus] * mix[bus]; });
+        });
+      }
+      window.GenreFlavor?.setEnergyTrim?.(mix.flavor);
+    } catch (err) {
+      console.warn("[Hazama FM] energy mix apply failed:", err);
+    }
+  }
+
+  function setEnergyFader(value) {
     const slider = $("fader_energy");
-    if (!slider) return;
-    const v = ENERGY_VALUES[name];
-    if (typeof v !== "number") return;
-    slider.value = String(v);
-    dispatchInput(slider);
+    if (slider) slider.value = String(value);
+    return slider;
+  }
+
+  function applyEnergyValue(name) {
+    if (!ENERGY_MIX[name]) return;
+    const genre = getCurrentGenre();
+    const faders = genreFaders(genre, name);
+    applyEnergyMix(name);
+    lockGenreBaseline(genre, faders, name);
+    const slider = setEnergyFader(faders.energy);
+    if (slider) dispatchInput(slider);
+  }
+
+  // engine.js の切替は「前の層を約5秒後に止める」予約を時計に残す。ページを開いた
+  // 時や前回の再生の予約が残ると、次に選んだ層まで止まる。FMでは予約を自分で持ち、
+  // 次の切替で必ず片づける。無音の間の切替は、その場で終わらせる。
+  const pendingLayerStops = [];
+  function ownModeLayerStops() {
+    const original = window.crossfadeOutOtherModes;
+    if (typeof original !== "function" || typeof MODE_LAYERS === "undefined") return;
+    window.crossfadeOutOtherModes = (keepMode, transitionSec) => {
+      pendingLayerStops.splice(0).forEach(({ id, mode }) => {
+        try { Tone.Transport.clear(id); } catch (e) {}
+        if (mode !== keepMode) { try { MODE_LAYERS[mode].stop(); } catch (e) {} }
+      });
+      if (!(transitionSec > 0) || typeof isPlaying === "undefined" || !isPlaying) {
+        original(keepMode, 0);
+        return;
+      }
+      Object.entries(MODE_LAYERS).forEach(([mode, layer]) => {
+        if (mode === keepMode) return;
+        layer.samplers().forEach((sampler) => {
+          try { sampler?.volume?.rampTo(-60, transitionSec); } catch (e) {}
+        });
+        const id = Tone.Transport.scheduleOnce(() => {
+          try { layer.stop(); } catch (e) {}
+        }, `+${transitionSec + 0.3}`);
+        pendingLayerStops.push({ id, mode });
+      });
+    };
+  }
+
+  // START の時、まだ音が出ていない間に、選んだジャンルの値とモードを決めておく。
+  // つまみは applyGenreProfile が先に書いている。ここは engine の中の値を揃える。
+  // これをしないと、静かな音を選んでも最初の十数秒は engine の初期値（lofi の拍）が鳴る。
+  function prepareEngineMode(genre) {
+    try {
+      if (typeof UCM_CUR === "undefined" || typeof UCM_TARGET === "undefined" || typeof EngineParams === "undefined") return;
+      if (typeof resolveMode !== "function" || typeof applyModeChangeHooks !== "function") return;
+      const faders = genreFaders(genre);
+      if (wantsAutoMix(genre)) faders.energy = ANY_START_ENERGY;
+      Object.entries(faders).forEach(([key, value]) => {
+        UCM_CUR[key] = value;
+        UCM_TARGET[key] = value;
+      });
+      setEnergyFader(faders.energy);
+      EngineParams.mode = resolveMode();
+      if (typeof BarCounter !== "undefined") BarCounter.pendingMode = null;
+      applyModeChangeHooks(false, 0);
+      const bpm = GENRE_PROFILES[genre].bpm;
+      if (bpm && !isDjSetActive()) Tone.Transport.bpm.value = bpm;
+    } catch (err) {
+      console.warn("[Hazama FM] start mode not prepared:", err);
+    }
   }
 
   function applyGenreTempo(profile, name) {
@@ -711,35 +862,27 @@
     // modulation and director-scene bias overwrite our fader values every
     // 240ms (syncAutoSlidersFromCurrent at engine.js:6870). Radio-brain
     // program rotation is a separate system and keeps running.
-    const autoToggle = $("auto_toggle");
-    const wantsAuto = name === "any";
-    if (autoToggle && autoToggle.checked !== wantsAuto) {
-      autoToggle.checked = wantsAuto;
-      dispatchChange(autoToggle);
-    }
-
     // v196: hand the engine this genre's locked UCM baseline so the section
     // system can gently develop the macro params around it even with AUTOMIX
     // off (null for "any" — AUTOMIX itself drives the sections there).
-    if (typeof window.setMusicGenreSectionBaseline === "function") {
-      window.setMusicGenreSectionBaseline(wantsAuto ? null : profile.faders);
-    }
+    // The ENERGY pill is already folded into the baseline.
+    const faders = genreFaders(name);
+    lockGenreBaseline(name, faders);
+    applyEnergyMix(getCurrentEnergy());
 
     // Write all 9 UCM faders. Dispatch each input event with a small spread
     // so the engine's 30 ms-throttled updateFromUI accepts each one and marks
     // manual influence on every key (engine.js:11690, 983).
+    // START の時は、engine が始まる時にまとめて読むので、1本ずつは知らせない。
     const keys = Object.keys(profile.faders);
     keys.forEach((key, i) => {
       const slider = $("fader_" + key);
       if (!slider) return;
       slider.value = String(profile.faders[key]);
       // Spacing 35 ms > 30 ms throttle window.
-      scheduleProfileApply(seq, () => dispatchInput(slider), i * 35);
+      if (!options.atStart) scheduleProfileApply(seq, () => dispatchInput(slider), i * 35);
     });
-
-    // Re-apply ENERGY pill on top of the genre baseline so the user's energy
-    // choice still wins for the energy fader.
-    scheduleProfileApply(seq, () => applyEnergyValue(getCurrentEnergy()), keys.length * 35 + 20);
+    setEnergyFader(faders.energy);
     // v46: when DJ set is driving BPM through a curve, skip the static genre
     // tempo lock (would snap to profile.bpm every 900ms and fight the DJ ramp).
     // The DJ owns Tone.Transport.bpm exclusively while it's active.
@@ -756,7 +899,7 @@
 
     // "any" → start the slow culture wander (audible long-form drift, genre-less);
     // any real genre locks identity, so stop it.
-    if (wantsAuto) startAnyWander(); else stopAnyWander();
+    if (name === "any") startAnyWander(); else stopAnyWander();
 
     // Crossfade the genre flavor layer.
     if (window.GenreFlavor) {
@@ -877,7 +1020,7 @@
   }
 
   function setEnergySelection(name, options = {}) {
-    if (!ENERGY_VALUES[name]) return false;
+    if (!ENERGY_MIX[name]) return false;
     const group = $("fm-energy");
     if (!group) return false;
     group.querySelectorAll("button[data-energy]").forEach((b) => {
@@ -1041,6 +1184,18 @@
     }
   }
 
+  // 止まっている時に押したら、そのまま鳴り始める。
+  function playDjSet(key) {
+    if (!DJ_SETS[key]) return;
+    if (stopping) {
+      afterStop = () => playDjSet(key);
+      setButtonState("queued");
+      return;
+    }
+    startDjSet(key);
+    if (!started && !starting) fmStart();
+  }
+
   function bindDjSetButtons() {
     const group = $("fm-dj-set");
     if (!group) return;
@@ -1048,16 +1203,12 @@
       const btn = e.target.closest("button[data-djset]");
       if (!btn) return;
       const key = btn.dataset.djset;
-      if (key === "stop") {
-        stopDjSet({ reason: "user-stop" });
+      if (djSetActive && djSetActive === DJ_SETS[key]) {
+        // 選んでいるセットをもう一度押すと解除。音はそのまま続く。
+        if (!justStarted()) stopDjSet({ reason: "user-toggle" });
         return;
       }
-      if (djSetActive && Object.keys(DJ_SETS).find((k) => DJ_SETS[k] === djSetActive) === key) {
-        // Same set clicked again — toggle off
-        stopDjSet({ reason: "user-toggle" });
-        return;
-      }
-      startDjSet(key);
+      playDjSet(key);
     });
   }
 
@@ -1467,36 +1618,54 @@
 
   // ---- START / STOP --------------------------------------------
 
+  const AUDIO_UNLOCK_MS = 8000;
+  const wait = (ms) => new Promise((resolve) => setTimeout(() => resolve(), ms));
+  const pageHidden = () => document.visibilityState === "hidden";
+
+  function audioContext() {
+    return typeof Tone !== "undefined" ? Tone.getContext?.().rawContext || null : null;
+  }
+
+  // 本人が押した、その操作の中で呼ぶ。電話の直後などで戻れない時は、待ち続けずに諦める。
+  async function unlockAudio() {
+    const opening = [Tone.start(), audioContext()?.resume?.()]
+      .map((work) => Promise.resolve(work).catch(() => {}));
+    await Promise.race([Promise.all(opening), wait(AUDIO_UNLOCK_MS)]);
+    const context = audioContext();
+    return !context || context.state === "running";
+  }
+
   async function fmStart() {
+    if (stopping) {
+      afterStop = afterStop || fmStart;
+      setButtonState("queued");
+      return;
+    }
     if (started || starting) return;
     const intentSeq = ++playbackIntentSeq;
+    const wasCancelled = () => intentSeq !== playbackIntentSeq;
     starting = true;
+    startedAt = performance.now();
     setButtonState("starting");
     clearResumeHint();
+    setNotice("");
+    window.MusicPlaybackGuard?.begin();
 
-    const startWasAborted = () => intentSeq !== playbackIntentSeq || !starting || stopping;
-    const cleanupAbortedStart = () => {
-      try { window.GenreFlavor?.stop?.(); } catch (e) {}
-      try { window.stopPlayback?.({ source: "fm.start-abort" }); } catch (e) {}
-    };
+    // 途中でやめた前回の開始が残っていたら、片づくのを待つ（二重に始めない）。
+    const previousWork = startWork;
+    let workDone = () => {};
+    startWork = new Promise((resolve) => { workDone = resolve; });
 
     try {
-      // Gesture-tied AudioContext start (iOS Safari requirement).
-      if (typeof Tone !== "undefined" && Tone.start) {
-        await Tone.start();
-      }
-      if (startWasAborted()) {
-        cleanupAbortedStart();
-        return;
-      }
+      const unlocked = await unlockAudio();
+      await Promise.race([previousWork, wait(AUDIO_UNLOCK_MS)]);
+      if (wasCancelled()) return;
+      if (!unlocked) throw new Error("audio context did not start");
+      if (typeof window.startPlayback !== "function") throw new Error("engine unavailable");
 
       // Keep the shared hardware destination neutral. Hazama FM loudness is
       // managed by engine OUTPUT plus GenreFlavor's internal headroom.
-      try {
-        if (Tone.getDestination) {
-          Tone.getDestination().volume.value = DESTINATION_BOOST_DB;
-        }
-      } catch (e) {}
+      try { Tone.getDestination().volume.value = DESTINATION_BOOST_DB; } catch (e) {}
 
       // Reset master to silent so engine's restoreMasterLevel snaps to 0,
       // then fm.js ramps it up audibly.
@@ -1505,74 +1674,43 @@
         out.value = "1"; // not exactly 0 to avoid -Infinity dB / clicks
         dispatchInput(out);
       }
-      if (startWasAborted()) {
-        cleanupAbortedStart();
-        return;
-      }
 
-      // Apply current GENRE profile (sets all 9 faders + culture grammar),
-      // then ENERGY pill on top to honor the energy choice.
       if (shuffleAuditionEnabled && getCurrentGenre() === "any") {
         runShuffleAuditionStep("start", { apply: false });
       }
-      startListeningTrace(getCurrentGenre());
-      applyGenreProfile(getCurrentGenre(), { reason: shuffleAuditionEnabled ? "shuffle.start" : "profile.start" });
-      if (startWasAborted()) {
-        cleanupAbortedStart();
-        return;
-      }
+      const genre = getCurrentGenre();
+      startListeningTrace(genre);
+      applyGenreProfile(genre, { reason: shuffleAuditionEnabled ? "shuffle.start" : "profile.start", atStart: true });
+      prepareEngineMode(genre);
+      if (genre === "any") window.GenreFlavor?.setGenre?.(pickTimeOfDayGenre().genre);
 
-      if (typeof window.startPlayback === "function") {
-        const ok = await window.startPlayback({ source: "fm.start" });
-        if (ok === false) {
-          throw new Error("engine start returned false");
-        }
-      } else {
-        // engine.js failed to load — surface to user.
-        const now = $("fm-now");
-        if (now) now.textContent = "engine unavailable — reload?";
-        starting = false;
-        setButtonState("idle");
+      const ok = await window.startPlayback({ source: "fm.start" });
+      if (wasCancelled()) {
+        window.stopPlayback?.({ source: "fm.start-abort" });
         return;
       }
-      if (startWasAborted()) {
-        cleanupAbortedStart();
-        return;
-      }
-
-      // Audible fade in.
-      await rampOutputLevel(TARGET_LEVEL, FADE_IN_S);
-      if (startWasAborted()) {
-        cleanupAbortedStart();
-        return;
-      }
-
-      // Boot the genre flavor layer (jazz brush+walking-bass, funk clavi+EP, etc.)
-      // Independent of engine — own master Gain, own Tone.Transport schedules.
-      if (window.GenreFlavor) {
-        try {
-          window.GenreFlavor.setGenre(getCurrentGenre());
-          window.GenreFlavor.start();
-        } catch (err) {
-          console.warn("[Hazama FM] GenreFlavor.start failed:", err);
-        }
-      }
-      if (startWasAborted()) {
-        cleanupAbortedStart();
-        return;
-      }
+      if (ok === false) throw new Error("engine start returned false");
 
       started = true;
       starting = false;
       setButtonState("playing");
+      window.MusicPlaybackGuard?.started();
+
+      // ジャンルの音は、音量を上げきるのを待たずに engine と一緒に始める。
+      // 途中で画面を消しても、片方だけになることがない。
+      try { window.GenreFlavor?.start?.(); } catch (err) {
+        console.warn("[Hazama FM] GenreFlavor.start failed:", err);
+      }
+      rampOutputLevel(outputHome, FADE_IN_S).catch(() => {});
+
       applyFocusModePreference();
       setMediaPlaybackState("playing");
       startSleepTimer();
-      requestWakeLock();
       startTimeOfDayLoop();
-      if (shuffleAuditionEnabled) {
-        startShuffleAuditionTimer();
-      }
+      if (shuffleAuditionEnabled) startShuffleAuditionTimer();
+      if (isDjSetActive()) tickDjSet();
+      // 準備している間に別のジャンルを選んだら、そちらへ移る。
+      if (getCurrentGenre() !== genre) applyGenreProfile(getCurrentGenre(), { reason: "start.changed" });
       if (getCurrentGenre() === "techno") {
         triggerHazamaFmAcidCue("start.techno", 0.64, { force: true });
       }
@@ -1583,86 +1721,77 @@
       }
     } catch (err) {
       console.warn("[Hazama FM] start failed:", err);
-      cleanupAbortedStart();
-      if (intentSeq === playbackIntentSeq) {
-        started = false;
-        starting = false;
-        setButtonState("idle");
-        setMediaPlaybackState("paused");
-        const now = $("fm-now");
-        if (now) now.textContent = "start failed";
+      if (!wasCancelled()) {
+        finishStop("fm.start-failed");
+        setNotice("音を始められませんでした。もう一度押してください。");
       }
+    } finally {
+      workDone();
     }
   }
 
   async function fmStop() {
-    if ((!started && !starting) || stopping) return;
+    if (stopping) {
+      afterStop = null;
+      setButtonState("stopping");
+      return;
+    }
+    if (!started && !starting) return;
+    const audible = started;
     playbackIntentSeq++;
     stopping = true;
     starting = false;
     clearProfileApplyTimers();
+    genreMixSeq++;
+    clearGenreMixTimers();
     setButtonState("stopping");
 
     try {
       // Stop the genre flavor layer first so it fades alongside the engine.
-      if (window.GenreFlavor) {
-        try { window.GenreFlavor.stop(); } catch (e) {}
-      }
+      try { window.GenreFlavor?.stop?.(); } catch (e) {}
       closeListeningTraceSegment("stop");
-      await rampOutputLevel(0, FADE_OUT_S);
-      if (typeof window.stopPlayback === "function") {
-        window.stopPlayback({ source: "fm.stop" });
-      }
+      await rampOutputLevel(0, !audible || pageHidden() ? FADE_OUT_HIDDEN_S : FADE_OUT_S);
     } catch (err) {
       console.warn("[Hazama FM] stop fade failed:", err);
-    } finally {
-      started = false;
-      stopping = false;
-      starting = false;
-      clearProfileApplyTimers();
-      applyFocusModePreference();
-      clearGenreMixTimers();
-      stopShuffleAuditionTimer();
-      stopGenreTempoLock();
-      stopAnyWander();
-      stopDjSet({ reason: "fm-stop" });
-      cancelSleepTimer("stop");
-      releaseWakeLock();
-      stopTimeOfDayLoop();
-      setButtonState("idle");
-      setMediaPlaybackState("paused");
     }
+    if (stopping) finishStop("fm.stop");
   }
 
-  // ---- Screen Wake Lock ----------------------------------------
-  // Prevent the screen from sleeping during playback so iOS Safari keeps
-  // Tone.Transport ticking. Re-acquired automatically on visibility return.
+  // 止まった後の片づけは、停止・中断・開始の失敗のどれでもここを通る。
+  function finishStop(source) {
+    try { window.GenreFlavor?.stop?.(); } catch (e) {}
+    try { window.stopPlayback?.({ source }); } catch (e) {}
+    started = false;
+    stopping = false;
+    starting = false;
+    sleepRamping = false;
+    settleOutputRamp();
+    clearProfileApplyTimers();
+    applyFocusModePreference();
+    clearGenreMixTimers();
+    stopShuffleAuditionTimer();
+    stopGenreTempoLock();
+    stopAnyWander();
+    stopDjSet({ reason: "fm-stop" });
+    cancelSleepTimer("stop");
+    stopTimeOfDayLoop();
+    window.MusicPlaybackGuard?.end();
+    setButtonState("idle");
+    setMediaPlaybackState("paused");
 
-  let wakeLock = null;
-  let wakeLockVisibilityBound = false;
-
-  async function requestWakeLock() {
-    if (!("wakeLock" in navigator)) return;
-    try {
-      wakeLock = await navigator.wakeLock.request("screen");
-      wakeLock.addEventListener?.("release", () => { wakeLock = null; });
-      if (!wakeLockVisibilityBound) {
-        wakeLockVisibilityBound = true;
-        document.addEventListener("visibilitychange", async () => {
-          if (started && !wakeLock && document.visibilityState === "visible") {
-            try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
-          }
-        });
-      }
-    } catch (err) {
-      console.warn("[Hazama FM] wake lock denied:", err && err.message);
-    }
+    const next = afterStop;
+    afterStop = null;
+    if (next) next();
   }
 
-  function releaseWakeLock() {
-    if (!wakeLock) return;
-    try { wakeLock.release(); } catch (e) {}
-    wakeLock = null;
+  // 電話・ほかのアプリなどで音が切れた。自分からは鳴らし直さず、押されるのを待つ。
+  function onPlaybackInterrupted() {
+    if (!started && !starting) return;
+    playbackIntentSeq++;
+    afterStop = null;
+    closeListeningTraceSegment("interrupted");
+    finishStop("fm.interrupted");
+    setNotice("音が途切れたので止めました。STARTでまた始まります。");
   }
 
   // ---- Time-of-day auto pill (ANY mode only) -------------------
@@ -1723,9 +1852,11 @@
     timeOfDayLastApplied = null;
   }
 
+  const justStarted = () => (started || starting) && performance.now() - startedAt < DOUBLE_TAP_MS;
+
   function togglePlay() {
-    if (starting || stopping) return;
-    if (started) fmStop();
+    if (justStarted()) return;
+    if (!stopping && (started || starting)) fmStop();
     else fmStart();
   }
 
@@ -1756,7 +1887,7 @@
       setGenreSelection(name, { apply: false });
       // Only apply live if engine is running. Otherwise just remember the
       // selection — fmStart will apply it on START.
-      if (started) applyGenreProfile(name, { reason: "manual" });
+      if (started && !stopping) applyGenreProfile(name, { reason: "manual" });
     });
   }
 
@@ -1948,14 +2079,12 @@
 
   function bindVisibility() {
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState !== "visible") return;
-      if (!started) return;
-      if (typeof Tone !== "undefined") {
-        const ctx = Tone.getContext && Tone.getContext().rawContext;
-        if (ctx && ctx.state === "suspended" && typeof ctx.resume === "function") {
-          ctx.resume().catch(() => {});
-        }
+      if (document.visibilityState !== "visible") {
+        // STOP の直後に画面を消した。下げきるのを待たずに、今止める。
+        if (stopping) settleOutputRamp();
+        return;
       }
+      if (!started) return;
       // v45: catch up DJ set state immediately when the window becomes
       // visible again. setInterval is throttled when minimized (≥1s, worse
       // for long backgrounds) — tickDjSet computes from Date.now() so
@@ -1999,7 +2128,7 @@
     // ramping 中にユーザー操作があったら、output_level を即 TARGET に戻す
     if (sleepRamping) {
       sleepRamping = false;
-      rampOutputLevel(TARGET_LEVEL, 6).catch(() => {});
+      rampOutputLevel(outputHome, 6).catch(() => {});
     }
   }
 
@@ -2090,7 +2219,7 @@
 
     // Wake lock state
     if (typeof navigator !== "undefined" && "wakeLock" in navigator) {
-      lines.push(`wake lock     ${wakeLock ? "held" : "released"}`);
+      lines.push(`wake lock     ${window.MusicPlaybackGuard?.state.screenHeld ? "held" : "released"}`);
       lines.push("");
     }
 
@@ -2266,6 +2395,8 @@
   function boot() {
     const playBtn = $("fm_play");
     if (playBtn) playBtn.addEventListener("click", togglePlay);
+    window.MusicPlaybackGuard?.watch({ context: audioContext, onInterrupted: onPlaybackInterrupted });
+    ownModeLayerStops();
 
     bindEnergyPill();
     bindGenrePill();
@@ -2322,7 +2453,7 @@
     if (resume) {
       showResumeHint(resume);
       // Restore last energy / genre choice (visual only; applied on START).
-      if (resume.energy && ENERGY_VALUES[resume.energy]) {
+      if (resume.energy && ENERGY_MIX[resume.energy]) {
         setEnergySelection(resume.energy, { apply: false });
       }
       if (resume.genre && GENRE_PROFILES[resume.genre]) {

@@ -286,7 +286,7 @@ const EXPECTED_CONSUMER_SHAPE = {
   },
   fm: {
     path: "fm.js",
-    id_count: 56,
+    id_count: 57,
     dynamic_expressions: ["\"fader_\"+key", "id"],
     helper_callees: ["setRouteDiagnosticText"],
     helper_scopes: ["setRouteDiagnosticText:renderAudioRoutePanel"]
@@ -422,9 +422,9 @@ const EXPECTED_HOST_SHAPE = {
     path: "fm.html",
     consumers: ["engine", "fm", "genre_flavor", "music_recorder"],
     body_data_page: "fm",
-    required_count: 76,
+    required_count: 77,
     optional_count: 31,
-    required_sha256: "4ecdfcc01ad4b06824b0f707dc63de460bb01326e51e478d2aa49d38afec27f2",
+    required_sha256: "0cb985cc95b23f69fb21c9ff320468c461a63f837a53d73e753f8ac2b2df498f",
     optional_sha256: "d00c65671b0ade263d91486f56ce3789c1f78ce65d83676751a2acb16f35df0e",
     performance_pads: [],
     range_ids: [
@@ -2500,8 +2500,8 @@ reject("managed consumer async", () => validateHost(
   fmHost,
   replaceOnce(
     fmHtml,
-    'src="audio/genre-flavor.js?v=fm-81" defer',
-    'src="audio/genre-flavor.js?v=fm-81" defer async',
+    'src="audio/genre-flavor.js?v=fm-82" defer',
+    'src="audio/genre-flavor.js?v=fm-82" defer async',
     "managed async"
   ),
   consumers
@@ -2510,8 +2510,8 @@ reject("managed consumer nomodule", () => validateHost(
   fmHost,
   replaceOnce(
     fmHtml,
-    'src="audio/genre-flavor.js?v=fm-81" defer',
-    'src="audio/genre-flavor.js?v=fm-81" defer nomodule',
+    'src="audio/genre-flavor.js?v=fm-82" defer',
+    'src="audio/genre-flavor.js?v=fm-82" defer nomodule',
     "managed nomodule"
   ),
   consumers
