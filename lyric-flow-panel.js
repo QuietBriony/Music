@@ -97,6 +97,7 @@ let flowRows = [];
 function stopFlowPreview() {
   if (flowFrame !== null) cancelAnimationFrame(flowFrame);
   flowFrame = null;
+  Awake.free("beat");
   $("ll-flow-play").textContent = "拍に合わせて読む";
   $("ll-flow-stage").dataset.on = "";
   $("ll-flow-cue").textContent = "音は出ません。押すと、ここに合図が出ます。";
@@ -335,6 +336,7 @@ function previewFlow() {
   $("ll-flow-play").textContent = "止める";
   const stage = $("ll-flow-stage");
   stage.dataset.on = "1";
+  Awake.hold("beat");
   function frame() {
     const elapsed = ((performance.now() - start) * bpm * plan.ppq) / 60000;
     const cue = LyricFlow.cue(plan, session, elapsed);

@@ -1,3 +1,31 @@
+// 音や拍が動いている間だけ画面を点けておく。使えない端末や断られたときは何もしない。
+const Awake = (() => {
+  const wants = new Set();
+  let lock = null, asking = false;
+  async function ask() {
+    if (lock || asking || !wants.size || document.hidden || !navigator.wakeLock) return;
+    asking = true;
+    try {
+      const got = await navigator.wakeLock.request("screen");
+      if (wants.size) {
+        lock = got;
+        got.addEventListener("release", () => { if (lock === got) lock = null; });
+      } else got.release().catch(() => {});
+    } catch { /* The screen follows the phone's own setting. */ }
+    asking = false;
+  }
+  document.addEventListener?.("visibilitychange", () => { void ask(); });
+  return {
+    hold(who) { wants.add(who); void ask(); },
+    free(who) {
+      if (!wants.delete(who) || wants.size || !lock) return;
+      const held = lock;
+      lock = null;
+      held.release().catch(() => {});
+    },
+  };
+})();
+
 /* Lyrics and references remain in the current private notebook.
    File objects and object URLs live only until this work is closed. */
 const Singing = (() => {
@@ -265,6 +293,7 @@ const Singing = (() => {
     const on = playing();
     $("ll-play").setAttribute("aria-label", on ? "止める" : "再生");
     $("ll-play").dataset.on = on ? "1" : "";
+    if (on) Awake.hold("song"); else Awake.free("song");
     if (on && frame === null) frame = requestAnimationFrame(follow);
     showTime();
   }
@@ -272,6 +301,8 @@ const Singing = (() => {
     const p = current();
     if (!p) return;
     if (!p.paused) { p.pause(); return; }
+    // iPhone：本人が再生を押したときだけ、消音スイッチに左右されない鳴らし方にする。
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* Ordinary playback. */ }
     p.play().catch(() => { if (current() === p) localStatus("再生できませんでした。もう一度押してください。"); });
   }
   function clearLoop() {

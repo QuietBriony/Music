@@ -673,7 +673,36 @@ const on = (t, id) => { t.elements[id].onclick(); return settle(); };
   assert.equal(rows().length, 1); assert.match(rows()[0].words, /低い音が好き/);
 }
 
-// 手持ちの曲：選んだだけでは鳴らない。押した時だけ鳴る。くり返しは印の所で戻る。
+// 画面を点けておくのは、鳴っている間と拍が動いている間だけ。断られても使えなくても、動きは変わらない。
+{
+  for (const mode of ["ok", "deny", "none"]) {
+    const t = tab(device([poem("a", "よるのはし\nかぜがふく")]));
+    let held = 0;
+    if (mode !== "none") t.context.navigator.wakeLock = { request: async () => {
+      if (mode === "deny") throw new Error("denied");
+      held += 1;
+      return { addEventListener() {}, release: async () => { held -= 1; } };
+    } };
+    t.context.performance = { now: () => 0 }; t.context.window.matchMedia = () => ({ matches: false });
+    t.elements["ll-flow-stage"].getBoundingClientRect = () => ({ top: 100, bottom: 300 }); t.context.window.innerHeight = 800;
+    t.open("a"); await on(t, "ll-open-singing"); await on(t, "ll-mode-beat");
+    assert.equal(held, 0, "Opening the page does not hold the screen");
+    await on(t, "ll-flow-play");
+    assert.equal(t.elements["ll-flow-play"].textContent, "止める");
+    assert.equal(held, mode === "ok" ? 1 : 0);
+    await on(t, "ll-back");
+    assert.equal(t.elements["ll-flow-play"].textContent, "拍に合わせて読む", "Leaving the page stops the beat");
+    assert.equal(held, 0, "and lets the screen sleep");
+    // すぐ止めたとき、あとから届いた許可も放す。
+    if (mode !== "ok") continue;
+    await on(t, "ll-open-singing");
+    t.elements["ll-flow-play"].onclick(); t.elements["ll-flow-play"].onclick();
+    await settle();
+    assert.equal(held, 0);
+  }
+}
+
+// 手持ちの曲：選んだだけでは鳴らない。押した時だけ鳴り、その間だけ画面を点けておく。くり返しは印の所で戻る。
 {
   const t = tab(device([poem("a", "あ")])), made = [];
   const make = t.context.document.createElement;
@@ -684,7 +713,8 @@ const on = (t, id) => { t.elements[id].onclick(); return settle(); };
     return el;
   };
   t.context.URL = class extends URL { static createObjectURL() { return "blob:dummy"; } static revokeObjectURL() {} };
-  let draw = null;
+  let held = 0, draw = null;
+  t.context.navigator.wakeLock = { request: async () => { held += 1; return { addEventListener() {}, release: async () => { held -= 1; } }; } };
   t.context.requestAnimationFrame = fn => { draw = fn; return 1; };
   t.open("a"); await on(t, "ll-open-singing");
   // 場所は 仮歌・伴奏・自分の歌 の順。最初の1曲は伴奏に入る。
@@ -692,20 +722,20 @@ const on = (t, id) => { t.elements[id].onclick(); return settle(); };
   picker.files = [{ name: "dummy.wav", type: "audio/wav", size: 9 }];
   picker.onchange(); await settle();
   const song = made[0];
-  assert.equal(song.paused, true, "Choosing a song must not start it");
+  assert.deepEqual([song.paused, held], [true, 0], "Choosing a song must not start it");
   await on(t, "ll-play");
-  assert.equal(song.paused, false);
+  assert.deepEqual([song.paused, held], [false, 1]);
   song.currentTime = 10; await on(t, "ll-mark-in");
   song.currentTime = 20; await on(t, "ll-mark-out");
   assert.equal(song.currentTime, 10);
   song.currentTime = 20.01; draw();
   assert.equal(song.currentTime, 10, "The loop returns on the next drawn frame");
   await on(t, "ll-play");
-  assert.equal(song.paused, true, "Pressing again stops it");
+  assert.deepEqual([song.paused, held], [true, 0], "Stopping lets the screen sleep");
   await on(t, "ll-play"); await on(t, "ll-back");
-  assert.equal(song.paused, true, "Leaving the page stops the song");
+  assert.deepEqual([song.paused, held], [true, 0], "Leaving the page stops the song");
   await on(t, "ll-open-singing");
   assert.equal(song.paused, true, "Coming back does not start it again");
 }
 
-console.log("Lyric Lab check passed: many drafts, move from v485, versions, two pages, sync, backup, full and damaged storage, first screen, typing, history, one step back, own songs");
+console.log("Lyric Lab check passed: many drafts, move from v485, versions, two pages, sync, backup, full and damaged storage, first screen, typing, history, one step back, waking");
