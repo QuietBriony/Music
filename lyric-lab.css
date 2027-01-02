@@ -155,7 +155,8 @@ input[type="checkbox"] { width: 22px; min-height: 22px; flex: none; margin: 1px 
 .ll-row-title, .ll-row-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ll-row-title { font-size: 1.0625rem; line-height: 1.5; }
 .ll-row-line { font-size: .875rem; line-height: 1.5; color: var(--muted); }
-.ll-row-side { flex: none; font-size: .8125rem; color: var(--muted); }
+.ll-row-side { flex: none; font-size: .8125rem; line-height: 1.6; color: var(--muted); text-align: right; }
+.ll-row-side span { display: block; }
 .ll-resume .ll-row-side { color: var(--green); font-size: .9375rem; }
 .ll-song-tag { color: var(--green); font-size: .875rem; }
 .ll-sync-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; font-size: .875rem; line-height: 1.5; color: var(--amber); }

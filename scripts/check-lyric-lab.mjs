@@ -1027,4 +1027,23 @@ assert.match(html, /音が出ないときは、iPhoneの消音スイッチを確
   assert.equal(tab(storage).run("state.library[0].settings.bpm"), "92");
 }
 
+// 一覧の1行：見出しを飛ばした最初の言葉。横には日付と、1つだけの印。
+{
+  const noted = { ...poem("b", "（1番）\nかわのおと"), title: "無題" };
+  noted.result.notes = [{ id: "n1", text: "ここは低く", createdAt: day(1) }];
+  const t = tab(device([poem("a", "【サビ】\n\nよるのはし"), noted, { ...poem("c", "（サビ）"), title: "無題" }]));
+  const rows = () => t.elements["ll-library-main"].children.map(el => el.children[0].children.map(part => part.textContent).join("|"));
+  const marks = () => t.elements["ll-library-main"].children.map(el => el.children[1].children.at(-1).textContent);
+  assert.deepEqual(rows(), ["題a|よるのはし", "かわのおと", "（サビ）"], "A heading stands in only when there is nothing else");
+  assert.equal(marks()[1], "ひとこと1");
+  t.edit("b", "かわのおと ひかる"); await on(t, "ll-back");
+  assert.equal(marks()[1], "書きかけ", "What is unfinished comes first");
+  // 「無題」を押すと、題の欄から直せる。題のある詩では、何も起きない。
+  const at = []; for (const id of ["ll-title", "ll-view-final"]) t.elements[id].focus = () => at.push(id);
+  t.open("c"); await on(t, "ll-work-title");
+  assert.deepEqual([at, t.run("state.view")], [["ll-title"], "write"]);
+  await on(t, "ll-back"); t.open("a"); await on(t, "ll-work-title");
+  assert.deepEqual([at.length, t.run("state.view")], [1, "read"]);
+}
+
 console.log("Lyric Lab check passed: many drafts, move from v485, late words from an old page, versions, settled conflicts, two pages, sync, backup, full and damaged storage, first screen, typing, history, one step back, waking");

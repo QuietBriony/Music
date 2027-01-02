@@ -1538,6 +1538,8 @@ function node(tag, text, className) {
   return el;
 }
 const firstLine = text => String(text || "").split(/\r?\n/).find(line => line.trim())?.trim().slice(0, 80) || "";
+// 一覧に出す言葉。「（1番）」のような見出しは飛ばす。
+const firstWords = text => String(text || "").split(/\r?\n/).filter(line => !NB.heading(line)).map(firstLine).find(Boolean) || firstLine(text);
 const isMemo = item => Boolean(item.result?.listeningRoute);
 function dayLabel(value) {
   const date = new Date(value);
@@ -1552,12 +1554,14 @@ function row(title, line, side, open) {
   text.append(name);
   if (line) text.append(node("span", line, "ll-row-line"));
   button.append(text);
-  if (side) button.append(node("span", side, "ll-row-side"));
+  const about = node("span", null, "ll-row-side");
+  about.append(...[side].flat().filter(Boolean).map(words => node("span", words)));
+  if (about.children.length) button.append(about);
   return { button, name };
 }
 function draftButton({ key, draft }) {
   const { scenery, gestureLine, question } = draft.settings || {};
-  const words = [draft.note, draft.text, scenery, gestureLine, question, draft.sound, draft.seed].map(firstLine).filter(Boolean);
+  const words = [draft.note, draft.text, scenery, gestureLine, question, draft.sound, draft.seed].map(firstWords).filter(Boolean);
   const title = firstLine(draft.title) || words[0] || "無題";
   const { button } = row(title, words.find(text => text !== title), "続き", () => resumeWorkspace(key));
   button.className += " ll-resume";
@@ -1583,10 +1587,12 @@ function renderLibrary() {
   $("ll-library-main-count").textContent = poems.length ? `${items.length}篇` : "";
   if (!items.length && poems.length) root.append(node("p", q ? "その言葉は、まだ見つかりません。" : "ここに入る詩は、まだありません。", "ll-help"));
   for (const item of items) {
-    const line = isMemo(item) ? firstLine(item.result.notes?.at(-1)?.text) : firstLine(NB.body(item));
+    const memo = isMemo(item), notes = item.result?.notes || [];
+    const line = memo ? firstLine(notes.at(-1)?.text) : firstWords(NB.body(item));
     const untitled = !item.title || item.title === "無題";
     const { button, name } = row(untitled ? line || "無題" : item.title, untitled ? "" : line,
-      dayLabel(item.updatedAt) + (state.conflicts[item.id] ? "　要確認" : writing.has(item.id) ? "　書きかけ" : ""), () => loadDraftFromLibrary(item.id));
+      [dayLabel(item.updatedAt), state.conflicts[item.id] ? "要確認" : writing.has(item.id) ? "書きかけ" : notes.length && !memo ? `ひとこと${notes.length}` : ""],
+      () => loadDraftFromLibrary(item.id));
     Singing.addBadge(name, item);
     button.dataset.work = item.id;
     root.append(button);
@@ -2583,8 +2589,8 @@ function readingPlace() {
     return spot && poem.contains(spot.startContainer) ? spot.startOffset : null;
   } catch { return null; }
 }
-function startEditing() {
-  const place = readingPlace();
+function startEditing(onTitle = false) {
+  const place = onTitle ? null : readingPlace();
   saveDraft();
   syncNotebook();
   const latest = state.library.find(i => i.id === state.working.id);
@@ -2592,7 +2598,7 @@ function startEditing() {
   state.editing = true;
   saveDraft();
   renderWork(); showWork("write", { top: null });
-  const field = $("ll-view-final"), at = place ?? field.value.length;
+  const field = $(onTitle ? "ll-title" : "ll-view-final"), at = place ?? field.value.length;
   field.focus({ preventScroll: place !== null });
   field.setSelectionRange?.(at, at);
 }
@@ -2687,7 +2693,10 @@ function bindNotebook() {
       status("選んだ感想をコピーして、チャットに貼り付けてください。");
     }
   };
-  $("ll-edit").onclick = startEditing;
+  $("ll-edit").onclick = () => startEditing();
+  // 題のない詩は、「無題」を押すと題を書ける。
+  $("ll-work-title").onclick = () => { if ($("ll-work-title").className && !isMemo(state.working)) startEditing(true); };
+  $("ll-start-write").onclick = () => $("ll-view-final").focus();
   $("ll-cancel-edit").onclick = undoEditing;
   $("ll-save-final").onclick = saveFinal;
   $("ll-discard-draft").onclick = discardDraft;
