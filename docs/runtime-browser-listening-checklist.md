@@ -1,6 +1,6 @@
 # Runtime Browser Listening Checklist
 
-2027-01-02　共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49。ホーム画面のBand Roomを一度開いて1分待ち、機内モードにして開き直すと、[Band Room](../band-room.html)・[Listen](../listen.html)・[FM](../fm.html)が開くこと。再生中に更新が届いても音が止まらず、案内は画面の下に1行だけ出ること。
+2027-01-02　共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49。ホーム画面のBand Roomを一度開いて1分待ち、機内モードにして開き直すと、[Band Room](../band-room.html)・[Listen](../listen.html)・[FM](../fm.html)が開くこと。再生中に更新が届いても音が止まらず、案内は画面の下に1行だけ出ること。[Lyric Lab](../lyric-lab.html)は、最初の欄に一行打って閉じ、開き直すと「書きかけ」に残っていること。「歌う」で手持ちの曲を流し、消音スイッチが入っている時は鳴らないこと。
 
 2026-12-31　共通PWA hazama-fm-v485、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=48。[カラオケ](../band-room.html?mode=karaoke)の「新ネタも聴かせて！」で曲名を選び、01「いいねのうた（満ち潮）」と07「生ベースに返す｜小石」が無音で開くこと。案内からカラオケに戻れること。手元の検討盤には案内を出しません。
 
