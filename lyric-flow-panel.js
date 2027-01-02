@@ -91,6 +91,25 @@ function flowSheet(item) {
     .filter(Boolean)
     .join("\n\n");
 }
+// 速さ：曲づくりの設定のBPMと同じ値。動いている拍は止めずに、速さだけ変える。
+let tempoTimer = null;
+function stepTempo(by) {
+  $("ll-bpm").value = String(Math.max(30, Math.min(300, Math.round(flowTempo()) + by)));
+  markDirty();
+  if (flowFrame === null) drawFlow();
+  else $("ll-tempo").textContent = $("ll-bpm").value;
+  clearTimeout(tempoTimer);
+  tempoTimer = setTimeout(keepTempo, 1200);
+}
+// 押し終わったら、詩と一緒に残す。拍が動いている間は、止まるまで待つ。
+async function keepTempo() {
+  clearTimeout(tempoTimer);
+  tempoTimer = null;
+  const item = state.working;
+  if (!item || String(item.settings?.bpm ?? "") === $("ll-bpm").value || !state.library.some((i) => i.id === item.id)) return;
+  if (flowFrame !== null || state.busy) tempoTimer = setTimeout(keepTempo, 1200);
+  else await commitItem(NB.clone(item), "速さを残しました");
+}
 let flowFrame = null;
 // 帯の上を動く線と、今読む言葉。drawFlow が行ごとに用意する。
 let flowRows = [];
@@ -137,6 +156,7 @@ function matchesRehearsal(recording, trial, bpm, meter) {
 }
 function drawFlow() {
   $("ll-studio-message").textContent = "";
+  $("ll-tempo").textContent = String(flowTempo());
   stopFlowPreview();
   const view = $("ll-flow-grid"),
     echoes = $("ll-flow-rhymes"),
@@ -175,15 +195,7 @@ function drawFlow() {
     hint.textContent = unknown
       ? "漢字や英語は仮の長さです。「読み方を変える」でひらがなを入れると、ぴったり合います。"
       : "";
-    const [count, unit] = p.meter.split("/").map(Number);
-    $("ll-flow-session").textContent =
-      "速さ " +
-      flowTempo() +
-      "・" +
-      unit +
-      "分の" +
-      count +
-      "拍子。縦の線が拍、帯が声を出す所です。速さは「その他」→「曲づくりの細かい設定」のBPMで変えられます。";
+    const count = Number(p.meter.split("/")[0]);
     for (let i = 0; i < count; i++) $("ll-flow-beats").append(node("i"));
     const beat = p.ppq,
       offset = Math.min(0, p.notes[0].tick);
@@ -255,11 +267,15 @@ function renderFlow(item) {
   stopFlowPreview();
   const lines = flowLines(item);
   if (!lines.length || item.result?.listeningRoute) return;
-  const firstSaved = flowTakes(item).find((t) => samePassage(t, lines));
-  const current = Math.min(state.flowAt ?? firstSaved?.at ?? 0, lines.length - 1);
+  const takes = flowTakes(item);
+  const firstSaved = takes.find((t) => samePassage(t, lines));
+  const firstWords = Math.max(0, lines.findIndex((s) => !NB.heading(s)));
+  const current = Math.min(state.flowAt ?? firstSaved?.at ?? firstWords, lines.length - 1);
   const select = $("ll-flow-line");
   select.replaceChildren();
   lines.forEach((s, i) => {
+    // 「（1番）」のような見出しからは読み始めない。前に選んで残した行だけは出す。
+    if (NB.heading(s) && i !== current && !takes.some((t) => t.at === i)) return;
     const option = node("option", `${i + 1}　${s}`);
     option.value = String(i);
     select.append(option);
@@ -329,16 +345,18 @@ function previewFlow() {
   if (flowFrame !== null) return stopFlowPreview();
   const plan = flowScore(),
     session = LyricFlow.rehearsal(plan, $("ll-flow-mode").value === "exchange"),
-    bpm = flowTempo(),
     unit = plan.meter.endsWith("/8") ? plan.ppq / 2 : plan.ppq,
-    still = window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    start = performance.now();
+    still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let elapsed = 0,
+    last = performance.now();
   $("ll-flow-play").textContent = "止める";
   const stage = $("ll-flow-stage");
   stage.dataset.on = "1";
   Awake.hold("beat");
   function frame() {
-    const elapsed = ((performance.now() - start) * bpm * plan.ppq) / 60000;
+    const now = performance.now();
+    elapsed += ((now - last) * flowTempo() * plan.ppq) / 60000;
+    last = now;
     const cue = LyricFlow.cue(plan, session, elapsed);
     if (!cue) return stopFlowPreview();
     $("ll-flow-cue").textContent = [cue.turn, cue.text].filter(Boolean).join("　·　");

@@ -969,12 +969,62 @@ assert.match(html, /音が出ないときは、iPhoneの消音スイッチを確
   assert.equal(song.currentTime, 10);
   song.currentTime = 20.01; draw();
   assert.equal(song.currentTime, 10, "The loop returns on the next drawn frame");
+  // もう一度押しても、決めた終わりは消えない。頭へ戻るだけ。決め直しは「やめる」から。
+  song.currentTime = 15; await on(t, "ll-mark-in");
+  assert.equal(song.currentTime, 10);
+  song.currentTime = 15; await on(t, "ll-mark-out");
+  assert.deepEqual([t.elements["ll-mark-in"].textContent, t.elements["ll-mark-out"].textContent], ["0:10 から", "0:20 まで"]);
+  await on(t, "ll-clear-loop"); song.currentTime = 30; await on(t, "ll-mark-in");
+  assert.equal(t.elements["ll-mark-in"].textContent, "0:30 から");
   await on(t, "ll-play");
   assert.deepEqual([song.paused, held], [true, 0], "Stopping lets the screen sleep");
   await on(t, "ll-play"); await on(t, "ll-back");
   assert.deepEqual([song.paused, held], [true, 0], "Leaving the page stops the song");
   await on(t, "ll-open-singing");
   assert.equal(song.paused, true, "Coming back does not start it again");
+  // 今どの曲かは、流しても止めても見えている。替えるのも同じ所から。
+  const name = () => t.elements["ll-song-name"].textContent;
+  assert.equal(name(), "dummy.wav");
+  let asked = 0; picker.click = () => { asked += 1; };
+  await on(t, "ll-change-song");
+  assert.equal(asked, 1);
+  picker.files = [{ name: "other.wav", type: "audio/wav", size: 9 }]; picker.onchange(); await settle();
+  assert.equal(name(), "other.wav");
+  assert.equal(made[1].paused, true, "Changing the song does not start it");
+  const [, own, , , voice, input] = t.elements["ll-local-slots"].children;
+  assert.deepEqual([t.elements["ll-local-slots"].children[0].textContent, voice.textContent], ["お手本の歌を足す", "自分の録音を足す"]);
+  assert.ok(own);
+  input.files = [{ name: "voice.wav", type: "audio/wav", size: 9 }]; input.onchange(); await settle();
+  assert.equal(name(), "自分の歌　voice.wav");
+  made[2].onerror();
+  assert.equal(name(), "other.wav", "A song that cannot be read leaves the other one in place");
+}
+
+// 拍の速さは、その画面で変わる。動いている拍は止めない。止めたあと、曲づくりの設定と同じ所に残る。
+{
+  const storage = device([poem("a", "（1番）\nよるのはし\nかぜがふく\n（サビ）\nひかる")]), t = tab(storage);
+  let clock = 0, draw = null;
+  Object.assign(t.context, { performance: { now: () => clock }, requestAnimationFrame: fn => { draw = fn; return 1; } });
+  t.context.window.matchMedia = () => ({ matches: false }); t.context.window.innerHeight = 800;
+  t.elements["ll-flow-stage"].getBoundingClientRect = () => ({ top: 100, bottom: 300 });
+  t.open("a"); await on(t, "ll-open-singing"); await on(t, "ll-mode-beat");
+  assert.deepEqual(t.elements["ll-flow-line"].children.map(el => el.textContent), ["2　よるのはし", "3　かぜがふく", "5　ひかる"], "Headings are not lines to read");
+  assert.equal(t.elements["ll-flow-line"].value, "1");
+  await on(t, "ll-flow-play");
+  await on(t, "ll-faster"); await on(t, "ll-faster");
+  assert.equal(t.elements["ll-flow-play"].textContent, "止める", "Changing the speed does not stop the beat");
+  assert.equal(t.elements["ll-tempo"].textContent, "92");
+  // 1小節（4拍）ぶん進む時間が、新しい速さになっている。
+  const beat = () => t.elements["ll-flow-beats"].children.findIndex(dot => dot.dataset.on === "1");
+  clock = 60000 / 92 * 1.01; draw(); assert.equal(beat(), 1);
+  clock = 60000 / 92 * 3.01; draw(); assert.equal(beat(), 3);
+  assert.equal(stored(storage).library[0].settings.bpm, undefined);
+  await on(t, "ll-flow-play"); await on(t, "ll-back");
+  assert.equal(stored(storage).library[0].settings.bpm, "92");
+  assert.equal(entries(storage).length, 0, "Nothing is left as an unfinished poem");
+  assert.equal(t.run("state.view"), "read");
+  assert.equal(stored(storage).library[0].result.revisions.length, 0);
+  assert.equal(tab(storage).run("state.library[0].settings.bpm"), "92");
 }
 
 console.log("Lyric Lab check passed: many drafts, move from v485, late words from an old page, versions, settled conflicts, two pages, sync, backup, full and damaged storage, first screen, typing, history, one step back, waking");

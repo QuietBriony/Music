@@ -199,7 +199,7 @@
           <div id="ll-flow-beats" aria-hidden="true"></div>
           <div id="ll-flow-grid"></div>
         </div>
-        <p id="ll-flow-session" class="ll-help"></p>
+        <p class="ll-help">縦の線が拍、帯が声を出す所です。</p>
         <p id="ll-flow-hint" class="ll-help"></p>
         <div id="ll-flow-saved" class="ll-buttons"></div>
         <div class="ll-buttons"><a id="ll-flow-practice-link" class="ll-link" target="_blank" rel="noopener noreferrer" hidden>声入り → 伴奏で練習する ↗</a><a id="ll-flow-study" class="ll-link" target="_blank" rel="noopener noreferrer" hidden>この二行の読み方を聴き比べる ↗</a></div>
@@ -394,8 +394,10 @@
   </form>
   <div id="ll-player" class="ll-dock" hidden>
     <p id="ll-local-message" class="ll-dock-note"></p>
-    <button id="ll-pick-song" type="button" class="primary ll-wide">曲を選ぶ（この端末のファイル）</button>
+    <button id="ll-pick-song" type="button" class="primary ll-wide">曲を選ぶ</button>
+    <p id="ll-pick-help" class="ll-dock-note">「ファイル」に入っている曲を選べます。画面を閉じたら、選び直しです。</p>
     <div id="ll-listening" hidden>
+      <div class="ll-now"><p id="ll-song-name"></p><button id="ll-change-song" type="button" class="ll-quiet">曲を替える</button></div>
       <div class="ll-transport">
         <button id="ll-play" type="button" class="primary" aria-label="再生"><span aria-hidden="true">▶</span></button>
         <div class="ll-seek"><input id="ll-seek" type="range" min="0" max="1" step="any" value="0" aria-label="曲の位置" /><span id="ll-clock">0:00</span></div>
@@ -411,7 +413,14 @@
     </div>
     <div id="ll-local-audio" hidden></div>
   </div>
-  <div id="ll-flow-dock" class="ll-dock" hidden><button type="button" id="ll-flow-play" class="primary ll-wide">拍に合わせて読む</button></div>
+  <div id="ll-flow-dock" class="ll-dock" hidden>
+    <div class="ll-tempo" role="group" aria-label="速さ">
+      <button id="ll-slower" type="button">− 遅く</button>
+      <p>速さ <output id="ll-tempo">84</output></p>
+      <button id="ll-faster" type="button">速く ＋</button>
+    </div>
+    <button type="button" id="ll-flow-play" class="primary ll-wide">拍に合わせて読む</button>
+  </div>
 </div>
 </div>
 

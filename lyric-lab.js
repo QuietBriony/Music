@@ -2021,6 +2021,7 @@ function showWork(view = state.editing ? "write" : "read", { top = 0 } = {}) {
   // 押した物が見えなくなっても、読み上げとキーボードは今の場所から続く。
   const place = { sing: "ll-sing-title", more: "ll-more-title", read: { sing: "ll-open-singing", more: "ll-open-more" }[from] || "ll-work-title" }[view];
   if (place) $(place).focus({ preventScroll: true });
+  if (from === "sing") void keepTempo();
 }
 function openNote() {
   state.noteOpen = true; showFoot();
@@ -2648,6 +2649,8 @@ function bindNotebook() {
     if (state.working && canSing(state.working)) drawFlow();
   });
   $("ll-flow-play").onclick = () => { Singing.pause(); previewFlow(); };
+  $("ll-slower").onclick = () => stepTempo(-4);
+  $("ll-faster").onclick = () => stepTempo(4);
   $("ll-flow-save").onclick = keepFlow;
   $("ll-flow-midi").onclick = exportFlowMidi;
   document.addEventListener?.("visibilitychange", () => { if (document.hidden) { saveDraft(); stopFlowPreview(); } else lookAgain(true); });

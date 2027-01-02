@@ -313,6 +313,14 @@ input[type="range"] { padding: 0; }
 .ll-note-write button, .ll-note-top button { flex: none; }
 .ll-dock-note { font-size: .8125rem; line-height: 1.5; color: var(--muted); margin-bottom: 8px; overflow-wrap: anywhere; }
 .ll-dock-note:empty { display: none; }
+.ll-now { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.ll-now p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9375rem; }
+.ll-now button { flex: none; margin-right: -8px; }
+#ll-pick-help { margin: 8px 0 0; }
+.ll-tempo { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.ll-tempo p { font-size: .9375rem; color: var(--muted); white-space: nowrap; }
+.ll-tempo output { margin-left: 4px; font-size: 1.25rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ll-tempo button { flex: 1 1 0; min-width: 0; padding-inline: 8px; white-space: nowrap; }
 .ll-transport { display: flex; align-items: center; gap: 14px; }
 #ll-play { flex: none; width: 60px; height: 60px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
 #ll-play span { font-size: 0; width: 0; height: 0; border: solid transparent; border-width: 11px 0 11px 18px; border-left-color: #172113; margin-left: 5px; }
@@ -322,8 +330,8 @@ input[type="range"] { padding: 0; }
   -webkit-appearance: none;
   appearance: none;
   display: block;
-  height: 36px;
-  min-height: 36px;
+  height: 44px;
+  min-height: 44px;
   border: 0;
   border-radius: 0;
   background: linear-gradient(to right, transparent var(--from, 0%), #56693f var(--from, 0%) var(--to, 0%), transparent var(--to, 0%)) center / 100% 18px no-repeat;
@@ -373,7 +381,12 @@ dialog .ll-steps { margin: 16px 0 22px; }
 @media (max-height: 480px) {
   .ll-top { min-height: 46px; }
   .ll-head { min-height: 3.5rem; }
+  /* 歌っている間は、上の選び方をしまって歌詞を1行でも多く見せる */
+  #ll-singing[data-playing="1"] .ll-modes, #ll-singing:has(#ll-flow-stage[data-on="1"]) .ll-modes { display: none; }
   #ll-listening { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+  .ll-now { flex: 1 1 200px; }
+  #ll-flow-dock:not([hidden]) { display: flex; align-items: center; gap: 12px; }
+  #ll-flow-dock > * { flex: 1; margin: 0; }
   .ll-transport { flex: 1 1 300px; }
   #ll-play { width: 48px; height: 48px; }
   .ll-loop, .ll-slots { margin-top: 0; }

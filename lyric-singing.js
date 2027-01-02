@@ -255,12 +255,20 @@ const Singing = (() => {
   }
 
   // Only blob URLs chosen here reach a media element. Reference links never autoplay.
-  const files = new Map(), players = new Map(), buttons = new Map();
+  const files = new Map(), players = new Map(), buttons = new Map(), names = new Map();
+  const adding = { guide: "お手本の歌を足す", backing: "伴奏を足す", me: "自分の録音を足す" };
   let owner = "", selected = "", mark = null, end = null, frame = null;
   const current = () => players.get(selected);
   const playing = () => { const p = current(); return Boolean(p && !p.paused && !p.ended); };
   const clockOf = s => Number.isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "–:––";
   function localStatus(text) { $("ll-local-message").textContent = text; }
+  // 今どの曲か、いつも見せる。2つ以上あるときは、どれを聴いているかも。
+  function showPlayer() {
+    const some = players.size > 0;
+    $("ll-listening").hidden = !some;
+    $("ll-pick-song").hidden = $("ll-pick-help").hidden = some;
+    $("ll-song-name").textContent = selected ? (players.size > 1 ? roles[selected] + "　" : "") + names.get(selected) : "";
+  }
   function pause() {
     for (const p of players.values()) if (!p.paused) p.pause();
   }
@@ -292,7 +300,7 @@ const Singing = (() => {
   function refresh() {
     const on = playing();
     $("ll-play").setAttribute("aria-label", on ? "止める" : "再生");
-    $("ll-play").dataset.on = on ? "1" : "";
+    $("ll-play").dataset.on = $("ll-singing").dataset.playing = on ? "1" : "";
     if (on) Awake.hold("song"); else Awake.free("song");
     if (on && frame === null) frame = requestAnimationFrame(follow);
     showTime();
@@ -328,8 +336,7 @@ const Singing = (() => {
     $("ll-local-slots").replaceChildren();
     showSlots(false);
     $("ll-lyric-window").textContent = "";
-    $("ll-listening").hidden = true;
-    $("ll-pick-song").hidden = false;
+    showPlayer();
     $("ll-link-take").open = false;
     refresh();
   }
@@ -340,8 +347,7 @@ const Singing = (() => {
     pause();
     selected = role;
     for (const [key, btn] of buttons) pressed(btn, key === role);
-    $("ll-listening").hidden = false;
-    $("ll-pick-song").hidden = true;
+    showPlayer();
     const seek = () => {
       if (selected !== role || players.get(role) !== next) return;
       const short = Number.isFinite(next.duration) && time >= next.duration;
@@ -388,12 +394,10 @@ const Singing = (() => {
       if (players.get(role) !== p) return;
       release(role);
       const b = buttons.get(role);
-      b.textContent = "＋ " + roles[role]; pressed(b, false);
-      if (selected === role) {
-        selected = ""; clearLoop();
-        $("ll-listening").hidden = !players.size;
-        $("ll-pick-song").hidden = players.size > 0;
-      }
+      b.textContent = adding[role]; pressed(b, false);
+      const rest = [...players.keys()][0];
+      if (selected === role) { selected = ""; clearLoop(); if (rest) select(rest); }
+      showPlayer();
       localStatus("この曲は再生できませんでした。別のファイルを選んでください。");
       refresh();
     };
@@ -401,7 +405,8 @@ const Singing = (() => {
     p.src = files.get(role);
     $("ll-local-audio").append(p);
     buttons.get(role).textContent = roles[role];
-    localStatus(file.name.slice(0, 60));
+    names.set(role, file.name.slice(0, 60));
+    localStatus("");
     select(role);
   }
   // 最初の1曲は伴奏の場所に入る。仮歌や自分の録音を足すと、同じ位置のまま切り替えられる。
@@ -413,11 +418,11 @@ const Singing = (() => {
       const input = node("input"); input.type = "file"; input.hidden = true;
       input.accept = "audio/*,.mp3,.wav,.m4a";
       input.onchange = () => { openFile(role, input.files?.[0]); input.value = ""; };
-      const b = makeButton("＋ " + roles[role], () => players.has(role) ? select(role) : input.click());
+      const b = makeButton(adding[role], () => players.has(role) ? select(role) : input.click());
       pressed(b, false);
       box.append(b, input); buttons.set(role, b); pickers.set(role, input);
     }
-    box.append(makeButton("選び直す", () => pickers.get(selected)?.click(), "ll-quiet"));
+    $("ll-change-song").onclick = () => pickers.get(selected || "backing").click();
     $("ll-pick-song").onclick = () => pickers.get("backing").click();
   }
   function setMode(mode) {
@@ -472,6 +477,8 @@ const Singing = (() => {
     $("ll-more-takes").onclick = () => showSlots($("ll-local-slots").hidden);
     $("ll-mark-in").onclick = () => {
       const p = current(); if (!p) return;
+      // 決まっているくり返しは変えず、頭へ戻る。決め直すときは「やめる」から。
+      if (end !== null) { p.currentTime = mark; showTime(); return; }
       clearLoop(); mark = p.currentTime;
       $("ll-mark-in").textContent = clockOf(mark) + " から";
       $("ll-clear-loop").hidden = false;
@@ -480,6 +487,7 @@ const Singing = (() => {
     };
     $("ll-mark-out").onclick = () => {
       const p = current(); if (!p) return;
+      if (end !== null) { localStatus("くり返す所を変えるときは、「やめる」を押してから決めます。"); return; }
       if (mark === null || p.currentTime < mark + .5) {
         localStatus("先に「ここから」を押し、少し進んでから「ここまで」を押してください。"); return;
       }

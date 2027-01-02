@@ -2,6 +2,8 @@
 (function (root) {
   const clone = value => JSON.parse(JSON.stringify(value));
   const body = item => item?.result?.final || item?.result?.draft || item?.seed || "";
+  // 「（1番）」「【サビ】」のような、歌わない見出しの行。
+  const heading = line => /^[（(［[【〔<＜]\s*[^）)\]］】〕>＞]*([0-9０-９一二三四五六]番|サビ|メロ|前奏|間奏|後奏|くり返し|繰り返し|verse|chorus|bridge|hook|intro|outro|pre-?chorus)[^）)\]］】〕>＞]*[）)\]］】〕>＞]$/i.test(String(line).trim());
   const validItem = item => Boolean(item) && typeof item === "object" && typeof item.id === "string"
     && (!item.result || (typeof item.result === "object" && !Array.isArray(item.result)
       && [item.result.notes, item.result.revisions].every(list => list == null || (Array.isArray(list) && list.every(n => n && typeof n.text === "string")))));
@@ -124,5 +126,5 @@
       .map(item => ({item,notes:item.result.notes.filter(note => !onlyWaiting || waiting(note))}))
       .filter(row => row.notes.length);
   }
-  root.LyricNotebook = { clone, body, validItem, checkpoint, mergeCloud, fork, listeningKinds, listeningKind, actionable, waiting, bandBookmark, listeningQueue };
+  root.LyricNotebook = { clone, body, heading, validItem, checkpoint, mergeCloud, fork, listeningKinds, listeningKind, actionable, waiting, bandBookmark, listeningQueue };
 })(globalThis);
