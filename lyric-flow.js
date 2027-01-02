@@ -2,9 +2,9 @@
 (function (root) {
   const ppq = 96;
   const styles = {
-    pocket: "溜めて返す",
-    pickup: "先に入って渡す",
-    cut: "詰めて一拍抜く",
+    pocket: "少し待って入る",
+    pickup: "半拍早く入る",
+    cut: "最後の一拍をあける",
   };
   const vowelRows = [
     "あかさたなはまやらわがざだばぱぁゃゎ",
@@ -198,14 +198,16 @@
     const answer = elapsed >= session.passTicks;
     const tick = (elapsed % session.passTicks) - plan.bar;
     const first = plan.notes[0];
-    const turn = answer ? "自分の番" : session.ticks > session.passTicks ? "ガイド" : "";
+    const turn = answer ? "自分の番" : session.ticks > session.passTicks ? "お手本" : "";
     if (tick < first.tick)
-      return { turn, text: "入りまで　" + Math.ceil((first.tick - tick) / plan.ppq) + "拍" };
-    if (plan.breaths.some((b) => b.from <= tick && tick < b.to)) return { turn, text: "吸う" };
+      return { turn, tick, text: "入りまで　" + Math.ceil((first.tick - tick) / plan.ppq) + "拍" };
+    if (plan.breaths.some((b) => b.from <= tick && tick < b.to)) return { turn, tick, text: "吸う" };
     const n = plan.notes.find((n) => n.tick <= tick && tick < n.tick + n.length);
-    if (!n) return { turn, text: "間" };
-    const word = plan.lines[n.line][n.phrase].label;
-    return { turn, text: answer ? word : word + "　" + n.mora };
+    if (!n) return { turn, tick, text: "間" };
+    const word = plan.lines[n.line][n.phrase];
+    // 読みがなが分からない言葉では、仮の一文字は見せない。
+    const reading = !answer && word.units.every((u) => u.known) ? "　" + n.mora : "";
+    return { turn, tick, line: n.line, phrase: n.phrase, text: word.label + reading };
   }
   function midi(plan, bpm, exchange = false) {
     bpm = Math.max(30, Math.min(300, Number(bpm) || 84));

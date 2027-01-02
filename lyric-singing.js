@@ -1,3 +1,31 @@
+// 音や拍が動いている間だけ画面を点けておく。使えない端末や断られたときは何もしない。
+const Awake = (() => {
+  const wants = new Set();
+  let lock = null, asking = false;
+  async function ask() {
+    if (lock || asking || !wants.size || document.hidden || !navigator.wakeLock) return;
+    asking = true;
+    try {
+      const got = await navigator.wakeLock.request("screen");
+      if (wants.size) {
+        lock = got;
+        got.addEventListener("release", () => { if (lock === got) lock = null; });
+      } else got.release().catch(() => {});
+    } catch { /* The screen follows the phone's own setting. */ }
+    asking = false;
+  }
+  document.addEventListener?.("visibilitychange", () => { void ask(); });
+  return {
+    hold(who) { wants.add(who); void ask(); },
+    free(who) {
+      if (!wants.delete(who) || wants.size || !lock) return;
+      const held = lock;
+      lock = null;
+      held.release().catch(() => {});
+    },
+  };
+})();
+
 /* Lyrics and references remain in the current private notebook.
    File objects and object URLs live only until this work is closed. */
 const Singing = (() => {
@@ -81,19 +109,19 @@ const Singing = (() => {
     const text = NB.body(item), url = https(draft.url);
     if (!url) throw new Error("https で始まるリンクを確認してください。");
     if (!text.trim() || item.result?.listeningRoute || !Object.hasOwn(roles, draft.role) ||
-        !Object.hasOwn(kinds, draft.kind)) throw new Error("作品の本文と音源の種類を確認してください。");
+        !Object.hasOwn(kinds, draft.kind)) throw new Error("本文と音源の種類を確認してください。");
     const next = NB.clone(item);
     next.result ||= {};
-    if (next.result.singing != null && !collection(next)) throw new Error("この作品の歌の記録を読み込めません。");
+    if (next.result.singing != null && !collection(next)) throw new Error("この詩の音源の記録を読み込めません。");
     const set = next.result.singing ||= { version: 1, links: [], pages: [] };
     const duplicate = set.links.find(x => https(x?.url) === url);
-    if (duplicate) throw new Error("この音源はすでに残しています。");
+    if (duplicate) throw new Error("この音源はすでにつないでいます。");
     set.kind = draft.kind;
     let page = set.pages.indexOf(text);
     if (page === -1) page = set.pages.push(text) - 1;
     set.links.unshift({ role: draft.role, name: clean(draft.name).slice(0, 72), url, page });
     if (new Blob([JSON.stringify([next.settings, next.result])]).size > 240000)
-      throw new Error("履歴が大きくなりました。先にバックアップを取り、新しい作品に分けてください。");
+      throw new Error("前の形やリンクが多くなりました。先にバックアップを取り、新しい詩に分けてください。");
     return next;
   }
   function packet(item, trial, bpm, meter) {
@@ -103,7 +131,7 @@ const Singing = (() => {
         !samePassage(trial, flowLines(item)))
       throw new Error("本文から歌うところを選び直してください。");
     if (!Number.isFinite(bpm) || bpm < 30 || bpm > 300 || !Object.hasOwn(LyricFlow.styles, trial.style))
-      throw new Error("テンポと乗り方を確認してください。");
+      throw new Error("速さと言葉のはめ方を確認してください。");
     const p = LyricFlow.score(trial.texts, trial.readings, trial.style, meter, trial.breath);
     if (meter !== p.meter) throw new Error("拍子を確認してください。");
     if (p.lines.some(line => line.some(part => part.units.some(u => !u.known))))
@@ -114,7 +142,7 @@ const Singing = (() => {
       return !first || ["っ", "ー"].includes(first.mora);
     })) throw new Error("行のはじめの読みを確認してください。");
     if (voiced.some((n, i) => i && (n.tick - voiced[i - 1].tick) * 60 / (bpm * p.ppq) < .079))
-      throw new Error("音が近すぎます。テンポを下げるか、行を分けてください。");
+      throw new Error("音が近すぎます。速さを下げるか、行を分けてください。");
     // Use a strict field list. Do not carry links, notes, credentials or other drafts into a song.
     return {
       format: "lyric-lab-voice", version: 1, work: item.id, title: item.title,
@@ -130,7 +158,7 @@ const Singing = (() => {
     a.download = name;
     a.href = url;
     a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
   }
   const makeButton = (label, action, css) => {
     const b = node("button", label, css);
@@ -143,18 +171,18 @@ const Singing = (() => {
     const root = $("ll-song-filter");
     const matching = new Set();
     const all = state.library.filter(item => {
-      const rows = songs(item);
+      const rows = isAway(item) ? [] : songs(item);
       if (band && rows.some(x => forBand(x.href, band))) matching.add(item);
       return rows.length > 0;
     });
     const hint = $("ll-band-hint");
     hint.hidden = !band;
-    if (band) hint.textContent = band.name + (matching.size ?
-      "　曲につないだ作品 " + matching.size + "篇" :
-      "　作品を開いて「歌う」→「音源のリンクを残す」からこの曲をつなげます。");
+    if (band) hint.textContent = "Band Roomの " + band.name + (matching.size ?
+      "　つないだ詩 " + matching.size + "篇" :
+      "　つないだ詩はまだありません。詩を開いて「歌う」→「録音や伴奏のリンクをつなぐ」でつなげます。");
     root.hidden = !all.length;
     root.replaceChildren();
-    const groups = { all: "すべて", singing: "音源あり" };
+    const groups = { all: "すべて", singing: "♪ 音源あり" };
     if (matching.size) groups.current = "この曲";
     for (const [id, label] of Object.entries(kinds)) {
       if (!["song", "both"].includes(id) && all.some(item => inGroup(item, id))) groups[id] = label;
@@ -171,12 +199,12 @@ const Singing = (() => {
     if (filter === "current") return matching.size ? items.filter(x => matching.has(x)) : items;
     return filter === "all" ? items : items.filter(x => all.includes(x) && (filter === "singing" || inGroup(x, filter)));
   }
-  function addBadge(card, item) {
-    const rows = songs(item);
-    if (rows.length) {
-      const list = [...new Set(rows.map(s => roles[s.role]))];
-      card.append(node("span", kinds[kind(item)] + "　" + list.join("・"), "ll-song-tag"));
-    }
+  function addBadge(title, item) {
+    if (!songs(item).length) return;
+    const tag = node("span", " ♪", "ll-song-tag");
+    tag.setAttribute("aria-label", "音源あり");
+    tag.setAttribute("role", "img");
+    title.append(tag);
   }
   let draft = null;
   const fields = { kind: "ll-song-kind", role: "ll-link-role", name: "ll-link-name", url: "ll-link-url" };
@@ -204,39 +232,84 @@ const Singing = (() => {
   function cancelDraft() {
     if (!state.working) return;
     draft = null; fill(state.working); message("");
-    const w = workspace();
-    // Do not discard another edit on the same page.
-    const item = state.working;
-    state.dirty = Boolean(w.note || w.noteLine || state.editing || Object.keys(state.flowEdits).length ||
-      w.sound !== (item.result?.soundNote || "") || w.audio !== (item.result?.audioUrl || "") ||
-      w.seed !== (item.seed || "") || Object.keys(w.settings).some(k => {
-        if (k === "title") return false;
-        const base = k === "sourceUrl" ? item.sourceUrl : (item.settings?.[k] ?? defaults[k]);
-        return String(w.settings[k] ?? "") !== String(base ?? "");
-      }));
-    persist(); renderSaved();
+    // Another edit on the same page stays in the draft.
+    markDirty();
   }
   async function saveLink(event) {
     event.preventDefault();
     if (!state.working || state.editing || state.busy) { message("同期が終わったら、もう一度押してください。"); return; }
     formChanged();
     try {
-      const next = add(state.working, draft);
+      const next = add(state.working, draft), entered = draft;
       draft = null;
-      const saved = await commitItem(next, "今の歌詞に音源をつなぎました");
+      const saved = await commitItem(next, "この詩に音源をつなぎました");
       if (state.working?.id !== next.id) return;
-      if (saved && !editing(next.id)) { $("ll-link-take").open = false; message("この歌詞にリンクを残しました。"); }
-      else if (saved) message("リンクを残しました。次の入力は書きかけです。");
+      if (!saved && state.otherTab) {
+        draft = entered; fill(state.working); markDirty();
+        message("別の画面に新しい形があります。画面の上の「こちらを別の詩として残す」で、入力ごと残せます。");
+      }
+      else if (saved && !editing(next.id)) { $("ll-link-take").open = false; message(""); window.scrollTo({ top: 0 }); }
+      else if (saved) message("リンクをつなぎました。次の入力は書きかけです。");
       else message("端末に保存できませんでした。画面を閉じずにバックアップを取ってください。");
     } catch (error) { message(error.message); }
   }
 
   // Only blob URLs chosen here reach a media element. Reference links never autoplay.
-  const files = new Map(), players = new Map(), buttons = new Map();
-  let owner = "", selected = "", mark = null, end = null;
+  const files = new Map(), players = new Map(), buttons = new Map(), names = new Map();
+  const voices = { guide: "お手本の歌", backing: "伴奏", me: "自分の録音" };
+  let owner = "", selected = "", mark = null, end = null, frame = null;
+  const current = () => players.get(selected);
+  const playing = () => { const p = current(); return Boolean(p && !p.paused && !p.ended); };
+  const clockOf = s => Number.isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "–:––";
   function localStatus(text) { $("ll-local-message").textContent = text; }
+  // 今どの曲か、いつも見せる。2つ以上あるときは、どれを聴いているかも。
+  function showPlayer() {
+    const some = players.size > 0;
+    $("ll-listening").hidden = !some;
+    $("ll-pick-song").hidden = $("ll-pick-help").hidden = some;
+    $("ll-song-name").textContent = selected ? (players.size > 1 ? voices[selected] + "　" : "") + names.get(selected) : "";
+  }
   function pause() {
     for (const p of players.values()) if (!p.paused) p.pause();
+  }
+  function showTime() {
+    const p = current(), seek = $("ll-seek"), length = p && Number.isFinite(p.duration) ? p.duration : 0;
+    const at = p?.currentTime || 0;
+    seek.disabled = !length;
+    seek.max = String(length || 1);
+    seek.value = String(at);
+    const clock = clockOf(at) + " / " + clockOf(length || NaN);
+    if ($("ll-clock").textContent !== clock) {
+      $("ll-clock").textContent = clock;
+      seek.setAttribute("aria-valuetext", clock);
+    }
+    const part = value => (length && value !== null ? 100 * Math.min(1, value / length) : 0) + "%";
+    seek.style.setProperty("--done", part(at));
+    seek.style.setProperty("--from", part(end === null ? null : mark));
+    seek.style.setProperty("--to", part(end));
+  }
+  // 再生中だけ動く。くり返しの終わりは、画面を描くたびに見る（timeupdate だけだと約0.2秒行き過ぎる）。
+  function follow() {
+    frame = null;
+    if (!playing()) return;
+    const p = current();
+    if (end !== null && p.currentTime >= end) p.currentTime = mark;
+    showTime();
+    frame = requestAnimationFrame(follow);
+  }
+  function refresh() {
+    const on = playing();
+    $("ll-play").setAttribute("aria-label", on ? "止める" : "再生");
+    $("ll-play").dataset.on = $("ll-singing").dataset.playing = on ? "1" : "";
+    if (on) Awake.hold("song"); else Awake.free("song");
+    if (on && frame === null) frame = requestAnimationFrame(follow);
+    showTime();
+  }
+  function playOrPause() {
+    const p = current();
+    if (!p) return;
+    if (!p.paused) { p.pause(); return; }
+    p.play().catch(() => { if (current() === p) localStatus("再生できませんでした。もう一度押してください。"); });
   }
   function clearLoop() {
     mark = end = null;
@@ -247,44 +320,48 @@ const Singing = (() => {
   function release(role) {
     const p = players.get(role);
     if (p) {
-      p.pause(); p.removeAttribute("src"); p.load(); p.remove();
       players.delete(role);
+      p.pause(); p.removeAttribute("src"); p.load(); p.remove();
     }
     if (files.has(role)) { URL.revokeObjectURL(files.get(role)); files.delete(role); }
+  }
+  function showSlots(open) {
+    $("ll-local-slots").hidden = !open;
+    $("ll-more-takes").setAttribute("aria-expanded", String(open));
   }
   function close() {
     for (const role of slots) release(role);
     owner = selected = "";
     buttons.clear(); clearLoop(); localStatus(""); message("");
     $("ll-local-slots").replaceChildren();
+    showSlots(false);
     $("ll-lyric-window").textContent = "";
-    $("ll-listening").hidden = true;
-    $("ll-local").open = $("ll-link-take").open = false;
-    $("ll-singing").hidden = true;
-    $("ll-open-singing").setAttribute("aria-expanded", "false");
+    showPlayer();
+    $("ll-link-take").open = false;
+    refresh();
   }
   function select(role) {
     const next = players.get(role);
     if (!next || selected === role) return;
-    const last = players.get(selected), play = last && !last.paused && !last.ended;
-    const time = last?.currentTime || 0;
+    const play = playing(), time = current()?.currentTime || 0;
     pause();
     selected = role;
-    for (const [key, el] of players) el.hidden = key !== role;
     for (const [key, btn] of buttons) pressed(btn, key === role);
-    $("ll-listening").hidden = false;
+    showPlayer();
     const seek = () => {
       if (selected !== role || players.get(role) !== next) return;
       const short = Number.isFinite(next.duration) && time >= next.duration;
       if (Number.isFinite(next.duration) && mark !== null && (mark >= next.duration || end > next.duration)) clearLoop();
       next.currentTime = short ? 0 : time;
-      localStatus(roles[role] + (short ? "は短いので、最初に戻りました。" : "を選びました。"));
+      if (short) localStatus(voices[role] + "は短いので、最初に戻りました。");
+      refresh();
     };
     if (next.readyState) seek();
     else next.addEventListener("loadedmetadata", seek, { once: true });
     if (play) next.play().catch(() => {
       if (selected === role && players.get(role) === next) localStatus("▶ で続きを再生してください。");
     });
+    refresh();
   }
   function openFile(role, file) {
     if (!file) return;
@@ -296,73 +373,80 @@ const Singing = (() => {
     release(role);
     const p = node("audio");
     players.set(role, p);
-    p.controls = true; p.preload = "metadata";
-    p.setAttribute("aria-label", roles[role]);
+    p.preload = "metadata";
     p.onplay = () => {
-      if (players.get(selected) !== p) { p.pause(); return; }
-      stopFlowPreview();
+      if (current() !== p) { p.pause(); return; }
+      stopFlowPreview(); localStatus(""); refresh();
     };
+    p.onpause = p.onseeked = p.ondurationchange = () => { if (current() === p) refresh(); };
     p.ontimeupdate = () => {
-      if (players.get(selected) === p && end !== null && p.currentTime >= end && !p.paused) p.currentTime = mark;
+      if (current() !== p) return;
+      if (end !== null && p.currentTime >= end && !p.paused) p.currentTime = mark;
+      if (frame === null) showTime();
     };
     p.onended = () => {
-      if (players.get(selected) !== p || end === null || document.hidden || $("ll-singing").hidden || !$("ll-local").open) return;
+      if (current() !== p) return;
+      if (end === null || document.hidden || $("ll-player").hidden) { refresh(); return; }
       p.currentTime = mark;
-      p.play().catch(() => { if (players.get(selected) === p) localStatus("▶ で反復を再開できます。"); });
+      p.play().catch(() => { if (current() === p) localStatus("▶ でくり返しを再開できます。"); });
     };
     p.onerror = () => {
-      if (players.get(role) === p) {
-        localStatus(roles[role] + "を再生できません。別のファイルを選んでください。");
-        release(role);
-        const b = buttons.get(role);
-        b.disabled = true; pressed(b, false);
-        if (selected === role) { selected = ""; clearLoop(); $("ll-listening").hidden = true; }
-      }
+      if (players.get(role) !== p) return;
+      release(role);
+      const b = buttons.get(role);
+      b.textContent = voices[role] + "を足す"; pressed(b, false);
+      const rest = [...players.keys()][0];
+      if (selected === role) { selected = ""; clearLoop(); if (rest) select(rest); }
+      showPlayer();
+      localStatus("この曲は再生できませんでした。別のファイルを選んでください。");
+      refresh();
     };
     files.set(role, URL.createObjectURL(file));
     p.src = files.get(role);
     $("ll-local-audio").append(p);
-    buttons.get(role).disabled = false;
+    buttons.get(role).textContent = voices[role];
+    names.set(role, file.name.slice(0, 60));
+    localStatus("");
     select(role);
   }
+  // 最初の1曲は伴奏の場所に入る。お手本の歌や自分の録音を足すと、同じ位置のまま切り替えられる。
   function setupFiles() {
     const box = $("ll-local-slots");
     box.replaceChildren();
+    const pickers = new Map();
     for (const role of slots) {
       const input = node("input"); input.type = "file"; input.hidden = true;
       input.accept = "audio/*,.mp3,.wav,.m4a";
       input.onchange = () => { openFile(role, input.files?.[0]); input.value = ""; };
-      const choose = makeButton("選ぶ", () => input.click());
-      choose.setAttribute("aria-label", roles[role] + "を選ぶ");
-      const b = makeButton(roles[role], () => select(role));
-      b.disabled = true; pressed(b, false);
-      const cell = node("div"); cell.append(b, choose, input);
-      box.append(cell); buttons.set(role, b);
+      const b = makeButton(voices[role] + "を足す", () => players.has(role) ? select(role) : input.click());
+      pressed(b, false);
+      box.append(b, input); buttons.set(role, b); pickers.set(role, input);
     }
+    $("ll-change-song").onclick = () => pickers.get(selected || "backing").click();
+    $("ll-pick-song").onclick = () => pickers.get("backing").click();
   }
-  function toggle(on) {
-    $("ll-singing").hidden = !on;
-    $("ll-open-singing").setAttribute("aria-expanded", String(on));
-    if (!on) pause();
+  function setMode(mode) {
+    state.singMode = mode;
+    const song = mode === "song";
+    pressed($("ll-mode-song"), song); pressed($("ll-mode-beat"), !song);
+    $("ll-sing-song").hidden = !song; $("ll-flow").hidden = song;
+    if (song) stopFlowPreview(); else pause();
+    showFoot();
   }
   function render(item) {
-    const button = $("ll-open-singing");
-    button.hidden = state.editing || !NB.body(item).trim() || Boolean(item.result?.listeningRoute);
     if (owner !== item.id) {
       close();
       if (draft && draft.id !== item.id) draft = null;
       owner = item.id;
-      if (editing(owner)) { toggle(true); $("ll-link-take").open = true; }
+      if (editing(owner)) $("ll-link-take").open = true;
     }
-    if (button.hidden) { toggle(false); return; }
+    if (!canSing(item)) return;
+    if (!buttons.size) setupFiles();
     if ($("ll-lyric-window").textContent !== NB.body(item)) $("ll-lyric-window").textContent = NB.body(item);
     const rows = songs(item);
-    button.textContent = rows.length ? "歌う　音源 " + rows.length : "歌う";
-    $("ll-sing-heading").textContent = ({ song: "自分で歌う", kids: "童謡を歌う", rock: "ロックを歌う",
-      rap: "ラップを練習する", both: "ロックとラップを歌い分ける" })[kind(item)];
-    $("ll-sing-hint").textContent = rows.length ? "リンクは別の画面で開きます。" : "仮歌を聴いて、伴奏で歌い、自分の録音を聴き返せます。";
     const links = $("ll-sing-links");
     links.replaceChildren();
+    links.hidden = !rows.length;
     for (const row of rows) {
       const box = node("div", null, "ll-recording");
       const a = node("a");
@@ -372,13 +456,11 @@ const Singing = (() => {
       box.append(a);
       if (row.text != null && row.text !== NB.body(item)) {
         const old = node("details");
-        old.append(node("summary", "録音時の歌詞を見る"), node("pre", row.text));
+        old.append(node("summary", "つないだ時の歌詞を見る"), node("pre", row.text));
         box.append(old);
       }
       links.append(box);
     }
-    if (rows.length) links.hidden = false;
-    else links.hidden = true;
     fill(item);
   }
   function bind() {
@@ -387,39 +469,41 @@ const Singing = (() => {
         const option = node("option", label); option.value = value; $(id).append(option);
       }
     }
-    $("ll-open-singing").onclick = () => {
-      toggle($("ll-singing").hidden);
-      if (!$("ll-singing").hidden && !buttons.size) setupFiles();
-    };
-    $("ll-local").ontoggle = () => {
-      if (!$("ll-local").open) pause();
-      else if (!buttons.size) setupFiles();
-    };
+    $("ll-open-singing").onclick = () => showWork("sing");
+    $("ll-mode-song").onclick = () => setMode("song");
+    $("ll-mode-beat").onclick = () => setMode("beat");
+    $("ll-play").onclick = playOrPause;
+    $("ll-seek").oninput = () => { const p = current(); if (p) { p.currentTime = Number($("ll-seek").value) || 0; showTime(); } };
+    $("ll-more-takes").onclick = () => showSlots($("ll-local-slots").hidden);
     $("ll-mark-in").onclick = () => {
-      const p = players.get(selected); if (!p) return;
+      const p = current(); if (!p) return;
+      // 決まっているくり返しは変えず、頭へ戻る。決め直すときは「やめる」から。
+      if (end !== null) { p.currentTime = mark; showTime(); return; }
       clearLoop(); mark = p.currentTime;
-      $("ll-mark-in").textContent = mark.toFixed(1) + "秒から";
+      $("ll-mark-in").textContent = clockOf(mark) + " から";
       $("ll-clear-loop").hidden = false;
-      localStatus("終わりの位置で「ここまで」を押すと反復します。");
+      localStatus("くり返したい所の終わりで「ここまで」を押してください。");
+      showTime();
     };
     $("ll-mark-out").onclick = () => {
-      const p = players.get(selected); if (!p) return;
+      const p = current(); if (!p) return;
+      if (end !== null) { localStatus("くり返す所を変えるときは、「やめる」を押してから決めます。"); return; }
       if (mark === null || p.currentTime < mark + .5) {
-        localStatus("「ここから」を決めて、0.5秒以上先で「ここまで」を押してください。"); return;
+        localStatus("先に「ここから」を押し、少し進んでから「ここまで」を押してください。"); return;
       }
-      end = p.currentTime; $("ll-mark-out").textContent = end.toFixed(1) + "秒まで";
-      p.currentTime = mark; localStatus("この区間を繰り返します。");
+      end = p.currentTime; $("ll-mark-out").textContent = clockOf(end) + " まで";
+      p.currentTime = mark; localStatus("この間をくり返します。"); showTime();
     };
-    $("ll-clear-loop").onclick = () => { clearLoop(); localStatus("反復を解除しました。"); };
+    $("ll-clear-loop").onclick = () => { clearLoop(); localStatus("くり返しをやめました。"); showTime(); };
     $("ll-use-band").onclick = () => {
       if (!band || !state.working) return;
-      if (clean($("ll-link-url").value)) { message("別のリンクを入力中です。先に残すか、入力を取り消してください。"); return; }
+      if (clean($("ll-link-url").value)) { message("別のリンクを入力中です。先につなぐか、入力を消してください。"); return; }
       if (kind(state.working) === "song" && $("ll-song-kind").value === "song") $("ll-song-kind").value = "rock";
       $("ll-link-name").value ||= "Band Room · " + band.song;
       $("ll-link-url").value = band.url;
       $("ll-link-role").value = "reference";
       formChanged();
-      message("曲と種類を確認して「この歌詞に残す」を押してください。");
+      message("曲と種類を見て、「この詩につなぐ」を押してください。");
     };
     for (const id of Object.values(fields)) $(id).oninput = formChanged;
     $("ll-link-form").onsubmit = saveLink;
@@ -427,18 +511,19 @@ const Singing = (() => {
     $("ll-export-words").onclick = () => {
       const title = state.working.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 72);
       download((title || "lyrics") + ".txt", "\ufeff" + NB.body(state.working), "text/plain;charset=utf-8");
+      status("文字ファイルを書き出しました"); said($("ll-export-words"), "書き出しました");
     };
     $("ll-studio-flow").onclick = () => {
       const out = $("ll-studio-message");
       try {
-        if ($("ll-flow-save").disabled) throw new Error("読みと切れ目を確認してください。");
+        if ($("ll-flow-save").disabled) throw new Error("読みがなと切れ目を確認してください。");
         const data = packet(state.working, flowTrial(state.working), flowTempo(), flowMeter());
         download("voice-" + data.fromLine + "-" + data.style + ".json", JSON.stringify(data, null, 2), "application/json");
-        out.textContent = "この行の歌詞・読み・譜割りを保存しました。PCの歌声スタジオで使えます。";
+        out.textContent = "この行の歌詞・読み・はめ方を書き出しました。PCの歌声スタジオで使えます。";
       } catch (error) { out.textContent = error.message; }
     };
     window.addEventListener("pagehide", () => { pause(); });
     document.addEventListener?.("visibilitychange", () => { if (document.hidden) pause(); });
   }
-  return { add, addBadge, songs, kind, packet, pause, filterShelf, bind, render, close, restore, editing };
+  return { add, addBadge, songs, kind, packet, pause, filterShelf, bind, render, close, restore, editing, setMode };
 })();

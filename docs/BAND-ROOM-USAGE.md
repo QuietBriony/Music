@@ -127,7 +127,7 @@ python scripts/render-local-practice-guide.py VOICE.json under-the-moon rhythm-g
 
 Band Room v485（band-room.js?v=br-315、band-room.css?v=br-125、共通PWA hazama-fm-v486）。PWAをオンラインで準備しておくと、通信が切れても曲別リンクからBand Roomを開けます。アルバムやカラオケの音源再生と受付への送信には通信が必要です。
 
-画面上の「歌詞棚 ↗」から、今の曲につないだ作品を別タブで開けます。「比較位置を固定」しておけば、その場所も歌詞に添えられます。初めてつなぐときは、Lyric Labで詩を開き「歌う」→「録音や伴奏のリンクをつなぐ」へ。詳しくは[Lyric Labで自分で歌う](LYRIC-LAB-USAGE.md#自分で歌う)を参照してください。
+画面上の「歌詞棚 ↗」から、今の曲につないだ作品を別タブで開けます。「比較位置を固定」しておけば、その場所も歌詞に添えられます。初めてつなぐときは、Lyric Labで詩を開き「歌う」→「録音や伴奏のリンクをつなぐ」へ。詳しくは[手持ちの曲を流しながら歌う](LYRIC-LAB-USAGE.md#手持ちの曲を流しながら歌う)を参照してください。
 
 ## v447　ライブエコー
 

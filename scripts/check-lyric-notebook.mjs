@@ -1,41 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import vm from "node:vm";
-import { webcrypto } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { harness } from "./lib/lyric-lab-harness.mjs";
 
-const html = readFileSync("lyric-lab.html", "utf8");
-const client = readFileSync("lyric-lab.js", "utf8");
-const model = readFileSync("lyric-notebook-model.js", "utf8");
-const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
-class Element {
-  style = {setProperty() {}}; value = ""; textContent = ""; children = []; hidden = false; dataset = {}; parentElement = {};
-  append(...els) { this.children.push(...els); }
-  replaceChildren(...els) { this.children = els; }
-  addEventListener() {} focus() {} click() {} scrollIntoView() {} removeAttribute() {} setAttribute() {}
-}
-function harness(storage = new Map(), hash = "#shelf", search = "") {
-  const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
-  const route = elements["ll-listen-route"];
-  route.options = route.children;
-  route.append = (o) => {
-    Object.defineProperty(o,"selected",{set:() => {route.selectedOptions=[o];}});
-    route.options.push(o);
-    if (!route.selectedOptions) o.selected=true;
-  };
-  for (const [,url,path,tool,label] of html.matchAll(/<option value="([^"]+)" data-path="([^"]*)" data-tool="([^"]+)">([^<]+)/g)) {
-    route.append({value:url.replaceAll("&amp;","&"),dataset:{path,tool},textContent:label});
-  }
-  const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) };
-  const listeners = {};
-  const context = vm.createContext({ console, crypto: webcrypto, Date, Intl, URL, URLSearchParams, Blob, setTimeout,
-    navigator: {}, localStorage, location: { hash, search }, history: { replaceState() {} },
-    window: { addEventListener(name,fn) { listeners[name]=fn; }, scrollTo() {}, confirm: () => true },
-    document: { getElementById: id => { assert.ok(elements[id], `missing #${id}`); return elements[id]; }, createElement: () => new Element(), querySelectorAll: () => [] }
-  });
-  vm.runInContext([model, readFileSync("lyric-flow.js","utf8"), readFileSync("lyric-flow-panel.js","utf8"), readFileSync("lyric-singing.js","utf8"), client].join("\n"), context);
-  return { elements, context, storage, listeners, run: code => vm.runInContext(code, context) };
-}
 // The same notebook is used from every app. Fresh links select a bookmark
 // without saving, opening a draft, or feeding device state into its URL.
 const memo = (search,storage) => harness(storage,"#listen-notes",search);
@@ -99,7 +66,7 @@ await c.run("addNote({preventDefault(){}})");
 assert.match(c.elements["ll-saved-state"].textContent,/別の画面/);
 assert.equal(c.elements["ll-note"].value,"まだ送っていない文");
 assert.match(memo(gardenQuery,shared).run("listeningReport()"),/今の余韻/);
-c.elements["ll-sync-token-main"].value="fixture";
+c.run(`state.token="fixture"`);
 let pushes=0;
 c.context.fetch=async()=>{pushes++;return {ok:true}};
 assert.equal(await c.run("cloudPush()"),false);
@@ -131,9 +98,10 @@ assert.equal(reopenedGarden.run("listeningReport()"),"");
 await reopenedGarden.run("markListeningCheck(state.working.result.notes[2].id)");
 assert.match(reopenedGarden.run("listeningReport()"),/返事は遠く/);
 const otherScene=memo("?listen=water&scene=soft_sleep",new Map(garden.storage));
-otherScene.context.window.confirm=()=>false;
+otherScene.context.window.confirm=()=>{throw Error("Another scene opens without asking about a draft");};
 otherScene.run("openListeningNote()");
-assert.equal(otherScene.run("state.resume.note"),"未送信の書きかけ");
+assert.match(otherScene.elements["ll-work-title"].textContent,/月あかり/);
+assert.equal(otherScene.run("DraftStore.list().rows[0].draft.note"),"未送信の書きかけ");
 const band=memo("?tool=band-room&band=tabasco&song=hey&mode=stems&t=59.3&cue=1&token=private&loopStart=7");
 band.run("openListeningNote()");
 assert.equal(band.elements["ll-listen-replay"].href,"https://music-stack.pages.dev/band-room.html?band=tabasco&song=hey&mode=stems&t=59.3&cue=1");
@@ -199,7 +167,7 @@ assert.equal(continueTake.run("triplet.result.singing.pages.length"), 2);
 assert.equal(continueTake.run("Singing.songs(triplet)[0].text"), "ちがううた");
 const both = harness();
 both.run("state.library = [Singing.add({id:'demo',result:{final:'うた'}}, {role:'backing',kind:'both',url:'https://example.org/work'})]; renderLibrary()");
-assert.deepEqual(Array.from(both.elements["ll-song-filter"].children, b => b.textContent), ["すべて", "音源あり", "ロック", "ラップ"]);
+assert.deepEqual(Array.from(both.elements["ll-song-filter"].children, b => b.textContent), ["すべて", "♪ 音源あり", "ロック", "ラップ"]);
 for (const i of [2,3]) {
   both.elements["ll-song-filter"].children[i].onclick();
   assert.equal(both.elements["ll-library-main-count"].textContent,"1篇");
@@ -297,7 +265,7 @@ trial.run("resumeWorkspace()");
 assert.equal(trial.elements["ll-flow-line"].value,"1");
 assert.equal(trial.elements["ll-flow-style"].value,"pickup");
 await trial.run("keepFlow()");
-assert.match(trial.run("buildAiHandoffPacket()"),/2行目〜　先に入って渡す/);
+assert.match(trial.run("buildAiHandoffPacket()"),/2行目〜　半拍早く入る/);
 const restored=harness(new Map(trial.storage)); restored.run("loadDraftFromLibrary("+JSON.stringify(poemId)+")");
 assert.equal(restored.elements["ll-flow-line"].value,"1");
 assert.equal(restored.elements["ll-flow-style"].value,"pickup");
@@ -331,10 +299,10 @@ assert.equal(restored.run("flowTakes(state.working).length"),0);
   assert.match(f["ll-pattern-status"].textContent, /一行/);
   const bank = {id:"bank",title:"saved",updatedAt:"2026-01-01T00:00:00.000Z",
     result:{final:"not a hint",writingHints:{question:["q1", null, " Q1 ", "q2"],scenery:["s1","s2"]}}};
-  f["ll-sync-token-main"].value = "fixture-token";
+  draft.run(`state.token = "fixture-token"`);
   draft.context.fetch = async () => ({ok:true,json:async()=>({drafts:[bank]})});
   await draft.run("cloudPull()");
-  f["ll-sync-token-main"].value = "";
+  draft.run(`state.token = ""`);
   assert.equal(f["ll-draw-question"].hidden, false, "hints arrive without replacing open edits");
   assert.equal(f["ll-question"].value, "context-only");
   f["ll-draw-question"].onclick();
@@ -392,12 +360,12 @@ assert.equal(restored.run("flowTakes(state.working).length"),0);
   assert.equal(again.elements["ll-question"].value, "");
   again.elements["ll-form"].value = "chant";
   again.elements["ll-form"].onchange();
-  await again.elements["ll-save-pattern"].onclick();
+  await again.elements["ll-save-settings"].onclick();
   const reopened = harness(new Map(again.storage));
   reopened.run("loadDraftFromLibrary(" + JSON.stringify(savedId) + ")");
   assert.match(reopened.run("buildAiHandoffPacket()"), /q1\ns2/);
   reopened.elements["ll-keep-hints"].checked = false;
-  await reopened.elements["ll-save-pattern"].onclick();
+  await reopened.elements["ll-save-settings"].onclick();
   assert.equal(reopened.run("state.working.settings.writingSelection"), null);
   assert.doesNotMatch(reopened.run("buildAiHandoffPacket()"), /q1|s2/);
   reopened.run("loadDraftFromLibrary('bank')");
@@ -406,6 +374,7 @@ assert.equal(restored.run("flowTakes(state.working).length"),0);
   reopened.elements["ll-form"].value = "gesture";
   reopened.elements["ll-form"].onchange();
   reopened.elements["ll-gesture-line"].value = "one line";
+  reopened.elements["ll-edit"].onclick();
   reopened.elements["ll-append-gesture"].onclick();
   assert.equal(reopened.run("state.editing"), true);
   assert.equal(reopened.elements["ll-view-final"].value, "not a hint\n\none line");
@@ -421,7 +390,7 @@ await h.run("importLibraryJson({text: async () => JSON.stringify({drafts:[{id:'b
 assert.equal(h.run("state.library.length"), 0, "invalid backup must not mutate the library");
 const set = (id, value) => { h.elements[id].value = value; };
 h.run("startNewDraft()");
-assert.match(h.elements["ll-saved-state"].textContent, /まだ保存/);
+assert.match(h.elements["ll-saved-state"].textContent, /自動で残ります/);
 set("ll-title", "Test title"); set("ll-view-final", "first\n\nsecond");
 await h.run("saveFinal()");
 assert.equal(h.elements["ll-poem"].textContent, "first\n\nsecond");
@@ -466,13 +435,13 @@ h.run("state.working.result.notes[0].text = 'changed on copy'");
 assert.equal(h.run(`state.library.find(i => i.id === ${JSON.stringify(id)}).result.notes[0].text`), "personal note", "no result aliases");
 set("ll-view-final", "unsaved revision"); h.run("state.editing = true; markDirty()");
 const reopened = harness(h.storage);
-assert.ok(reopened.run("state.resume"));
+assert.equal(reopened.run("DraftStore.list().rows.length"), 1);
 reopened.run("persist(); resumeWorkspace()");
 assert.equal(reopened.elements["ll-view-final"].value, "unsaved revision");
 // A cloud pull must preserve the base revision of an open dirty editor.
 const fresh = JSON.parse(h.run("JSON.stringify(state.working)")); fresh.updatedAt = "2099-01-01T00:00:00.000Z"; fresh.result.final = "other device";
 h.run(`state.bases[state.working.id] = '2026-01-01T00:00:00.000Z'; delete state.pending[state.working.id]`);
-set("ll-sync-token-main", "fixture-token");
+h.run(`state.token = "fixture-token"`);
 h.context.fetch = async () => ({ ok: true, json: async () => ({ drafts: [fresh] }) });
 await h.run("cloudPull()");
 assert.equal(h.run("state.bases[state.working.id]"), "2026-01-01T00:00:00.000Z");
@@ -486,13 +455,13 @@ assert.ok(h.run("state.conflicts[state.working.id]"));
 assert.equal(h.run("NB.body(state.working)"), "unsaved revision");
 h.context.localStorage.setItem = () => { throw new Error("quota"); };
 set("ll-view-final", "quota text"); await h.run("saveFinal()");
-assert.match(h.elements["ll-saved-state"].textContent, /保存に失敗/);
+assert.match(h.elements["ll-saved-state"].textContent, /残せていません/);
 assert.equal(h.run("NB.body(state.working)"), "quota text");
 
 const race = harness();
 race.run("startNewDraft()");
 race.elements["ll-view-final"].value = "sending";
-race.elements["ll-sync-token-main"].value = "fixture-token";
+race.run(`state.token = "fixture-token"`);
 race.context.fetch = async () => {
   race.run("state.library[0].updatedAt = '2099-01-01T00:00:00.000Z'; state.library[0].result.final = 'typed during sync'; state.pending[state.library[0].id] = true");
   return { ok: true, status: 200 };
@@ -503,7 +472,7 @@ assert.match(race.elements["ll-status"].textContent, /新しい変更/, "an olde
 
 const legacyStorage = new Map([["music-stack.lyric-lab.library.v1", JSON.stringify([{id:"offline-legacy",title:"Test",result:{final:"local revision"},updatedAt:"2026-02-01T00:00:00.000Z"}])]]);
 const legacy = harness(legacyStorage);
-legacy.elements["ll-sync-token-main"].value = "fixture-token";
+legacy.run(`state.token = "fixture-token"`);
 legacy.context.fetch = async () => ({ok:true,json:async()=>({drafts:[{id:"offline-legacy",result:{final:"older cloud"},updatedAt:"2026-01-01T00:00:00.000Z"}]})});
 await legacy.run("cloudPull()");
 assert.equal(legacy.run("state.library[0].result.final"), "local revision", "migration must not discard newer offline work");

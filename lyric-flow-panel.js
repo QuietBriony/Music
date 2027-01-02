@@ -91,15 +91,52 @@ function flowSheet(item) {
     .filter(Boolean)
     .join("\n\n");
 }
-let flowTimer;
+// 速さ：曲づくりの設定のBPMと同じ値。動いている拍は止めずに、速さだけ変える。
+let tempoTimer = null;
+function stepTempo(by) {
+  $("ll-bpm").value = String(Math.max(30, Math.min(300, Math.round(flowTempo()) + by)));
+  markDirty();
+  if (flowFrame === null) drawFlow();
+  else $("ll-tempo").textContent = $("ll-bpm").value;
+  clearTimeout(tempoTimer);
+  tempoTimer = setTimeout(keepTempo, 1200);
+}
+// 押し終わったら、詩と一緒に残す。拍が動いている間は、止まるまで待つ。
+async function keepTempo() {
+  clearTimeout(tempoTimer);
+  tempoTimer = null;
+  const item = state.working;
+  if (!item || String(item.settings?.bpm ?? "") === $("ll-bpm").value || !state.library.some((i) => i.id === item.id)) return;
+  if (flowFrame !== null || state.busy) tempoTimer = setTimeout(keepTempo, 1200);
+  else await commitItem(NB.clone(item), "速さを残しました");
+}
+let flowFrame = null;
+// 帯の上を動く線と、今読む言葉。drawFlow が行ごとに用意する。
+let flowRows = [];
 function stopFlowPreview() {
-  if (flowTimer != null) {
-    clearInterval(flowTimer);
-    flowTimer = null;
-  }
+  if (flowFrame !== null) cancelAnimationFrame(flowFrame);
+  flowFrame = null;
+  Awake.free("beat");
   $("ll-flow-play").textContent = "拍に合わせて読む";
-  $("ll-flow-practice-lines").hidden = true;
-  $("ll-flow-cue").textContent = "";
+  $("ll-flow-stage").dataset.on = "";
+  $("ll-flow-cue").textContent = "音は出ません。押すと、ここに合図が出ます。";
+  showFlowBeat(-1);
+  showFlowPlace(null);
+}
+function showFlowBeat(beat) {
+  Array.from($("ll-flow-beats").children).forEach((dot, i) => {
+    dot.dataset.on = i === beat ? "1" : "";
+  });
+}
+function showFlowPlace(cue) {
+  const at = cue ? flowRows.findLastIndex((row) => cue.tick >= row.start && cue.tick < row.end) : -1;
+  flowRows.forEach((row, i) => {
+    row.now.hidden = i !== at;
+    if (i === at) row.now.style.left = `${(100 * (cue.tick - row.start)) / (row.end - row.start)}%`;
+    row.words.forEach((word, j) => {
+      word.dataset.on = cue && cue.line === i && cue.phrase === j ? "1" : "";
+    });
+  });
 }
 function flowScore() {
   const t = flowTrial(state.working);
@@ -119,12 +156,15 @@ function matchesRehearsal(recording, trial, bpm, meter) {
 }
 function drawFlow() {
   $("ll-studio-message").textContent = "";
+  $("ll-tempo").textContent = String(flowTempo());
   stopFlowPreview();
   const view = $("ll-flow-grid"),
     echoes = $("ll-flow-rhymes"),
     hint = $("ll-flow-hint");
   view.replaceChildren();
   echoes.replaceChildren();
+  $("ll-flow-beats").replaceChildren();
+  flowRows = [];
   const trial = flowTrial(state.working);
   const studies = state.working.result?.flowStudies;
   const study =
@@ -153,19 +193,10 @@ function drawFlow() {
     const p = flowScore();
     const unknown = p.lines.some((parts) => parts.some((part) => part.units.some((u) => !u.known)));
     hint.textContent = unknown
-      ? "漢字や英語は仮の長さです。読みをかなで入れると、母音と譜割りを確かめられます。"
+      ? "漢字や英語は仮の長さです。「読み方を変える」でひらがなを入れると、ぴったり合います。"
       : "";
-    $("ll-flow-session").textContent =
-      flowTempo() +
-      " BPM · " +
-      p.meter +
-      "　" +
-      {
-        pocket: "最初は4分の1拍待って入ります。",
-        pickup: "半拍早く、次の行へ渡ります。",
-        cut: "最後の一拍は声を抜きます。",
-      }[p.style] +
-      " 縦線が四分音符、帯が声の位置です。";
+    const count = Number(p.meter.split("/")[0]);
+    for (let i = 0; i < count; i++) $("ll-flow-beats").append(node("i"));
     const beat = p.ppq,
       offset = Math.min(0, p.notes[0].tick);
     for (let i = 0; i < p.lines.length; i++) {
@@ -178,6 +209,7 @@ function drawFlow() {
         line.style.left = String((100 * (tick - start)) / (end - start)) + "%";
         strip.append(line);
       }
+      const words = [];
       p.lines[i].forEach((part, j) => {
         const ns = p.notes.filter((n) => n.line === i && n.phrase === j);
         const chip = node("span", part.label, "ll-flow-word");
@@ -192,6 +224,7 @@ function drawFlow() {
         mark.style.width = `${(100 * (stop - onset)) / (end - start)}%`;
         strip.append(mark);
         section.append(chip);
+        words.push(chip);
       });
       const breath = p.breaths[i];
       if (breath) {
@@ -201,6 +234,10 @@ function drawFlow() {
         strip.append(mark);
         section.append(node("span", "／ 吸う", "ll-breath-word"));
       }
+      const now = node("i", null, "ll-flow-now");
+      now.hidden = true;
+      strip.append(now);
+      flowRows.push({ start, end, now, words });
       section.append(strip);
       view.append(section);
     }
@@ -222,7 +259,6 @@ function selectFlow() {
   const t = flowTrial(state.working);
   $("ll-flow-style").value = t.style;
   $("ll-flow-reading").value = t.raw ?? t.readings.join("\n").trimEnd();
-  $("ll-flow-quote").textContent = t.texts.join("\n");
   $("ll-flow-breath-field").hidden = t.texts.length < 2;
   $("ll-flow-breath").checked = t.breath === true && t.texts.length > 1;
   drawFlow();
@@ -230,15 +266,16 @@ function selectFlow() {
 function renderFlow(item) {
   stopFlowPreview();
   const lines = flowLines(item);
-  const panel = $("ll-flow");
-  panel.hidden = state.editing || !lines.length || Boolean(item.result?.listeningRoute);
-  $("ll-open-flow").hidden = panel.hidden;
-  if (panel.hidden) return;
-  const firstSaved = flowTakes(item).find((t) => samePassage(t, lines));
-  const current = Math.min(state.flowAt ?? firstSaved?.at ?? 0, lines.length - 1);
+  if (!lines.length || item.result?.listeningRoute) return;
+  const takes = flowTakes(item);
+  const firstSaved = takes.find((t) => samePassage(t, lines));
+  const firstWords = Math.max(0, lines.findIndex((s) => !NB.heading(s)));
+  const current = Math.min(state.flowAt ?? firstSaved?.at ?? firstWords, lines.length - 1);
   const select = $("ll-flow-line");
   select.replaceChildren();
   lines.forEach((s, i) => {
+    // 「（1番）」のような見出しからは読み始めない。前に選んで残した行だけは出す。
+    if (NB.heading(s) && i !== current && !takes.some((t) => t.at === i)) return;
     const option = node("option", `${i + 1}　${s}`);
     option.value = String(i);
     select.append(option);
@@ -296,30 +333,41 @@ async function keepFlow() {
       breath: chosen.breath === true,
     },
   ];
+  const edit = state.flowEdits[chosen.at];
   delete state.flowEdits[chosen.at];
-  await commitItem(item, "この譜割りを残しました");
+  const saved = await commitItem(item, "この読み方を残しました");
+  if (!saved && state.otherTab && edit) {
+    state.flowEdits[chosen.at] = edit;
+    markDirty();
+  }
 }
 function previewFlow() {
-  if (flowTimer != null) return stopFlowPreview();
+  if (flowFrame !== null) return stopFlowPreview();
   const plan = flowScore(),
     session = LyricFlow.rehearsal(plan, $("ll-flow-mode").value === "exchange"),
-    bpm = flowTempo(),
-    start = performance.now();
+    unit = plan.meter.endsWith("/8") ? plan.ppq / 2 : plan.ppq,
+    still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let elapsed = 0,
+    last = performance.now();
   $("ll-flow-play").textContent = "止める";
-  const lyrics = $("ll-flow-practice-lines");
-  lyrics.textContent = flowTrial(state.working).texts.join("\n");
-  lyrics.hidden = false;
+  const stage = $("ll-flow-stage");
+  stage.dataset.on = "1";
+  Awake.hold("beat");
   function frame() {
-    const elapsed = ((performance.now() - start) * bpm * plan.ppq) / 60000;
+    const now = performance.now();
+    elapsed += ((now - last) * flowTempo() * plan.ppq) / 60000;
+    last = now;
     const cue = LyricFlow.cue(plan, session, elapsed);
     if (!cue) return stopFlowPreview();
     $("ll-flow-cue").textContent = [cue.turn, cue.text].filter(Boolean).join("　·　");
+    showFlowBeat(Math.floor((elapsed % plan.bar) / unit));
+    // 動きを減らす設定では、線は拍ごとに進む。
+    showFlowPlace(still ? { ...cue, tick: Math.floor(cue.tick / unit) * unit } : cue);
+    flowFrame = requestAnimationFrame(frame);
   }
   frame();
-  const stage = $("ll-flow-stage");
   const bounds = stage.getBoundingClientRect();
-  if (bounds.top < 0 || bounds.bottom > window.innerHeight) stage.scrollIntoView({ block: "center" });
-  flowTimer = setInterval(frame, 35);
+  if (bounds.top < 60 || bounds.bottom > window.innerHeight - 90) stage.scrollIntoView({ block: "center" });
 }
 function exportFlowMidi() {
   const p = flowScore(),
@@ -329,10 +377,10 @@ function exportFlowMidi() {
   a.href = url;
   a.download = `flow-${flowTrial(state.working).at + 1}-${p.style}${exchange ? "-exchange" : ""}.mid`;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
   status(
     exchange
-      ? "ガイドと、自分の番のクリック入りMIDIを書き出しました"
-      : "カウント一小節つきの譜割りMIDIを書き出しました",
+      ? "お手本と、自分の番の拍が入ったMIDIを書き出しました"
+      : "頭に一小節の数えが入ったMIDIを書き出しました",
   );
 }
