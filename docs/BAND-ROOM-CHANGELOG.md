@@ -2,7 +2,7 @@
 
 ## v486 — 2027-01-02
 
-弱い電波でも、前に開いた画面が約2.5秒で出ます。更新の途中で通信が切れても前の版が残り、Band Roomの曲が消えません。新しい版の案内は、画面が古い時だけ下に1行で出ます。共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49。
+弱い電波でも、前に開いた画面が約2.5秒で出ます。更新の途中で通信が切れても前の版が残り、Band Roomの曲が消えません。新しい版の案内は、画面が古い時だけ下に1行で出ます。[Listen](../listen.html)は「音で選ぶ4枚・アプリ一覧・記録と制作メモ」にまとめ、ホーム画面用の名前「Music Stack」と絵を付けました。共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49。
 
 ## v485 — 2026-12-31
 

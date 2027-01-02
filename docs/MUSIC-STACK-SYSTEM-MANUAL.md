@@ -32,10 +32,10 @@ mainへのmergeだけではMusicのCloudflare手動配信は更新されない�
 
 ### 音で選ぶ
 
-- **ARCB 原曲** — ライブの7曲を、最初から最後まで。 「再生」で TABASCO から Sister まで順に聴けます。曲名を押すとその曲から。「リテイク」で同じ7曲のAI再現を聴けます。「遊び検討」は全7曲。「生ベース・小石」を押すと、録音したベースにドラムと薄いギターを重ねた歌なしの一曲を聴けます。「セッション」を押すと、歌とベースに伴奏が応える「Bass Reply」から聴けます。「カラオケ」は月下から5曲。自分のパートを抜いて練習し、録り直しの希望や英詞の修正案を送れます。録音はiPhoneの「ボイスメモ」でも大丈夫。下の練習用リンクからは、Human Fly のドラムや Hey の歌とギターを試せます。 [Tabasco 全7曲](../band-room.html) → [Human Flyの3:10でドラムを練習](../band-room.html?band=tabasco&song=human-fly&mode=stems&t=190&cue=1&mix=drums-only#br-stems) → [Heyで歌とギターを掛け合う](../band-room.html?band=tabasco&song=hey&mode=stems#br-stem-echo)
-- **ダブ・エコー** — 低音を残して、声とギターを遠くへ。 Human Flyの0:53で、声のあとをギターの反響が追うところへ。「調和と比べる」で元の演奏に戻り、「0:53に戻る」で同じ一節を比較。「Dub／Acidを聴く」から曲全体のアレンジも選べます。 [Human Fly · Dub · 0:53](../band-room.html?band=tabasco&song=human-fly&mode=stems&t=53&cue=1&mix=dub) → [Electric Sheepでリフに返す](../band-room.html?band=tabasco&song=electric-sheep&mode=stems#br-stem-echo) → [リズムだけを掘る](https://quietbriony.github.io/drum-floor/)
-- **テクノ・303** — 反復の中に、小さな事件。 試奏台で再生し、明るさを一つ動かす。気に入った音を固定してから、別のパートを変える。 [ライブセットを開く](https://music-private-live-workbench.pages.dev/?stage=techno) → [音の密度を探る](../index.html) → [ラジオに任せる](../fm.html)
-- **静かな音** — ひとふし弾いて、こだまを待つ。 水面で二音なぞり、指を離して返事を待つ。「朝の庭」でも同じ二音を。葉がひらく間と音の跳ね方を聴き比べたら、Chillのピアノでひと息。 [Namima・昼の水面](https://quietbriony.github.io/namima/?scene=water_day) → [Namima・朝の庭](https://quietbriony.github.io/namima/?scene=garden_morning) → [Chill・ピアノトリオ](https://quietbriony.github.io/chill/session.html)
+- **ARCB 原曲** — ライブの7曲を、最初から最後まで。 「再生」で1曲目から順に。曲名を押すと、その曲から。カラオケは自分のパートを抜いて練習できます。 [Tabasco 全7曲](../band-room.html) → [Human Flyの3:10でドラムを練習](../band-room.html?band=tabasco&song=human-fly&mode=stems&t=190&cue=1&mix=drums-only#br-stems) → [Heyで歌とギターを掛け合う](../band-room.html?band=tabasco&song=hey&mode=stems#br-stem-echo)
+- **ダブ・エコー** — 低音を残して、声とギターを遠くへ。 声のあとをギターの反響が追うところ。「調和と比べる」で元の演奏、「0:53に戻る」で同じ一節へ。 [Human Fly · Dub · 0:53](../band-room.html?band=tabasco&song=human-fly&mode=stems&t=53&cue=1&mix=dub) → [Electric Sheepでリフに返す](../band-room.html?band=tabasco&song=electric-sheep&mode=stems#br-stem-echo) → [リズムだけを掘る](https://quietbriony.github.io/drum-floor/)
+- **テクノ・303** — 反復の中に、小さな事件。 再生して、明るさを一つ動かす。気に入った音は固定してから、別のパートへ。 [ライブセットを開く](https://music-private-live-workbench.pages.dev/?stage=techno) → [音の密度を探る](../index.html) → [ラジオに任せる](../fm.html)
+- **静かな音** — ひとふし弾いて、こだまを待つ。 水面で二音なぞり、指を離して返事を待つ。「朝の庭」でも同じ二音を。 [Namima・昼の水面](https://quietbriony.github.io/namima/?scene=water_day) → [Namima・朝の庭](https://quietbriony.github.io/namima/?scene=garden_morning) → [Chill・ピアノトリオ](https://quietbriony.github.io/chill/session.html)
 
 [試聴メモ](../lyric-lab.html#listen-notes)で「残したい」「調整したい」「再生の不具合」を書き分けます。後ろの二つは「聴き直す」に並び、聴き直してから一件ずつ確認済みにできます。感想を共有するときだけ、内容を確認してコピーしてください。
 

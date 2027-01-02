@@ -813,6 +813,7 @@ reference → builder への翻訳:
 manifest.webmanifest         ← Hazama FM (start_url=fm.html、ミントアイコン)
 manifest-mixer.webmanifest   ← Music Core Rig (start_url=index.html、warm orange)
 manifest-band-room.webmanifest ← Band Room (start_url=band-room.html)
+manifest-listen.webmanifest  ← Music Stack (start_url=listen.html、表紙の4色の盤)。Listenはスクリプト0なので、PWAの登録はしない
 sw.js                        ← 共通 Service Worker
   ├ /api/: bypass             (private Lyric Lab data; Functionsがno-storeを所有)
   ├ hazama-fm-vN-static      1つの版の組。HTMLとJSが必ず同じ版。取り込む時だけ書く。欠けたら使わず、前の版を残す
@@ -825,9 +826,10 @@ app-update.js                ← 登録と更新の案内（3画面共通）。�
 scripts/check-sw-update.mjs  ← 今の利用者の版から新しい版への更新を、切断・503・遅い返事・圏外で確かめる
 icons/icon-*.png             ← Hazama FM (mint 同心円リング)
 icons/mixer-*.png            ← Music Core Rig (orange 9-fader 放射状)
+icons/listen-*.png           ← Music Stack (FMの輪を表紙の4色で四分割)
 ```
 
-FM / Core Rig / Band Roomは3つのmanifestを持ち、対応browserでは用途別install候補になる。
+FM / Core Rig / Band Room / Listenは4つのmanifestを持ち、対応browserでは用途別install候補になる。
 実際のホーム画面 / standalone起動はdevice human checklistで確認し、repo現物だけで合格扱いしない。
 
 ## 5. 開発サイクル — autonomy control-plane

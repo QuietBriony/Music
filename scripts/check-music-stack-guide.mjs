@@ -84,6 +84,9 @@ function validate(data) {
       assert.ok(tool, `Unknown public entry: ${id}`);
       assert.equal(tool.status, "implemented", `Public app list must not promote a plan: ${id}`);
       assert.ok(typeof tool.public_summary === "string" && tool.public_summary.trim());
+      // Listenの表紙は、スマホの幅で1行に名前と用途が収まる長さ。くわしい説明は public_summary へ。
+      assert.ok(tool.listen_name?.trim() && tool.listen_name.length <= 13, `${id}: short name for the Listen row`);
+      assert.ok(tool.listen_line?.trim() && tool.listen_line.length <= 16, `${id}: one short line for the Listen row`);
     }
   }
   assert.ok(publicIds.size > 0);
@@ -95,7 +98,10 @@ function validate(data) {
     pathIds.add(path.id);
     for (const field of ["title", "feel", "first"]) assert.ok(typeof path[field] === "string" && path[field].trim());
     assert.ok(path.steps.length >= 1 && path.steps.length <= 3);
-    for (const step of path.steps) {
+    assert.ok(path.first.length <= 52, `${path.id}: two lines on a phone`);
+    // more は Listen だけの直リンク（試聴メモの選択肢には入れない）。行き先は同じアプリの中。
+    assert.ok((path.more || []).length <= 3);
+    for (const step of [...path.steps, ...(path.more || []).map((link) => ({ ...link, tool_id: path.steps[0].tool_id }))]) {
       assert.ok(publicIds.has(step.tool_id), `Play path must use an existing public app: ${step.tool_id}`);
       assert.ok(typeof step.label === "string" && step.label.trim());
       if (step.listening_variant) {
@@ -198,6 +204,7 @@ for (const path of ["MUSIC-STACK-SYSTEM-MANUAL.md", "VISUAL-COMPOSER-PLAN.md"]) 
   assert.ok(!html.includes(`href="docs/${path}"`), "Do not send phone users to raw Markdown");
 }
 for (const tool of catalog.tools) assert.ok(html.includes(`data-tool-entry="${tool.id}" href="${escapeHtml(tool.href)}"`));
+assert.ok(html.includes(`href="${catalog.public_navigation.mirror}"`), "The mirror stays reachable from the notes");
 assert.doesNotMatch(html, /<(?:script|audio|video|iframe)\b|\son[a-z]+\s*=/i);
 assert.equal((html.match(/<details\b/g) || []).length, (html.match(/<\/details>/g) || []).length, "Details disclosures must close");
 assert.match(manual, /先頭1小節/);
@@ -230,7 +237,9 @@ for (const mutate of [
   (data) => { data.public_navigation.play_paths[0].steps[0].href = "https://music-stack.pages.dev/new-portal.html"; },
   (data) => { data.public_navigation.play_paths[0].steps[0].href = "band-room.html#missing-panel"; },
   (data) => { data.public_navigation.play_paths.find(path => path.id === "dub").steps[0].listening_variant.href = "band-room.html#missing-panel"; },
-  (data) => { data.public_navigation.play_paths.push(data.public_navigation.play_paths[0]); }
+  (data) => { data.public_navigation.play_paths.push(data.public_navigation.play_paths[0]); },
+  (data) => { data.public_navigation.play_paths[0].more[0].href = "fm.html"; },
+  (data) => { data.tools.find((tool) => tool.id === "band-room").listen_line = "長い説明に戻すと、スマホで何行にもなってしまいます"; }
 ]) {
   const fixture = structuredClone(catalog);
   mutate(fixture);

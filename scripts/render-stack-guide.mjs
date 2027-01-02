@@ -40,35 +40,33 @@ function listeningOptions(catalog) {
   return [...paths, group("アプリ全体", rest)].join("\n");
 }
 
+// Listenの表紙。4枚と、1行ずつのアプリ一覧だけ。長い説明はManualと「記録と制作メモ」に置く。
 export function renderPublicHtml(catalog) {
   const navigation = catalog.public_navigation;
-  const stepHref = (step) => step.href || catalog.tools.find(tool => tool.id === step.tool_id).href;
+  const tool = (id) => catalog.tools.find((item) => item.id === id);
+  const stepHref = (step) => step.href || tool(step.tool_id).href;
+  const link = (step) => `<a href="${escapeHtml(stepHref(step))}">${escapeHtml(step.label)} <span aria-hidden="true">→</span></a>`;
   return `<div class="play-paths" id="play-paths-title">
   <div class="path-grid">
 ${navigation.play_paths.map(path => `    <article class="play-path" data-play-path="${escapeHtml(path.id)}">
       <h3><a class="path-primary" href="${escapeHtml(stepHref(path.steps[0]))}"><span>${escapeHtml(path.title)}</span><small>${escapeHtml(path.steps[0].label)} <span aria-hidden="true">→</span></small></a></h3>
       <details><summary>曲・使い方</summary>
+        <div class="path-actions">
+          ${[...(path.more || []), ...path.steps.slice(1)].map(link).join("\n          ")}
+          <a class="path-note" href="https://music-stack.pages.dev/lyric-lab.html?listen=${escapeHtml(path.id)}#listen-notes">聴いた感想を試聴メモへ <span aria-hidden="true">→</span></a>
+        </div>
         <p>${escapeHtml(path.first)}</p>
-        <div class="path-actions">${path.steps.slice(1).map(step => `<a href="${escapeHtml(stepHref(step))}">${escapeHtml(step.label)} <span aria-hidden="true">→</span></a>`).join("")}</div>
-        <a class="mini-link" href="https://music-stack.pages.dev/lyric-lab.html?listen=${escapeHtml(path.id)}#listen-notes">このジャンルの試聴メモ →</a>
       </details>
     </article>`).join("\n")}
   </div>
-  <p class="keep-moment"><a href="https://music-stack.pages.dev/lyric-lab.html#listen-notes">試聴メモ・聴き直す</a>　残したい音と直したい所を分けて記録。同じ曲や景色に戻れます。</p>
+  <p class="keep-moment"><a href="https://music-stack.pages.dev/lyric-lab.html#listen-notes"><b>試聴メモ・聴き直す</b> 残したい音と、直したい所</a></p>
 </div>
-<h2 id="public-tools">アプリ一覧</h2>
-${navigation.groups.map((group) => `<div class="public-box" data-public-box="${escapeHtml(group.id)}">
-  <h3>${escapeHtml(group.title)}</h3>
-  <p class="guide-note">${escapeHtml(group.note)}</p>
-  <div class="public-grid">
-${group.tool_ids.map((id) => {
-  const tool = catalog.tools.find((item) => item.id === id);
-  return `    <a class="public-entry" data-public-entry="${escapeHtml(id)}" href="${escapeHtml(tool.href)}"><strong>${escapeHtml(tool.title)} <span aria-hidden="true">→</span></strong><span>${escapeHtml(tool.public_summary)}</span></a>`;
-}).join("\n")}
+<section aria-labelledby="public-tools">
+  <h2 id="public-tools">アプリ一覧</h2>
+  <div class="app-list">
+${navigation.groups.flatMap((group) => group.tool_ids).map((id) => `    <a class="app-row" data-public-entry="${escapeHtml(id)}" href="${escapeHtml(tool(id).href)}"><b>${escapeHtml(tool(id).listen_name)}</b><span>${escapeHtml(tool(id).listen_line)}</span><i aria-hidden="true">→</i></a>`).join("\n")}
   </div>
-</div>`).join("\n")}
-<nav class="index-links" aria-label="公開ページの続き"><a class="mini-link" href="#recorded-works">録音・公開デモを聴く →</a><a class="mini-link" href="#sound-experiments">音の実験 →</a><a class="mini-link" href="#visual-release">映像・公開 →</a><a class="mini-link" href="#tool-map">詳しい機能と使い方 →</a></nav>
-<details class="tool-group"><summary>別の入口・過去のアプリ <span>普段は上のURLへ</span></summary><div class="collection-links"><p>MusicのGitHub Pages版も同じ道具の別入口です。作品棚の端末間同期を使う時は、いつものMusicへ戻ってください。</p><a class="mini-link" href="${escapeHtml(navigation.mirror)}">Musicの別入口 →</a><p>test／namima-labは回収済みのアイデアと履歴を保管しています。残したエッセンスは、今の道具と試奏へつないでいます。</p><a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/archive-repo-harvest-audit.md">アーカイブの記録 →</a></div></details>`;
+</section>`;
 }
 
 export function renderPublicMarkdown(catalog) {

@@ -115,6 +115,46 @@ for (const match of html.matchAll(/<img\b([^>]*)>/gi)) {
   assert.match(match[1], /\balt="[^"]*"/i, "Every Listen image should expose alt text, including decorative empty alt");
 }
 
+// 表紙は「4枚 → アプリ一覧 → 記録と制作メモ」だけ。古い記録は消さず、1つの畳みの中に置く。
+// #付きで開いた時に自動で開くのは、目印が <details> の「中」にある時だけ（スクリプト0のまま効く）。
+const place = new Map();
+const shown = [];
+{
+  const open = [];
+  for (const [, close, name, attrs] of html.slice(html.indexOf("<body"), html.indexOf("</html>")).matchAll(/<(\/?)([a-z][a-z0-9]*)\b([^>]*)>/gi)) {
+    if (/^(?:meta|link|br|img|input|hr)$/i.test(name)) continue;
+    if (close) {
+      assert.equal(open.at(-1)?.name, name, `Listen tags should nest: </${name}>`);
+      open.pop();
+      continue;
+    }
+    const folds = open.filter((node) => node.name === "details");
+    if (attr(attrs, "id")) place.set(attr(attrs, "id"), { name, folds, inSummary: open.some((node) => node.name === "summary") });
+    if (name === "a" && !folds.length && !/skip-link/.test(attrs)) shown.push(attr(attrs, "href"));
+    open.push({ name, attrs });
+  }
+}
+for (const id of ["public-pages", "play-paths-title", "public-tools"]) assert.equal(place.get(id)?.folds.length, 0, `#${id} should stay on the front`);
+for (const id of ["return-here", "collection-map", "play-by-style", "yearbook", "recorded-works", "production-notebook", "revive-ideas",
+  "sound-experiments", "visual-release", "start-here", "workbench-plan", "production-flow", "tool-map", "tool-practice", "tool-band-room",
+  "first-session", "current-pass", "listening-library", "historical-passes"]) {
+  const spot = place.get(id);
+  assert.ok(spot, `Old links to listen.html#${id} should keep working`);
+  assert.ok(spot.name !== "details" && !spot.inSummary && /\bnotes\b/.test(attr(spot.folds[0]?.attrs || "", "class")), `#${id} should open by itself from inside the notes`);
+}
+assert.equal((html.match(/<details class="notes"/g) || []).length, 1, "Listen should fold its records into one place");
+const rows = [...html.matchAll(/<a class="app-row"[^>]*>/g)].length;
+assert.ok(rows >= 10 && shown.length <= rows + 12, `Listen front should stay short: ${shown.length} links for ${rows} apps`);
+assert.doesNotMatch(html, /この会話|このチャット|今日はARCB/, "Listen should speak to the person reading the page");
+
+// ホーム画面に置いた時の名前と絵
+const manifest = JSON.parse(readFileSync(html.match(/<link rel="manifest" href="([^"]+)"/)[1], "utf8"));
+assert.deepEqual([manifest.name, manifest.short_name, manifest.start_url, manifest.display], ["Music Stack", "Music Stack", "listen.html", "standalone"]);
+assert.match(html, /<meta name="apple-mobile-web-app-title" content="Music Stack" \/>/);
+for (const file of ["manifest-listen.webmanifest", ...manifest.icons.map((icon) => icon.src), html.match(/<link rel="apple-touch-icon" href="([^"]+)"/)[1]]) {
+  assert.ok(existsSync(resolve(file)) && sw.includes(`"${file}"`), `Listen home-screen file should exist and be stored for offline use: ${file}`);
+}
+
 const currentPass = sectionById("current-pass");
 for (const marker of [/HAZAMA/, /v398/, /v399/, /v400/, /v401/, /基準配置[\s\S]{0,20}20[–-]21発\/bar/, /bass dropはさらに減算/, /v401レイヤー判定/, /drums \+ bass/, /drums \+ arp/, /vocal OFF/, /15[–-]30秒/, /30[–-]90秒/, /6分/, /phone-light/, /01 原音/, /01 AI 再現/, /02 原音/, /02 AI 再現（暫定）/, /02固有AIではありません/, /約33 MiB/, /authored framesデータ共有/, /START/, /KARAOKE/, /画面ロック/, /Tabasco/, /feedback pad/, /lyric-lab\.html/]) {
   assert.match(currentPass, marker, `Current pass should include ${marker}`);
