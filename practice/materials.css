@@ -11,7 +11,7 @@
 .song-route-options .song-result{border:0;background:transparent}
 .song-route-options>button+button{justify-self:start;margin:0 14px 12px;min-height:44px;color:var(--green);font-size:.8rem}
 @media(max-width:650px){
- body:not(.sing-diagram-only) #singalong-screen[data-has-steps=true] .sing-workspace:not(:has(#sing-player iframe)){
+ body:not(.sing-diagram-only) #singalong-screen[data-has-steps=true]:not([data-player-ready=true]) .sing-workspace:not(:has(#sing-player iframe)){
    grid-template-areas:'shape' 'actions' 'lyrics' 'video';
  }
  body:not(.sing-diagram-only) #singalong-screen[data-has-steps=true]:not(:has(#sing-player iframe)) #sing-video-jump{

@@ -207,9 +207,18 @@
     return clamp(Number.isFinite(parsed) ? parsed : 96, 0, 100);
   }
 
+  // FMのエナジー（静か／ふつう／にぎやか）に合わせた、ジャンル層ぶんの大きさ。
+  let energyTrim = 1;
+  function setEnergyTrim(value) {
+    const next = clamp(Number(value) || 1, 0.5, 1.25);
+    if (next === energyTrim) return;
+    energyTrim = next;
+    syncMasterLevel(0.8);
+  }
+
   function targetMasterLevel() {
     const level = outputLevelValue() / 100;
-    return clamp(OUTPUT_FOLLOW_MIN + level * (OUTPUT_FOLLOW_MAX - OUTPUT_FOLLOW_MIN), 0.0001, OUTPUT_FOLLOW_MAX);
+    return clamp((OUTPUT_FOLLOW_MIN + level * (OUTPUT_FOLLOW_MAX - OUTPUT_FOLLOW_MIN)) * energyTrim, 0.0001, 1.3);
   }
 
   function syncMasterLevel(seconds = 0.24) {
@@ -3122,6 +3131,9 @@
     return role === "bed" ? "2n" : "4n";
   }
 
+  // 4〜5音の和音が、前の和音の余韻が残るうちに重なる。6では音が欠けていた。
+  const PIANO_VOICES = 16;
+
   function buildRecipePianoLayer(gain, layer, role, layerIndex) {
     const { oscType, cutoff } = pianoLayerTone(layer);
     const roleGain = role === "bed" ? 1.05 : role === "memory" ? 0.78 : 0.7;
@@ -3149,11 +3161,11 @@
         attack: role === "memory" ? 0.012 : 0.014,
         decay: role === "bed" ? 0.42 : 0.34,
         sustain: role === "bed" ? 0.07 : 0.035,
-        release: role === "bed" ? 0.82 : 0.52
+        release: role === "bed" ? 0.5 : 0.35
       },
       volume: role === "bed" ? -6.5 : role === "memory" ? -10 : -11
     }).connect(lp);
-    piano.maxPolyphony = 6;
+    piano.maxPolyphony = PIANO_VOICES;
 
     const voicings = normalizePianoVoicings(layer);
     const pattern = (Array.isArray(layer.pattern) && layer.pattern.length > 0)
@@ -3166,6 +3178,13 @@
     const humanize = clamp(layer.humanize ?? 0.026, 0, 0.15);
     const every = Math.max(1, layer.every || pattern.length || 16);
     const duration = pianoLayerDuration(layer, role);
+    // 次に弾く所までの長さ。前の和音をそこまでに離し、声を余らせて次を全部鳴らす。
+    const stepsToNext = pattern.map((_, at) => {
+      for (let ahead = 1; ahead <= pattern.length; ahead++) {
+        if (pattern[(at + ahead) % pattern.length] > 0) return ahead;
+      }
+      return pattern.length;
+    });
 
     let step = layerIndex * 2;
     let voicingIdx = 0;
@@ -3175,13 +3194,17 @@
         const voicing = voicings[voicingIdx % voicings.length] || voicings[0];
         const jitter = (Math.random() - 0.5) * humanize + (layer.swingPush || 0);
         const chordTime = safeEventTime(time + jitter);
+        const hold = Math.min(
+          Tone.Time(duration).toSeconds(),
+          stepsToNext[step % pattern.length] * Tone.Time("16n").toSeconds()
+        );
         try {
           hammer.triggerAttackRelease("128n", chordTime, clamp(baseVel * trigger * 0.28, 0.018, 0.13));
         } catch (e) {}
         voicing.forEach((note, i) => {
           const delay = i * (role === "bed" ? 0.024 : 0.017);
           const vel = clamp(baseVel * trigger * (0.86 + Math.random() * 0.28), 0.025, 0.58);
-          piano.triggerAttackRelease(note, duration, safeEventTime(chordTime + delay), vel);
+          piano.triggerAttackRelease(note, hold, safeEventTime(chordTime + delay), vel);
         });
       }
       step++;
@@ -3207,10 +3230,10 @@
     }).connect(hammerFilter);
     const piano = new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: "triangle" },
-      envelope: { attack: 0.012, decay: 0.36, sustain: 0.045, release: 0.68 },
+      envelope: { attack: 0.012, decay: 0.36, sustain: 0.045, release: 0.45 },
       volume: -6.2
     }).connect(lp);
-    piano.maxPolyphony = 6;
+    piano.maxPolyphony = PIANO_VOICES;
 
     let bar = 0;
     const id = Tone.Transport.scheduleRepeat((time) => {
@@ -3244,10 +3267,10 @@
     const lp = new Tone.Filter({ frequency: 2450, type: "lowpass", Q: 0.42 }).connect(room);
     const piano = new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: "triangle" },
-      envelope: { attack: 0.018, decay: 0.38, sustain: 0.045, release: 0.72 },
+      envelope: { attack: 0.018, decay: 0.38, sustain: 0.045, release: 0.45 },
       volume: -10.5
     }).connect(lp);
-    piano.maxPolyphony = 6;
+    piano.maxPolyphony = PIANO_VOICES;
     const voicings = [
       ["E3", "A3", "D4", "F4"],
       ["F3", "Bb3", "Eb4", "G4"],
@@ -3590,6 +3613,7 @@
     stop,
     setGenre,
     rebuild,
+    setEnergyTrim,
     isLight,
     dispose,
     get state() {

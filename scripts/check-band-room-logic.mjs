@@ -1792,7 +1792,8 @@ assert.match(html, /rel="manifest" href="manifest-band-room\.webmanifest\?v=br-i
 assert.match(html, /id="install-hint"/, "Band Room should expose the PWA install hint banner for BG-playback stability");
 assert.match(html, /id="br-reset-audio"/, "Band Room should expose a visible Reset Audio control");
 assert.match(html, /id="br-boot-status"/, "Band Room should render boot/version diagnostics");
-assert.match(html, /controllerchange/, "Band Room SW reload should wait for controllerchange before reloading");
+assert.match(html, /<script src="app-update\.js\?v=\d+" defer><\/script>/, "Band Room should use the shared PWA registration and update bar");
+assert.match(readFileSync("app-update.js", "utf8"), /addEventListener\("controllerchange", reload\)/, "Band Room SW reload should wait for controllerchange before reloading");
 assert.match(source, /function scheduleMobileSuspendRelease\(/, "Band Room should run panic releases while mobile screen lock is happening");
 assert.match(source, /window\.addEventListener\("blur"/, "Band Room should treat mobile blur as a background transition");
 assert.match(source, /document\.addEventListener\("freeze"/, "Band Room should handle page lifecycle freeze");

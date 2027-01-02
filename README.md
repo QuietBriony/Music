@@ -109,6 +109,10 @@ UCM（Unified Cognitive Model）を音楽生成エンジンへ翻訳し、
 - ✅ **JS syntax**: `node scripts/check-js.mjs`
 - ✅ **Band Room pure logic**: `node scripts/check-band-room-logic.mjs`
 - ✅ **FM route / handoff DOM**: `node scripts/check-fm-route-badge.mjs`
+- ✅ **Hazama FM の再生と停止**: `node scripts/check-fm-playback.mjs`
+- ✅ **Music Core Rig のパッドと中断**: `node scripts/check-core-rig.mjs`
+- ✅ **SYNCの受け渡し**: `node scripts/check-sync-handoff.mjs`
+- ✅ **PWAの版の入れ替え**: `node scripts/check-sw-update.mjs`
 - ✅ **Music satellite / engine seam**: `node scripts/check-music-satellite-contract.mjs`
 - ✅ **Music host DOM seam**: `node scripts/check-music-host-dom-contract.mjs`
 - ✅ **External dependency / model-weight gate**: `node scripts/check-external-dependencies.mjs`

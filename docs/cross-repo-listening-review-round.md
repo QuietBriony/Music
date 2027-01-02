@@ -42,7 +42,7 @@ Use cluster-root serving because `chill/session.html` may load the optional
 ### 1. namima
 
 - URL: `http://127.0.0.1:8130/namima/`
-- Start with `Tap to start`.
+- Touch the water to start (the first sound comes from where you touch).
 - Listen to one calm pass.
 - Tap lightly.
 - Save `TRACE`.

@@ -333,6 +333,7 @@
         "fm-focus-status",
         "fm-genre",
         "fm-next",
+        "fm-notice",
         "fm-now",
         "fm-progress",
         "fm-resume",
@@ -351,10 +352,12 @@
         "fm-runtime-status",
         "fm-section",
         "fm-shuffle-status",
+        "fm-sync-next",
         "fm-sync-status",
         "fm-trace-body",
         "fm-trace-btn",
         "fm-trace-close",
+        "fm-trace-detail",
         "fm-trace-panel",
         "fm_play",
         "fm_shuffle",
@@ -373,7 +376,7 @@
           "target": "document.getElementById(id)"
         },
         "dollar_calls": {
-          "literal_call_count": 64,
+          "literal_call_count": 68,
           "literal_call_counts": {
             "auto_toggle": 1,
             "background_value": 2,
@@ -389,8 +392,9 @@
             "fm-focus-mode": 2,
             "fm-focus-status": 1,
             "fm-genre": 2,
-            "fm-next": 1,
-            "fm-now": 4,
+            "fm-next": 2,
+            "fm-notice": 1,
+            "fm-now": 3,
             "fm-resume": 2,
             "fm-route": 2,
             "fm-route-close": 1,
@@ -400,14 +404,16 @@
             "fm-route-status": 1,
             "fm-runtime-mode": 2,
             "fm-runtime-status": 1,
-            "fm-section": 1,
+            "fm-section": 2,
             "fm-shuffle-status": 1,
+            "fm-sync-next": 1,
             "fm-sync-status": 1,
             "fm-trace-body": 1,
             "fm-trace-btn": 1,
             "fm-trace-close": 1,
+            "fm-trace-detail": 1,
             "fm-trace-panel": 1,
-            "fm_play": 2,
+            "fm_play": 3,
             "fm_shuffle": 2,
             "fm_sync": 2,
             "install-hint": 2,
@@ -416,7 +422,7 @@
             "install-hint-dismiss": 1,
             "install-hint-toggle": 1,
             "mandala-container": 1,
-            "output_level": 4
+            "output_level": 3
           },
           "literal_ids": [
             "auto_toggle",
@@ -434,6 +440,7 @@
             "fm-focus-status",
             "fm-genre",
             "fm-next",
+            "fm-notice",
             "fm-now",
             "fm-resume",
             "fm-route",
@@ -446,10 +453,12 @@
             "fm-runtime-status",
             "fm-section",
             "fm-shuffle-status",
+            "fm-sync-next",
             "fm-sync-status",
             "fm-trace-body",
             "fm-trace-btn",
             "fm-trace-close",
+            "fm-trace-detail",
             "fm-trace-panel",
             "fm_play",
             "fm_shuffle",
@@ -1190,6 +1199,10 @@
           "tag": "div"
         },
         {
+          "id": "fm-notice",
+          "tag": "p"
+        },
+        {
           "id": "fm-now",
           "tag": "div"
         },
@@ -1262,6 +1275,10 @@
           "tag": "span"
         },
         {
+          "id": "fm-sync-next",
+          "tag": "div"
+        },
+        {
           "id": "fm-sync-status",
           "tag": "div"
         },
@@ -1276,6 +1293,10 @@
         {
           "id": "fm-trace-close",
           "tag": "button"
+        },
+        {
+          "id": "fm-trace-detail",
+          "tag": "pre"
         },
         {
           "id": "fm-trace-panel",
@@ -1586,8 +1607,7 @@
           "values": [
               "focus-30",
               "drive-30",
-              "night-30",
-              "stop"
+              "night-30"
             ]
           },
         {

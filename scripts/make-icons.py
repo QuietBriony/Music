@@ -1,10 +1,12 @@
-"""Generate Hazama FM + Music Core Rig PWA icons.
+"""Generate Hazama FM + Music Core Rig + Music Stack (Listen) PWA icons.
 
 Produces:
   icons/icon-{96,192,512,512-maskable}.png       — Hazama FM (mint rings)
   icons/apple-touch-icon.png                     — Hazama FM iOS (180x180)
   icons/mixer-{96,192,512,512-maskable}.png      — Mixer (warm 9-fader radial)
   icons/mixer-apple-touch-icon.png               — Mixer iOS (180x180)
+  icons/listen-{96,192,512,512-maskable}.png     — Listen (one record, four ways in)
+  icons/listen-apple-touch-icon.png              — Listen iOS (180x180)
 
 Run from the repo root:
   python scripts/make-icons.py
@@ -199,6 +201,34 @@ def make_mixer_icon(size: int, *, maskable: bool = False) -> Image.Image:
     return img
 
 
+# ---- Listen icon (one record, four ways in) -------------------------------
+
+# listen.html の4枚と同じ色・同じ並び（左上・右上・左下・右下）
+LISTEN_PATHS = [
+    (180, (113, 217, 208)),  # ARCB 原曲
+    (270, (240, 191, 104)),  # ダブ・エコー
+    (90, (229, 141, 166)),   # テクノ・303
+    (0, (122, 182, 232)),    # 静かな音
+]
+
+
+def make_listen_icon(size: int, *, maskable: bool = False) -> Image.Image:
+    """FMの輪を、表紙の4色で四つに分けた1枚の盤。小さくても読めるよう4倍で描いて縮める。"""
+    big = size * 4
+    img = radial_gradient(big)
+    d = ImageDraw.Draw(img, "RGBA")
+    c = big / 2
+    radius = big * (0.36 if maskable else 0.42)
+    for start, color in LISTEN_PATHS:
+        for r, width, alpha in ((1.0, 0.15, 255), (0.70, 0.055, 210), (0.50, 0.04, 150)):
+            gap = 5 / r
+            d.arc([c - radius * r, c - radius * r, c + radius * r, c + radius * r],
+                  start + gap, start + 90 - gap, fill=(*color, alpha), width=max(2, int(radius * width)))
+    dot = radius * 0.15
+    d.ellipse([c - dot, c - dot, c + dot, c + dot], fill=(236, 247, 250, 255))
+    return img.resize((size, size), Image.LANCZOS)
+
+
 def save(img: Image.Image, name: str) -> None:
     p = OUT / name
     img.save(p, "PNG", optimize=True)
@@ -219,6 +249,12 @@ def main() -> None:
     save(make_mixer_icon(512, maskable=True), "mixer-512-maskable.png")
     save(make_mixer_icon(180), "mixer-apple-touch-icon.png")
     save(make_mixer_icon(96), "mixer-96.png")
+    # Listen icons
+    save(make_listen_icon(192), "listen-192.png")
+    save(make_listen_icon(512), "listen-512.png")
+    save(make_listen_icon(512, maskable=True), "listen-512-maskable.png")
+    save(make_listen_icon(180), "listen-apple-touch-icon.png")
+    save(make_listen_icon(96), "listen-96.png")
 
 
 if __name__ == "__main__":

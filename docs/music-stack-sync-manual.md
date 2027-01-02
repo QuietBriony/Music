@@ -6,15 +6,15 @@ metadata-only packet として同じブラウザ内の music stack へ共有す�
 
 ## いちばん簡単な使い方
 
-1. [Music](https://quietbriony.github.io/Music/) を開く。
+1. [Core Rig](https://music-stack.pages.dev/) か [Hazama FM](https://music-stack.pages.dev/fm.html) を開く。
 2. `START` して聴く。
 3. 任意で `MIC` を押す。マイクは録音せず、入力の強さ/密度/テンポ気配だけで Music の生成を少し曲げます。
 4. 良い瞬間で `SYNC` を押す。
 5. Musicの表示か [Desk / OpenClaw repo hub](https://quietbriony.github.io/openclaw/) で推奨行き先を見る。
-6. 行き先を開き、人間が START / 再生 / Tap to start を押す。
-   - [drum-floor](https://quietbriony.github.io/drum-floor/): `AI Live / 再生`
-   - [namima](https://quietbriony.github.io/namima/): `Tap to start`
-   - [Chill Session](https://quietbriony.github.io/chill/session.html): `START`
+6. 行き先を開き、人が始める操作をする。SYNCだけでは音は始まらない。
+   - [drum-floor](https://quietbriony.github.io/drum-floor/): 再生を押す
+   - [namima](https://quietbriony.github.io/namima/): 水面に触れる
+   - [Chill Session](https://quietbriony.github.io/chill/session.html): まん中の丸を押す
 
 `chill` は `Quiet Piano / Glass Piano / Memory Piano / Soft Melody` のどれかへ自動で構えを寄せます。
 

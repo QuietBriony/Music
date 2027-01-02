@@ -1,6 +1,6 @@
-import { noteName } from './music.mjs?v=61';
-import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=61';
-import {scoreSungLines,adjacentSungLine,sungLineCue,ListeningDisplay,noteSegment,nextSegment,rangeLabel} from './full-score-support.mjs?v=61';
+import { noteName } from './music.mjs?v=62';
+import { scoreLyricAnnotations,setScoreLyric,renderLyricReference,lyricPhraseRange } from './score-lyrics.mjs?v=62';
+import {scoreSungLines,adjacentSungLine,sungLineCue,ListeningDisplay,noteSegment,nextSegment,rangeLabel} from './full-score-support.mjs?v=62';
 
 // Keep note indices separate from rests: selecting a cell must seek the actual
 // note, and must never count as a correct microphone answer.
@@ -323,7 +323,7 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     if(anchor!==null&&(state.notes!==next.notes||state.mode!==next.mode))endSelection();
     if(picker.open&&state?.notes!==next.notes)picker.close();
     if(state?.mode!==next.mode)listening.reset();state=next;if(!dialog.open)return;
-    const guitar=state.instrument==='guitar';dialog.dataset.instrument=guitar?'guitar':'sanshin';dialog.dataset.chords=String(!!state.chords);dialog.dataset.mode=state.mode;dialog.dataset.done=String(!!state.done);
+    const guitar=state.instrument==='guitar';dialog.dataset.instrument=guitar?'guitar':'sanshin';dialog.dataset.chords=String(!!state.chords);dialog.dataset.strum=String(!!state.chords&&!!state.strum);dialog.dataset.mode=state.mode;dialog.dataset.done=String(!!state.done);
     pace.hidden=guitar;
     selectButton.hidden=guitar;
     selectButton.disabled=state.mode==='pending'||!!state.previewSegment||state.previewLine!=null;
@@ -391,18 +391,19 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
     else if(state.guitarDiagram)$('finger').replaceChildren(state.guitarDiagram.cloneNode(true));
     else{const label=document.createElement('strong');label.textContent=`${note.string}弦 ${note.fret===0?'開放':note.fret+'F'}`;$('finger').replaceChildren(label);}
     $('previous').disabled=active<=0;$('next').disabled=active===playable.length-1;
-    const guide = $('guide'),playing=!guitar&&state.mode==='demo';
+    const guide = $('guide'),playing=state.mode==='demo';
     // Keep the play/pause control under the same finger. During a single
     // example its own lyric button is the stop control.
     $('stop').hidden=playing;
     guide.hidden=playing&&(state.previewLine!=null||state.previewSegment);
-    if (guitar) guide.textContent = state.mode === 'demo' ? '■ ガイドを止める' : '♪ ガイドで進む';
+    if (guitar) guide.textContent = playing ? '■ 止める' : state.paused ? '▶ ここから続ける' : '♪ お手本';
     else {
-      guide.textContent = playing ? (state.loop?'停止':'一時停止') : '♪ お手本';
+      guide.textContent = playing ? (state.loop?'停止':'一時停止') : state.paused ? '▶ ここから続ける' : '♪ お手本';
       guide.setAttribute('aria-label', playing ? (state.loop?'反復のお手本を停止':'お手本を今の音で一時停止') :
         state.loop ? '反復範囲の最初からお手本を聴く' : state.done ? '曲の最初からお手本を聴く' : '今の音からお手本を聴く');
     }
     if (guitar) guide.removeAttribute('aria-label');
+    $('next').textContent=guitar&&state.chords?'次のコード':'次の音';
     $('stop').disabled=state.mode==='idle';
     renderMicControl();
     if(!guitar)text($('adjust-target'),`今は「${note.symbol}」 ${note.position}（${noteName(note.midi)}）`);
@@ -467,5 +468,5 @@ export function mountFullScore({onSeek,onGuide,onPreviewLine,onLineDrill,onStop,
       referenceLines=sheet.lines;
       referenceNotes=sheet.notes;
     }
-  },open(){dialog.showModal();focus(state?.instrument==='sanshin');renderedNotes=null;$('sheet').scrollTop=0;update(state);reveal(true,false);},close(){if(dialog.open)dialog.close();}};
+  },open(){dialog.showModal();$('title').focus({preventScroll:true});focus(true);renderedNotes=null;$('sheet').scrollTop=0;update(state);reveal(true,false);},close(){if(dialog.open)dialog.close();}};
 }

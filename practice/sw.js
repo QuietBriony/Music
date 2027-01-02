@@ -1,21 +1,22 @@
 // Deliberately scoped to /practice/. Never changes the root Music PWA cache.
 // Releases through v59 remove *every* other "music-practice-" cache.
 // A waiting update needs to survive that cleanup before it can take control.
-const CACHE = 'music-practice:v61';
-const SHELL = ['./lyric-notes.mjs?v=61', './songs/learning-provenance.json', './sanshin-core.mjs?v=61', './sanshin-view.mjs?v=61', './sanshin-guide.mjs?v=61', './sanshin.css?v=61', './songs/sanshin-provenance.json', './songs/tinsagu.mid', './', './index.html', './style.css?v=61', './presets.css?v=61', './app.mjs?v=61', './instrument-voice.mjs?v=61', './music.mjs?v=61', './midi.mjs?v=61', './chords.mjs?v=61', './scores.mjs?v=61', './singalong.mjs?v=61', './singalong-courses.mjs?v=61', './jigsaw-cues.mjs?v=61', './hand-guide.mjs?v=61', './hand-guide-core.mjs?v=61', './hand-guide.css?v=61', './songs/hand-guide-provenance.json', './songs/jigsaw-study.json', './video-cues.mjs?v=61', './singalong-core.mjs?v=61', './youtube.mjs?v=61', './singalong.css?v=61', './songs/singalong-provenance.json', './progress.mjs?v=61', './polyphonic.mjs?v=61', './lyrics.mjs?v=61', './lyric-storage.mjs?v=61', './lyric-presets.mjs?v=61', './session.css?v=61', './songs/lyrics-provenance.json', './songs/tokiyo-study.json', './tuner.mjs?v=61', './learning.mjs?v=61', './songs/amazing-grace.mid', './songs/twinkle.mid', './songs/ode-to-joy.mid', './songs/provenance.json', './manifest.webmanifest', './icon.svg', '../icons/icon-192.png', '../icons/icon-512.png', '../icons/apple-touch-icon.png'];
-SHELL.push('./song-support.mjs?v=61','./video-lyrics.mjs?v=61','./score-lyrics.mjs?v=61','./score-strip.mjs?v=61','./mic-input.mjs?v=61','./guitar-playlist.mjs?v=61','./guitar-playlist.css?v=61','./songs/guitar-playlist.json','./sanshin-playlist.mjs?v=61','./songs/sanshin-playlist.json','./tablet.css?v=61','./full-score.mjs?v=61', './full-score-support.mjs?v=61','./guide-clock.mjs?v=61','./full-score.css?v=61');
-SHELL.push('./chord-guide.mjs?v=61','./chord-guide.css?v=61');
-SHELL.push('./harmony-timeline.mjs?v=61','./estimated-courses.mjs?v=61','./auto-follow.css?v=61','./songs/auto-follow-provenance.json');
-SHELL.push('./app-shell.mjs?v=61','./app-shell.css?v=61');
-SHELL.push('./app-update.mjs?v=61','./first-song.mjs?v=61');
-SHELL.push('./song-coach.mjs?v=61','./material-courses.mjs?v=61','./material-arrangements.mjs?v=61','./sanshin-materials.mjs?v=61','./materials.css?v=61','./songs/material-provenance.json');
-const VERSION = '61';
-SHELL.push('./mic-permission.mjs?v=61');
-SHELL.push('./sanshin-session.mjs?v=61','./sanshin-study.css?v=61','./sanshin-follow.mjs?v=61','./songs/asatoya.mid','./songs/asatoya-provenance.json');
+const CACHE = 'music-practice:v62';
+const SHELL = ['./lyric-notes.mjs?v=62', './songs/learning-provenance.json', './sanshin-core.mjs?v=62', './sanshin-view.mjs?v=62', './sanshin-guide.mjs?v=62', './sanshin.css?v=62', './songs/sanshin-provenance.json', './songs/tinsagu.mid', './', './index.html', './style.css?v=62', './presets.css?v=62', './app.mjs?v=62', './instrument-voice.mjs?v=62', './music.mjs?v=62', './midi.mjs?v=62', './chords.mjs?v=62', './scores.mjs?v=62', './singalong.mjs?v=62', './singalong-courses.mjs?v=62', './jigsaw-cues.mjs?v=62', './hand-guide.mjs?v=62', './hand-guide-core.mjs?v=62', './hand-guide.css?v=62', './songs/hand-guide-provenance.json', './songs/jigsaw-study.json', './video-cues.mjs?v=62', './singalong-core.mjs?v=62', './youtube.mjs?v=62', './singalong.css?v=62', './songs/singalong-provenance.json', './progress.mjs?v=62', './polyphonic.mjs?v=62', './lyrics.mjs?v=62', './lyric-storage.mjs?v=62', './lyric-presets.mjs?v=62', './session.css?v=62', './songs/lyrics-provenance.json', './songs/tokiyo-study.json', './tuner.mjs?v=62', './learning.mjs?v=62', './songs/amazing-grace.mid', './songs/twinkle.mid', './songs/ode-to-joy.mid', './songs/provenance.json', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+SHELL.push('./song-support.mjs?v=62','./video-lyrics.mjs?v=62','./score-lyrics.mjs?v=62','./score-strip.mjs?v=62','./mic-input.mjs?v=62','./guitar-playlist.mjs?v=62','./guitar-playlist.css?v=62','./songs/guitar-playlist.json','./sanshin-playlist.mjs?v=62','./songs/sanshin-playlist.json','./tablet.css?v=62','./full-score.mjs?v=62', './full-score-support.mjs?v=62','./guide-clock.mjs?v=62','./full-score.css?v=62');
+SHELL.push('./chord-guide.mjs?v=62','./chord-guide.css?v=62');
+SHELL.push('./harmony-timeline.mjs?v=62','./estimated-courses.mjs?v=62','./auto-follow.css?v=62','./songs/auto-follow-provenance.json');
+SHELL.push('./app-shell.mjs?v=62','./app-shell.css?v=62');
+SHELL.push('./app-update.mjs?v=62','./first-song.mjs?v=62');
+SHELL.push('./song-coach.mjs?v=62','./material-courses.mjs?v=62','./material-arrangements.mjs?v=62','./sanshin-materials.mjs?v=62','./materials.css?v=62','./songs/material-provenance.json');
+const VERSION = '62';
+SHELL.push('./mic-permission.mjs?v=62');
+SHELL.push('./practice-output.mjs?v=62','./device-session.mjs?v=62','./play-view.css?v=62');
+SHELL.push('./sanshin-session.mjs?v=62','./sanshin-study.css?v=62','./sanshin-follow.mjs?v=62','./songs/asatoya.mid','./songs/asatoya-provenance.json');
 SHELL.push('./songs/tsukinu.mid','./songs/tsukinu-provenance.json');
-SHELL.push('./minyo-lyrics.mjs?v=61','./minyo-verses.mjs?v=61','./songs/minyo-v42-research.json');
-SHELL.push('./folk-lyrics.mjs?v=61','./songs/aha.mid','./songs/aha-provenance.json','./songs/folk-v43-provenance.json');
-SHELL.push('./privacy.mjs?v=61','./policies.css?v=61','./video-policy.css?v=61','./terms.html','./privacy.html','./songs/youtube-status.json');
+SHELL.push('./minyo-lyrics.mjs?v=62','./minyo-verses.mjs?v=62','./songs/minyo-v42-research.json');
+SHELL.push('./folk-lyrics.mjs?v=62','./songs/aha.mid','./songs/aha-provenance.json','./songs/folk-v43-provenance.json');
+SHELL.push('./privacy.mjs?v=62','./policies.css?v=62','./video-policy.css?v=62','./terms.html','./privacy.html','./songs/youtube-status.json');
 const URLS = new Set(SHELL.map(path => new URL(path, self.location.href).href));
 const ASSET_PATHS = new Set([...URLS].map(url => new URL(url).pathname));
 const INDEX = new URL('./index.html', self.location.href).href;

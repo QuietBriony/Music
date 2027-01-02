@@ -1,5 +1,7 @@
 # Runtime Browser Listening Checklist
 
+2027-01-02　共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49。ホーム画面のBand Roomを一度開いて1分待ち、機内モードにして開き直すと、[Band Room](../band-room.html)・[Listen](../listen.html)・[FM](../fm.html)が開くこと。再生中に更新が届いても音が止まらず、案内は画面の下に1行だけ出ること。[Lyric Lab](../lyric-lab.html)は、最初の欄に一行打って閉じ、開き直すと「書きかけ」に残っていること。「歌う」で手持ちの曲を流し、消音スイッチが入っている時は鳴らないこと。
+
 2026-12-31　共通PWA hazama-fm-v485、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=48。[カラオケ](../band-room.html?mode=karaoke)の「新ネタも聴かせて！」で曲名を選び、01「いいねのうた（満ち潮）」と07「生ベースに返す｜小石」が無音で開くこと。案内からカラオケに戻れること。手元の検討盤には案内を出しません。
 
 2026-12-31　共通PWA hazama-fm-v484、band-room.js?v=br-314、band-room.css?v=br-124、audio/premix-preview.mjs?v=47。[カラオケ](../band-room.html?mode=karaoke)でパートを選んだだけでは無音、全パートへの復帰、区間の同じ位置での比較、曲替えを確認。テスト用D1で再生位置と自由入力、行の修正案、再送、オフライン時のコピーを確認。自分用メモは送らず、公開版で受信箱を閲覧できないこと。
@@ -348,9 +350,9 @@ Run this when a PR touches `sw.js`, `fm.html`, or installed-app cache busting.
   `shuffle`, `AI fill`, DJ set buttons, mic follow, and `40HZ`.
 - Confirm cache markers match exactly across `fm.html`, `index.html`,
   `band-room.html`, and `sw.js`. Current repo markers include
-  `engine.js?v=fm-119`, `fm.css?v=fm-54`, `fm.js?v=fm-72`,
-  `audio/genre-flavor.js?v=fm-81`, `audio/ai-fills.js?v=fm-71`,
-  `style.css?v=fm-28`, `band-room.css?v=br-96`,
+  `engine.js?v=fm-121`, `fm.css?v=fm-56`, `fm.js?v=fm-73`,
+  `audio/genre-flavor.js?v=fm-82`, `audio/ai-fills.js?v=fm-71`,
+  `style.css?v=fm-29`, `band-room.css?v=br-96`,
   `band-room.js?v=br-251`, `audio/audio-safety.js?v=br-68`,
   `manifest-band-room.webmanifest?v=br-icon-1`, and `hazama-fm-v418`.
 - For v395 Tabasco inventory retirement, update an existing installed PWA and confirm the

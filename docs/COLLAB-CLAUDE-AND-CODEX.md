@@ -1,5 +1,7 @@
 # Collab: claude code と codex の並列開発プレイブック
 
+2027-01-02　Hazama FM・Music Core Rig・SYNC・PWAを変える時は、AGENTS.md の4つの検査に加えて check-fm-playback・check-core-rig・check-sync-handoff・check-sw-update を通します。部品の番号（?v=）は、HTMLと sw.js の一覧を同じコミットで変えます。別々の枝で番号を上げた時は、統合する側で番号を1つに決めてから全体gateをやり直します。SYNCの渡す側（FM・Core Rig）と受ける側（Chill・Namima・Drum Floor・Desk）は、近い時刻に公開します。
+
 2026-12-31　[カラオケ](../band-room.html?mode=karaoke)の5曲で、歌・ギター・ベース・ドラムを一つずつ抜けます。録り直しの希望と一行ずつの英詞の修正案を、確認後に管理者へ送れます。歌詞や音源を追加せず、管理者が受け取った投稿を公開ファイルに含めません。共有用の歌詞棚とは別の表を使います。
 
 2026-12-31　Band Room の[カラオケ](../band-room.html?mode=karaoke)は既存の公開英詞だけを参照します。改稿案や録音は公開物に含めず、音声の追加もありません。

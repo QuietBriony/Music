@@ -16,7 +16,7 @@ export function mountFirstSong({ getInstrument, onStep, onStop, onReveal }) {
   const $ = id => document.getElementById(id);
   let saved; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch { /* Optional storage. */ }
   const progress = readFirstSong(saved);
-  let active = false, busy = false, transition = false, ticket = 0, showLauncher = saved?.showLauncher !== false;
+  let active = false, busy = false, transition = false, ticket = 0, picked = false, showLauncher = saved?.showLauncher !== false;
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...progress, showLauncher })); } catch { $('first-song-note').textContent = 'この端末では続きの保存ができません。今の練習は続けられます。'; } };
   function render() {
     const instrument = getInstrument(), course = FIRST_SONGS[instrument], step = progress[instrument].step;
@@ -27,6 +27,7 @@ export function mountFirstSong({ getInstrument, onStep, onStop, onReveal }) {
     $('first-song-launch').hidden = active;
     $('first-song-coach').hidden = !active;
     $('first-song').classList.toggle('is-active', active); document.body.classList.toggle('first-song-active', active);
+    document.body.classList.toggle('first-song-picked', picked && !active);
     $('first-song-heading').textContent = step === 4 ? '今日の練習、おつかれさまでした' : `${step} / 3 · ${['', '調弦する', course.drill, '最後まで通す'][step] || ''}`;
     $('first-song-tip').textContent = step === 4 ? '途中で止まっても大丈夫。難しかった所をもう一度練習したり、好きな曲へ進めます。' : course.tips[step - 1] || '';
     $('first-song-next').textContent = step === 1 ? '準備できた → 音を練習' : step === 2 ? '1曲を通して練習する' : step === 3 ? '今日の練習を終える' : '曲を選ぶ';
@@ -52,10 +53,15 @@ export function mountFirstSong({ getInstrument, onStep, onStop, onReveal }) {
   $('first-song-start').onclick = () => { const step = progress[getInstrument()].step; go(step > 0 && step < 4 ? step : 1); };
   $('first-song-next').onclick = () => { const step = progress[getInstrument()].step; if (step === 4) { leave(); $('browse-songs').click(); } else go(step + 1); };
   $('first-song-back').onclick = () => go(progress[getInstrument()].step - 1);
-  $('first-song-close').onclick = () => { onStop(); transition = false; showLauncher = true; onReveal(); leave(); store(); };
-  $('first-song-open').onclick = () => { onStop(); transition = false; showLauncher = true; onReveal(); leave(); store(); window.scrollTo({top:0,behavior:'instant'}); };
+  // On a phone the card waits below the tuner. Asked for by name, or put aside
+  // for later, it takes the top of the page so the next button is in sight.
+  const present = () => {
+    onStop(); transition = false; showLauncher = picked = true; onReveal(); leave(); store();
+    window.scrollTo({ top: 0, behavior: 'instant' }); $('first-song').scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  };
+  $('first-song-close').onclick = $('first-song-open').onclick = present;
   for (const selector of ['.view-switch button', '.instrument-switch button', '#browse-songs', '#beginner-path button']) {
-    for (const button of document.querySelectorAll(selector)) button.addEventListener('click', () => { transition = false; if(!button.matches('.instrument-switch button'))showLauncher = false; leave(); store(); });
+    for (const button of document.querySelectorAll(selector)) button.addEventListener('click', () => { transition = false; if(!button.matches('.instrument-switch button'))showLauncher = picked = false; leave(); store(); });
   }
   render(); return { render };
 }

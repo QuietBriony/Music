@@ -18,7 +18,7 @@
   });
 
   const MUSIC_STACK_ROUTE_URLS = Object.freeze({
-    music: "https://quietbriony.github.io/Music/",
+    music: "https://music-stack.pages.dev/",
     chill: "https://quietbriony.github.io/chill/session.html",
     drum_floor: "https://quietbriony.github.io/drum-floor/",
     namima: "https://quietbriony.github.io/namima/",
@@ -67,9 +67,9 @@
         short_label: "techno balance",
         next_task: highBpm ? "techno-acid-kick-ratchet-listening-pass" : "techno-acid-kick-hat-listening-pass",
         reason: highBpm
-          ? "FM techno is in high-BPM review range; check kick/body, acid byoing, sparse hat, and IDM ratchets before another sound patch."
-          : "FM techno was saved; check kick/body, acid byoing, and sparse hat before routing groove ideas outward.",
-        action: "Musicのfm.htmlでtechnoをもう一度聴き、違和感があればMusic側の小さな音色/密度PRにする。",
+          ? "速いテンポ。キックと細かい音が詰まっていないか、Core Rigで確かめる。"
+          : "キックと高い音の強さを、Core Rigで確かめる。",
+        action: "Core RigでPUNCHとREPEATを押しながら、太鼓の強さと細かさを聴く。",
         cluster_reference: "drum-floor"
       },
       piano: {
@@ -77,8 +77,8 @@
         target_repo: "chill",
         short_label: "piano foreground",
         next_task: "piano-foreground-chill-reference-listening-pass",
-        reason: "FM piano was saved; check whether dry piano stays foreground and whether the quiet/trio direction belongs in chill.",
-        action: "chill sessionのquiet piano/trio方向と比べ、Music側に残す成分とchillへ寄せる成分を分ける。",
+        reason: "ピアノの静けさを、chillの演奏と聴き比べる。",
+        action: "chillを開いてSTART。静かなピアノのどこを残したいかを聴く。",
         cluster_reference: "Music"
       },
       ambient: {
@@ -86,8 +86,8 @@
         target_repo: "namima",
         short_label: "safe ambient",
         next_task: "namima-safe-ripple-reference-check",
-        reason: "FM ambient was saved; check whether the calm water/garden identity should stay namima-specific.",
-        action: "namimaを開いてsafe ambientの空気と比べ、Music側のambient washが濃すぎないか確認する。",
+        reason: "静かな空気を、namimaの水の音と聴き比べる。",
+        action: "namimaを開いて画面を押す。Musicの響きが濃すぎないかを聴く。",
         cluster_reference: "Music"
       },
       lofi: {
@@ -95,8 +95,8 @@
         target_repo: "chill",
         short_label: "lofi memory",
         next_task: "lofi-tape-memory-restraint-check",
-        reason: "FM lofi was saved; check whether crackle and memory should remain a restrained listening layer.",
-        action: "Musicでlofiを聴き直し、chill側のlong-form listeningへ渡せる記憶/余白だけを候補化する。",
+        reason: "くすんだ響きを、chillの長い演奏と聴き比べる。",
+        action: "chillを開いてSTART。長く聴いて、残したい響きと間を決める。",
         cluster_reference: "Music"
       },
       jazz: {
@@ -104,8 +104,8 @@
         target_repo: "chill",
         short_label: "jazz pocket",
         next_task: "jazz-brush-walking-bass-pocket-check",
-        reason: "FM jazz was saved; check brush/walking-bass feel before deciding whether chill or drum-floor owns the next pass.",
-        action: "jazzを聴いて、人間的なpocketはchill、rhythm grammarはdrum-floorとして分けてメモする。",
+        reason: "ブラシと歩くベースを、chillの演奏と聴き比べる。",
+        action: "chillを開いてSTART。拍の並びを確かめたい時はDrum Floorも使う。",
         cluster_reference: "drum-floor"
       },
       funk: {
@@ -113,8 +113,8 @@
         target_repo: "drum-floor",
         short_label: "funk pocket",
         next_task: "funk-clavi-drum-floor-pocket-check",
-        reason: "FM funk was saved; check syncopation and body pocket against drum-floor rather than turning Music into every groove.",
-        action: "drum-floorでbody pocketを確認し、Music側はclavi/EP色の必要量だけを小さく調整する。",
+        reason: "跳ねる拍を、Drum Floorの太鼓で確かめる。",
+        action: "Drum Floorを開いて再生。太鼓だけでも体が動くかを聴く。",
         cluster_reference: "Music"
       },
       any: {
@@ -122,8 +122,8 @@
         target_repo: "Music",
         short_label: "core arc",
         next_task: "core-radio-arc-listening-pass",
-        reason: "FM any was saved; this is mostly Music Core Rig/radio-brain review rather than a cluster handoff.",
-        action: "Musicでlong-form arcを聴き、genre pillではなくCore Rig側の密度/余白を確認する。",
+        reason: "いろいろ混ざった音なので、Core Rigのつまみで好みを探す。",
+        action: "Core Rigを開き、ENERGYとCREATIONで音の多さを決める。",
         cluster_reference: "openclaw"
       }
     }[dominant.genre] || null;
@@ -172,29 +172,29 @@
     };
 
     let destination = "chill";
-    let reason = "ピアノ/ベース/trioで質感を確認する段階。";
-    let action = "chill sessionを開いてSTART。DRUMSは必要な時だけ押す。";
+    let reason = "落ち着いた音。chillのピアノに合う。";
+    let action = "chillを開いてSTART。太鼓は要る時だけ足す。";
 
     if (review.lowEndRisk > 0.72 || review.densityRisk > 0.78 || review.brightnessRisk > 0.8) {
       destination = "music";
       reason = review.lowEndRisk > 0.72
-        ? "低域の圧が強いので、外へ流す前にMusic内で低域を削る。"
+        ? "低い音が強め。次へ渡す前に、少し減らす。"
         : review.densityRisk > 0.78
-          ? "密度が高いので、signature/cellより間を優先する。"
-          : "明るい粒が強いので、transientとchromeを柔らかくする。";
-      action = "Musicで聴き続け、VOID/DRIFTやOUTPUTを確認してからSYNCし直す。";
+          ? "音が多め。足すより、間を空ける。"
+          : "高い音が目立つ。少し柔らかくする。";
+      action = "VOIDかDRIFTで間を作り、もう一度SYNCする。";
     } else if (activePads.includes("void") || kits.spaceKit > 0.54 || scores.namima > Math.max(scores.chill, scores.drum_floor) + 0.05) {
       destination = "namima";
-      reason = "空気、水面、透明な尾として受ける方が良い状態。";
-      action = "namimaを開いてTap to start。音は自動開始しない。";
+      reason = "静かに広がる音。namimaの水の音に合う。";
+      action = "namimaを開いて画面を押す。勝手には鳴らない。";
     } else if (scores.drum_floor > 0.48 && density > 0.3 && pressure < 0.72 && parts.voidness < 0.58) {
       destination = "drum_floor";
-      reason = "中高域のrhythm cueをdrum-floorで確認できる状態。";
-      action = "drum-floorを開き、再生でpreviewする。";
+      reason = "拍がはっきりしている。Drum Floorの太鼓に合う。";
+      action = "Drum Floorを開いて再生を押す。";
     } else if (scores.openclaw > 0.48 && review.referenceFit < 0.38) {
       destination = "openclaw";
-      reason = "制作判断がまだ散っているので、OpenClaw Desk (openclaw repo hub) で見立てを確認する。";
-      action = "OpenClaw Deskを開き、Musicを磨く/各repoへ流すカードを見る。";
+      reason = "方向がまだ定まっていない。Deskで見比べる。";
+      action = "Deskを開き、次に進める案を選ぶ。";
     }
     if (fmCue && fmCue.confidence >= 0.46) {
       destination = fmCue.destination;

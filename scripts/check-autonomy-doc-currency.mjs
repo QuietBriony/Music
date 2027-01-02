@@ -228,6 +228,7 @@ for (const [index, document] of manifest.documents.entries()) {
 
 const sw = read("sw.js");
 const fmHtml = read("fm.html");
+const coreHtml = read("index.html");
 const bandRoomHtml = read("band-room.html");
 const architecture = read("docs/HAZAMA-FM-ARCHITECTURE.md");
 const handoff = read("docs/CODEX-HANDOFF.md").replace(/\r\n/g, "\n");
@@ -244,7 +245,7 @@ function versionedAsset(html, path) {
 
 for (const marker of [
   swVersion,
-  versionedAsset(fmHtml, "style.css"),
+  versionedAsset(coreHtml, "style.css"),
   versionedAsset(fmHtml, "fm.css"),
   versionedAsset(fmHtml, "engine.js"),
   versionedAsset(fmHtml, "audio/genre-flavor.js"),

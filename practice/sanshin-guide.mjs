@@ -1,12 +1,12 @@
-import {CONSENT_EVENT,POLICY_OPEN_EVENT,hasYouTubeConsent} from './privacy.mjs?v=61';
-import { mountVideoLyrics } from './video-lyrics.mjs?v=61';
-import { SANSHIN_PLAYLIST } from './sanshin-playlist.mjs?v=61';
-import { SANSHIN_POSITIONS, sanshinPosition, positionTip } from './sanshin-core.mjs?v=61';
-import { neckDiagram,handDiagram } from './sanshin-view.mjs?v=61';
-import { lessonPlayer } from './youtube.mjs?v=61';
+import {CONSENT_EVENT,POLICY_OPEN_EVENT,hasYouTubeConsent} from './privacy.mjs?v=62';
+import { mountVideoLyrics } from './video-lyrics.mjs?v=62';
+import { SANSHIN_PLAYLIST } from './sanshin-playlist.mjs?v=62';
+import { SANSHIN_POSITIONS, sanshinPosition, positionTip } from './sanshin-core.mjs?v=62';
+import { neckDiagram,handDiagram } from './sanshin-view.mjs?v=62';
+import { lessonPlayer } from './youtube.mjs?v=62';
 export const SANSHIN_VIDEOS = Object.fromEntries([...SANSHIN_PLAYLIST.tracks,...SANSHIN_PLAYLIST.basicTracks].map(t=>[t.id,t]));
-import { SANSHIN_MATERIALS,ANATA_PERFORMANCE,ANATA_LESSON,sanshinMaterialChoice,sanshinSessionKey,sanshinLyricKey,lessonChapter } from './sanshin-materials.mjs?v=61';
-import { lessonWindow,lessonRange,performanceProgress,sanshinSession,addLessonMark } from './sanshin-session.mjs?v=61';
+import { SANSHIN_MATERIALS,ANATA_PERFORMANCE,ANATA_LESSON,sanshinMaterialChoice,sanshinSessionKey,sanshinLyricKey,lessonChapter } from './sanshin-materials.mjs?v=62';
+import { lessonWindow,lessonRange,performanceProgress,sanshinSession,addLessonMark } from './sanshin-session.mjs?v=62';
 const preferenceKey='music-practice-sanshin-material-anata-v1';
 const timeLabel=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
 export function mountSanshinGuide({onTakeOver}) {
@@ -167,7 +167,7 @@ export function mountSanshinGuide({onTakeOver}) {
       $('title').textContent=course?`${course.title} · 工工四と弾き語り`:'工工四から、指の位置を調べる';
       if(course){$('source').href=course.source;$('source').textContent=`先生の掲載ページ（${course.credit}） ↗`;$('outside').href=`https://www.youtube.com/watch?v=${course.video}`;}
       lyrics.use(song?sanshinLyricKey(song,variant):'video:sanshin:lookup',course?.title||'工工四の指の確認',{inVideo:!!course});$('lyrics-host').hidden=!course;showSymbol(symbol);controls();status('「動画を読み込む」を押した時だけYouTubeへ接続します。');
-      if(!dialog.open)dialog.showModal();$('dialog-body').scrollTop=0;
+      if(!dialog.open){dialog.showModal();$('title').focus({preventScroll:true});}$('dialog-body').scrollTop=0;
   }
   $('material').onchange=()=>open(song,shown,$('material').value);
   return {open,

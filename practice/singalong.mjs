@@ -1,18 +1,19 @@
-import {CONSENT_EVENT,POLICY_OPEN_EVENT,hasYouTubeConsent} from './privacy.mjs?v=61';
-import { mountVideoLyrics } from './video-lyrics.mjs?v=61';
-import { scoreLyricAnnotations,setScoreLyric } from './score-lyrics.mjs?v=61';
-import { songSupport } from './song-support.mjs?v=61';
-import { MicInputBoost } from './mic-input.mjs?v=61';
-import { cueAt } from './video-cues.mjs?v=61';
-import { PREPARED_COURSES,courseState } from './singalong-courses.mjs?v=61';
-import { MATERIAL_COURSES,materialChoice,materialLyricKey,materialUpgradeState } from './material-courses.mjs?v=61';
-import { correctedCourse,practiceClock } from './harmony-timeline.mjs?v=61';
-import { guitarShape,drawChord,fillFingerList,strumInstruction,gripCard } from './chord-guide.mjs?v=61';
-import { STUDIES } from './learning.mjs?v=61';
-import { SING_SHAPES,readSteps,videoId,validRange,fingeringText,sectionStarts } from './singalong-core.mjs?v=61';
-import { detectChord,ChordGate,chordAttackLevel } from './polyphonic.mjs?v=61';
-import { lessonPlayer } from './youtube.mjs?v=61';
-import { EASY_CAPOS,transposeChord,arrangeCourse,availableCapos,nextChange,changeCue,chordPhrase,timeLabel } from './song-coach.mjs?v=61';
+import {CONSENT_EVENT,POLICY_OPEN_EVENT,hasYouTubeConsent} from './privacy.mjs?v=62';
+import { mountVideoLyrics } from './video-lyrics.mjs?v=62';
+import { scoreLyricAnnotations,setScoreLyric } from './score-lyrics.mjs?v=62';
+import { songSupport } from './song-support.mjs?v=62';
+import { MicInputBoost } from './mic-input.mjs?v=62';
+import { holdScreen } from './device-session.mjs?v=62';
+import { cueAt } from './video-cues.mjs?v=62';
+import { PREPARED_COURSES,courseState } from './singalong-courses.mjs?v=62';
+import { MATERIAL_COURSES,materialChoice,materialLyricKey,materialUpgradeState } from './material-courses.mjs?v=62';
+import { correctedCourse,practiceClock } from './harmony-timeline.mjs?v=62';
+import { guitarShape,drawChord,fillFingerList,strumInstruction,gripCard } from './chord-guide.mjs?v=62';
+import { STUDIES } from './learning.mjs?v=62';
+import { SING_SHAPES,readSteps,videoId,validRange,fingeringText,sectionStarts } from './singalong-core.mjs?v=62';
+import { detectChord,ChordGate,chordAttackLevel } from './polyphonic.mjs?v=62';
+import { lessonPlayer,LESSON_BLOCKED } from './youtube.mjs?v=62';
+import { EASY_CAPOS,transposeChord,arrangeCourse,availableCapos,nextChange,changeCue,chordPhrase,timeLabel } from './song-coach.mjs?v=62';
 const STORAGE='music-practice-singalong-v1';
 const lessons=STUDIES.guitar.map(s=>({...s,instrument:'guitar',referenceVideo:s.video||s.lesson,video:PREPARED_COURSES[s.id]?.url||s.video||s.lesson}));
 const text=(id,value)=>{const e=document.getElementById(id);if(e.textContent!==String(value))e.textContent=value;};
@@ -37,7 +38,18 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
  function lyricPosition(){lyrics.position({videoTime:ready?Number(player?.getCurrentTime?.())||0:state.videoTime||0,stepTime:state.index*4*60/85,ready});}
  function revealTrack(){const v=$('sing-chord-track'),cell=v.querySelector('[aria-current="true"]');if(!cell||!v.clientHeight)return;const a=v.getBoundingClientRect(),b=cell.getBoundingClientRect();if(b.top<a.top||b.bottom>a.bottom)v.scrollTo({top:v.scrollTop+b.top-a.top-18,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
  new ResizeObserver(revealTrack).observe($('sing-chord-track'));
- const status=value=>text('sing-status',value);
+ let prompt='';
+ const status=(value,untilPlaying=false)=>{text('sing-status',value);prompt=untilPlaying?value:'';};
+ const playing=()=>{try{return ready&&[1,3].includes(player.getPlayerState());}catch{return false;}};
+ // One button starts and stops. Its words, and the screen staying lit, follow
+ // what the video or the microphone is really doing.
+ function syncPlaying(){
+  const on=playing();$('singalong-screen').dataset.playing=String(on);
+  text('sing-play',on?'■ 止める':waiting?'▶ 続ける':player?.localClock?'▶ コード送り開始':'▶ 再生');
+  if(on&&prompt&&$('sing-status').textContent===prompt)status('');
+  holdScreen('singalong',on||!!ctx);
+ }
+ $('sing-player').addEventListener(LESSON_BLOCKED,()=>{if(active&&!document.hidden)status('動画が画面から外れたので止めました。動画が見えるところで「再生」を押すと続けられます。',true);});
  const canFollow=()=>!!course&&!course.noNative&&videoId(selected.video)===course.video&&steps===course.steps;
  const following=()=>canFollow()&&state.follow;
  const finishedVideo=()=>following()&&cueAt(course.times,state.videoTime,state.offset,course.end)?.ended;
@@ -55,7 +67,16 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
   if(following())state.index=cueAt(course.times,state.videoTime,state.offset,course.end).index;
   player.seekTo(state.videoTime,true);if(!playing)player.pauseVideo();store();render();
  }
- function showPerformance(){const panel=document.querySelector('.sing-workspace');if(panel.getBoundingClientRect().top<0)panel.scrollIntoView({block:'start',behavior:'instant'});}
+ const phone=matchMedia('(max-width:650px),(max-height:500px)'),shortPhone=matchMedia('(max-width:650px) and (max-height:760px)');
+ // On a phone the video, both chords and their shapes are one view. Bring it
+ // into place only when a part of it is out of sight.
+ function showPerformance(){
+  const panel=document.querySelector('.sing-workspace');
+  if(phone.matches&&!document.body.classList.contains('sing-diagram-only')){
+   const player=$('sing-player'),shape=[$('sing-diagram'),$('sing-target')].find(e=>e.getClientRects().length);
+   if(player.getBoundingClientRect().top<0||shape?.getBoundingClientRect().bottom>innerHeight)player.scrollIntoView({block:'start',behavior:'instant'});
+  }else if(panel.getBoundingClientRect().top<0)panel.scrollIntoView({block:'start',behavior:'instant'});
+ }
  function continueVideo(){if(!ready)return;if(!player.localClock&&document.body.classList.contains('sing-diagram-only')){status('動画を再開するには「動画も並べる」を押してください。');return;}waiting=false;if(course?.material&&finishedVideo()&&!state.loop){state.videoTime=Math.max(0,course.times[steps.findIndex(s=>!s.silent)]-state.offset);player.seekTo(state.videoTime,true);} $('sing-position-details').open=true;showPerformance();player.playVideo();render();}
  function renderClock(){
   const duration=Number(player?.getDuration?.())||course?.end||1;
@@ -80,7 +101,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
   state.videoTime=time;const cue=cueAt(course.times,time,state.offset,course.end);
   if(cue.ended&&course.material&&!state.loop&&player.getPlayerState()===1){player.pauseVideo();status('通し演奏が終わりました。「再生」で演奏の始めからもう一度練習できます。');}
   if(state.index!==cue.index){const previous=steps[state.index];state.index=cue.index;gate.reset();
-   if(state.waitChanges&&!cue.ended&&!steps[cue.index]?.silent&&previous?.name!==steps[cue.index]?.name&&player.getPlayerState()===1){waiting=true;player.pauseVideo();player.seekTo(Math.max(0,course.times[cue.index]-state.offset),true);player.pauseVideo();status('押さえ替えを待っています。指が置けたら「押さえた・続ける」。マイクを開始済みなら、今のコードの確認でも進めます。');}
+   if(state.waitChanges&&!cue.ended&&!steps[cue.index]?.silent&&previous?.name!==steps[cue.index]?.name&&player.getPlayerState()===1){waiting=true;player.pauseVideo();player.seekTo(Math.max(0,course.times[cue.index]-state.offset),true);player.pauseVideo();status('押さえ替えを待っています。指が置けたら「押さえた・続ける」。マイクを開始済みなら、今のコードの確認でも進めます。',true);}
    store();render();}
   const change=changeCue(course,state.index,time,state.offset);
   text('sing-next-countdown',cue.ended?'演奏おわり':change.remaining===null?'最後のコード':`${change.started?'切替まで':'弾き始めまで'} ${change.remaining.toFixed(1)}秒`);
@@ -99,13 +120,13 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
   inputTicket++;clearInterval(meter);meter=null;stream?.getTracks().forEach(t=>t.stop());stream=null;
   for(const node of [source,analyser,silent])try{node?.disconnect();}catch{}source=analyser=silent=null;
   const old=ctx;ctx=null;if(old&&old.state!=='closed')old.close().catch(()=>{});
-  inputBoost?.disconnect();inputBoost=null;gate.reset();$('sing-mic').disabled=!steps.length||state.index>=steps.length||finishedVideo()||waitingToStart()||!!steps[state.index]?.silent;$('sing-mic-stop').disabled=true;text('sing-heard','—');
+  inputBoost?.disconnect();inputBoost=null;gate.reset();$('sing-mic').disabled=!steps.length||state.index>=steps.length||finishedVideo()||waitingToStart()||!!steps[state.index]?.silent;$('sing-mic-stop').disabled=true;text('sing-heard','—');syncPlaying();
  }
  function pause(){waiting=false;$('sing-continue').hidden=true;if(ready){const time=player?.getCurrentTime?.();if(Number.isFinite(time)){state.videoTime=time;store();}}try{player?.pauseVideo?.();}catch{}stopInput();}
- function destroyPlayer(){playerTicket++;ready=false;waiting=false;$('sing-continue').hidden=true;clearInterval(timer);timer=null;try{player?.destroy?.();}catch{}player=null;$('sing-player').replaceChildren();$('sing-load').hidden=false;$('sing-load').disabled=false;text('sing-play','▶ 再生');text('sing-clock-note','');setPlayerControls(false);}
- function setPlayerControls(value){$('singalong-screen').dataset.playerReady=String(value);for(const id of ['sing-play','sing-pause','sing-back','sing-a','sing-b','sing-loop','sing-speed','sing-seek','sing-phrase','sing-phrase-next'])$(id).disabled=!value;$('sing-song-start').disabled=!value||!canFollow();$('sing-correction-mark').disabled=!value||!!customOrder||!course||!!course.noNative||!!player?.localClock;lyricPosition();}
+ function destroyPlayer(){playerTicket++;ready=false;waiting=false;$('sing-continue').hidden=true;clearInterval(timer);timer=null;try{player?.destroy?.();}catch{}player=null;$('sing-player').replaceChildren();$('sing-load').hidden=false;$('sing-load').disabled=false;text('sing-clock-note','');delete $('sing-finger-details').dataset.chord;setPlayerControls(false);}
+ function setPlayerControls(value){$('singalong-screen').dataset.playerReady=String(value);for(const id of ['sing-play','sing-pause','sing-back','sing-a','sing-b','sing-loop','sing-speed','sing-seek','sing-phrase','sing-phrase-next'])$(id).disabled=!value;$('sing-song-start').disabled=!value||!canFollow();$('sing-correction-mark').disabled=!value||!!customOrder||!course||!!course.noNative||!!player?.localClock;syncPlaying();lyricPosition();}
  function renderDiagram(name){
-  const details=$('sing-finger-details');if(details.dataset.chord!==name){if(document.body.dataset.guitarGuide==='fingers')details.open=true;details.dataset.chord=name;}
+  const details=$('sing-finger-details');if(details.dataset.chord!==name){if(document.body.dataset.guitarGuide==='fingers'&&!(ready&&shortPhone.matches))details.open=true;details.dataset.chord=name;}
   const shape=activeShape(name),host=$('sing-diagram');host.replaceChildren();if(!shape){text('sing-fingering','音が始まるまで待ちます。');$('sing-fingers').replaceChildren();text('sing-strum-guide','ここは弾かずに待ちます。');return;}
   host.append(drawChord(name,shape));
   text('sing-fingering',fingeringText(name,shape));
@@ -165,19 +186,19 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
   text('sing-reference-note',course?.note||selected.referenceNote||(selected.id==='tokiyo'?'オーリーズの音楽室の歌詞・コード付き通し演奏。カポ4のコード名を案内します。':selected.instrument==='sanshin'?'三線の参考動画です。全曲の工工四・コード順は未設定です。この画面の指の図はギター用です。':'参考動画・演奏です。動画のキー・カポ・譜面表示を確認してください。全曲のコード順は未設定です。'));
   const support=baseCourse?.noNative?{badge:'動画の歌詞・コード譜',detail:'譜面は動画内で進みます。この教材用のアプリのコード図同期は準備中です。'}:baseCourse?.material?{badge:'歌詞付き教材＋コード図',detail:'歌詞は動画内で進み、横の図は簡略コードで追従します。切替位置は目安です。'}:songSupport('guitar',selected.id);lyrics.use(materialLyricKey(selected.id,baseCourse),selected.title,{inVideo:baseCourse?.lyricsInVideo||['tokiyo','jigsaw','yes-my-love'].includes(selected.id)});text('sing-support',support.badge+' · '+support.detail);$('sing-support').dataset.quality=course?.estimated?'estimated':'inspected';text('sing-guide-quality',course?.noNative?'動画の譜面で練習':course?.estimated?'自動送りは目安':'自動送りあり');$('sing-analysis-source').hidden=!course?.source;if(course?.source)$('sing-analysis-source').href=course.source;makeTrack();render();status(modeMessage());store();
  }
- function startTimer(){clearInterval(timer);timer=setInterval(()=>{if(!ready||!active)return;try{const time=player.getCurrentTime()||0;state.videoTime=time;renderClock();if(state.loop&&player.getPlayerState()===1&&time>=state.b)seekVideo(state.a);followVideo();lyricPosition();if(player.localClock&&!state.loop&&time>=course.end)player.pauseVideo();}catch{}},100);}
+ function startTimer(){clearInterval(timer);timer=setInterval(()=>{if(!ready||!active)return;try{const time=player.getCurrentTime()||0;state.videoTime=time;renderClock();syncPlaying();if(state.loop&&player.getPlayerState()===1&&time>=state.b)seekVideo(state.a);followVideo();lyricPosition();if(player.localClock&&!state.loop&&time>=course.end)player.pauseVideo();}catch{}},100);}
  function localClock(){
-  if(!canFollow())return;pause();destroyPlayer();player=practiceClock(course.end,state.videoTime);ready=true;$('sing-load').disabled=false;state.follow=true;$('sing-player').textContent='別画面の動画に合わせるコード送り';text('sing-clock-note','動画とは自動同期しません。別画面で同じ参考動画を同じ位置から再生し、同時に「コード送り開始」を押してください。ずれたら停止してコードの位置を選び直せます。');text('sing-play','▶ コード送り開始');$('sing-speed').replaceChildren(...[.5,.75,1].map(r=>new Option(r===1?'ふつう':r+'倍',r)));$('sing-speed').value='1';setPlayerControls(true);startTimer();render();status('別画面用のコード送りを準備しました。開始は自分で押してください。');
+  if(!canFollow())return;pause();destroyPlayer();player=practiceClock(course.end,state.videoTime);ready=true;$('sing-load').disabled=false;state.follow=true;$('sing-player').textContent='別画面の動画に合わせるコード送り';text('sing-clock-note','動画とは自動同期しません。別画面で同じ参考動画を同じ位置から再生し、同時に「コード送り開始」を押してください。ずれたら停止してコードの位置を選び直せます。');$('sing-speed').replaceChildren(...[.5,.75,1].map(r=>new Option(r===1?'ふつう':r+'倍',r)));$('sing-speed').value='1';setPlayerControls(true);startTimer();render();if(phone.matches)showPerformance();status('別画面用のコード送りを準備しました。開始は自分で押してください。',true);
  }
  async function loadVideo(){
   const id=videoId(selected.video);if(!id)return;pause();destroyPlayer();const ticket=playerTicket;$('sing-load').disabled=true;status('YouTubeを準備しています…');
   try{const created=await lessonPlayer($('sing-player'),id,{
    onReady:e=>{if(ticket!==playerTicket||!active){try{e.target.destroy();}catch{}return;}player=e.target;ready=true;$('sing-load').hidden=true;$('sing-load').disabled=false;setPlayerControls(true);
-    const rates=player.getAvailablePlaybackRates?.()||[1];$('sing-speed').replaceChildren(...rates.filter(r=>r<=1).map(r=>new Option(`${r===1?'ふつう':r+'倍'}`,r)));$('sing-speed').value='1';if(following()&&state.videoTime>0){player.seekTo(Math.min(state.videoTime,player.getDuration?.()||course.end),true);player.pauseVideo();}followVideo();render();status('準備できました。動画の再生を押してください。'+modeMessage());
+    const rates=player.getAvailablePlaybackRates?.()||[1];$('sing-speed').replaceChildren(...rates.filter(r=>r<=1).map(r=>new Option(`${r===1?'ふつう':r+'倍'}`,r)));$('sing-speed').value='1';if(following()&&state.videoTime>0){player.seekTo(Math.min(state.videoTime,player.getDuration?.()||course.end),true);player.pauseVideo();}if(shortPhone.matches)$('sing-finger-details').open=false;followVideo();render();showPerformance();status('準備できました。「再生」で始まります。'+(following()?course.estimated?'コードの切り替わりは目安です。':'':modeMessage()),true);
    },
    onError:e=>{if(ticket!==playerTicket)return;stopInput();ready=false;setPlayerControls(false);$('sing-load').disabled=false;$('sing-load').hidden=false;status(`動画を開けませんでした（${Number(e.data)||'通信'}）。「YouTubeで開く」から配信元で見ることもできます。`);},
    onPlaybackRateChange:e=>{if(ticket===playerTicket)$('sing-speed').value=String(e.data);},
-   onStateChange:e=>{if(ticket!==playerTicket)return;if(e.data===1){$('sing-position-details').open=true;revealTrack();}followVideo();if(e.data===2||e.data===0)store();if(e.data===0&&state.loop&&validRange(state.a,state.b,player?.getDuration?.())){player.seekTo(state.a,true);player.playVideo();}else if(e.data===0){stopInput();}}
+   onStateChange:e=>{if(ticket!==playerTicket)return;syncPlaying();if(e.data===1){$('sing-position-details').open=true;revealTrack();}followVideo();if(e.data===2||e.data===0)store();if(e.data===0&&state.loop&&validRange(state.a,state.b,player?.getDuration?.())){player.seekTo(state.a,true);player.playVideo();}else if(e.data===0){stopInput();}}
   },()=>ticket===playerTicket&&active);if(ticket!==playerTicket||!active){try{created?.destroy();}catch{}return;}player=created;
   startTimer();
   }catch(error){if(ticket===playerTicket){$('sing-load').disabled=false;status(error.message);}}
@@ -186,7 +207,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
   if(following()&&!ready){state.follow=false;store();}
   if(!steps.length||state.index>=steps.length||finishedVideo()||waitingToStart()||steps[state.index]?.silent)return;$('sing-position-details').open=true;onTakeOver();stopInput();render();const ticket=inputTicket;$('sing-mic').disabled=true;$('sing-mic-stop').disabled=false;status('マイクの許可を待っています。動画の音はイヤホンで聴いてください。');let acquired;
   try{
-   if(!navigator.mediaDevices?.getUserMedia)throw new Error('マイクはHTTPSかlocalhostで使えます。');const Audio=window.AudioContext||window.webkitAudioContext;ctx=new Audio({latencyHint:'interactive'});const audio=ctx;await audio.resume();if(ticket!==inputTicket)return;
+   if(!navigator.mediaDevices?.getUserMedia)throw new Error('マイクはHTTPSかlocalhostで使えます。');const Audio=window.AudioContext||window.webkitAudioContext;ctx=new Audio({latencyHint:'interactive'});const audio=ctx;syncPlaying();await audio.resume();if(ticket!==inputTicket)return;
    acquired=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});if(ticket!==inputTicket){acquired.getTracks().forEach(t=>t.stop());return;}
    if(audio.state!=='running'){
     let resumeTimer;try{await Promise.race([audio.resume(),new Promise((_,reject)=>{resumeTimer=setTimeout(()=>reject(new Error('音声が一時停止しています。マイクをもう一度始めてください。')),2000);})]);}finally{clearTimeout(resumeTimer);}
@@ -196,7 +217,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
    stream=acquired;source=audio.createMediaStreamSource(stream);analyser=audio.createAnalyser();analyser.fftSize=8192;analyser.smoothingTimeConstant=.1;silent=audio.createGain();silent.gain.value=0;inputBoost=new MicInputBoost(audio,source,analyser);analyser.connect(silent).connect(audio.destination);
    acquired.getTracks().forEach(t=>t.addEventListener('ended',()=>{if(stream===acquired){stopInput();status('マイクが切断されました。もう一度始めてください。');}}));
    const wave=new Float32Array(analyser.fftSize),spectrum=new Float32Array(analyser.frequencyBinCount);status(following()?'動画に合わせて、今のコードを確認します（試験）。動画の音はイヤホンで聴いてください。':'和音を聴いて次へ進めます（試験）。歌声・周囲の音で検出できないことがあります。');
-   meter=setInterval(()=>{if(!analyser||!stream)return;analyser.getFloatTimeDomainData(wave);const rms=Math.sqrt(wave.reduce((s,v)=>s+v*v,0)/wave.length);if(inputBoost?.settling(gate,rms))return;analyser.getFloatFrequencyData(spectrum);const found=detectChord(spectrum,audio.sampleRate,8192,{rms,capo:state.capo,expected:steps[state.index]?.name,previous:gate.last});text('sing-heard',found.name||'—');
+   meter=setInterval(()=>{if(!analyser||!stream)return;if(audio.state!=='running'){stopInput();render();status('音声が一時停止しました。マイクをもう一度始めてください。');return;}analyser.getFloatTimeDomainData(wave);const rms=Math.sqrt(wave.reduce((s,v)=>s+v*v,0)/wave.length);if(inputBoost?.settling(gate,rms))return;analyser.getFloatFrequencyData(spectrum);const found=detectChord(spectrum,audio.sampleRate,8192,{rms,capo:state.capo,expected:steps[state.index]?.name,previous:gate.last});text('sing-heard',found.name||'—');
     if(gate.feed(found,steps[state.index]?.name,performance.now(),rms,.006,chordAttackLevel(wave))){const name=steps[state.index].name;if(following()){if(waiting)continueVideo();status(`${name}を確認しました。図は動画に合わせて進みます。`);return;}advance();if(state.index<steps.length)status(`${name}を確認しました。次の押さえ方を準備しましょう。`);}
    },80);
   }catch(error){if(ticket!==inputTicket){acquired?.getTracks().forEach(t=>t.stop());return;}stopInput();status(error.name==='NotAllowedError'?'マイクが許可されていません。手動の「次へ」でも進められます。':error.message||'マイクを開始できませんでした。');}
@@ -220,11 +241,11 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
   target.scrollIntoView({block:'center',behavior:'instant'});
  };
  $('sing-clock-start').onclick=localClock;
- $('sing-song-start').onclick=()=>{if(!ready||!canFollow())return;const index=steps.findIndex(s=>!s.silent);if(index<0)return;stopInput();waiting=false;state.loop=false;state.waitChanges=false;state.follow=true;state.index=index;state.videoTime=Math.max(0,course.times[index]-state.offset);player.seekTo(state.videoTime,true);player.playVideo();$('sing-position-details').open=true;store();render();showPerformance();status('1曲通して練習します。反復と押さえ替え待ちを外しました。歌詞と今のコードを見て弾いてみましょう。');};
- $('sing-play').onclick=continueVideo;$('sing-continue').onclick=continueVideo;$('sing-pause').onclick=()=>{pause();status('止めました。再生は自分で再開できます。');};$('sing-back').onclick=()=>{if(ready)seekVideo(Math.max(0,player.getCurrentTime()-5));};
+ $('sing-song-start').onclick=()=>{if(!ready||!canFollow())return;const index=steps.findIndex(s=>!s.silent);if(index<0)return;stopInput();waiting=false;state.loop=false;state.waitChanges=false;state.follow=true;state.index=index;state.videoTime=Math.max(0,course.times[index]-state.offset);player.seekTo(state.videoTime,true);$('sing-position-details').open=true;store();render();showPerformance();player.playVideo();status('1曲通して練習します。反復と押さえ替え待ちを外しました。歌詞と今のコードを見て弾いてみましょう。');};
+ const stopVideo=()=>{pause();status(`止めました。「${player?.localClock?'コード送り開始':'再生'}」で続きから始められます。`,true);};$('sing-play').onclick=()=>playing()?stopVideo():continueVideo();$('sing-continue').onclick=continueVideo;$('sing-pause').onclick=stopVideo;$('sing-back').onclick=()=>{if(ready)seekVideo(Math.max(0,player.getCurrentTime()-5));};
  $('sing-seek').onchange=()=>{stopInput();state.loop=false;seekVideo($('sing-seek').valueAsNumber);};
  $('sing-wait').onchange=()=>{state.waitChanges=$('sing-wait').checked;store();render();};
- function loopPhrase(index){const range=chordPhrase(course,index,state.offset);if(!range){status('ここは短いため、少し前から区間を選んでください。');return;}state.a=range.a;state.b=range.b;state.loop=true;seekVideo(range.a);status('この4つのコードを繰り返します。慣れたら「次の区間へ」。通して弾くときは反復を外せます。');}
+ function loopPhrase(index){const range=chordPhrase(course,index,state.offset);if(!range){status('ここは短いため、少し前から区間を選んでください。');return;}state.a=range.a;state.b=range.b;state.loop=true;seekVideo(range.a);if(phone.matches)showPerformance();status('この4つのコードを繰り返します。慣れたら「次の区間へ」。通して弾くときは反復を外せます。');}
  $('sing-phrase').onclick=()=>{if(ready&&canFollow())loopPhrase(state.index);};
  $('sing-phrase-next').onclick=()=>{if(ready&&canFollow()&&state.b!==null)loopPhrase(cueAt(course.times,state.b+.001,state.offset,course.end).index);};
  $('sing-easy').onclick=()=>updateArrangement(baseCourse.easyCapo??EASY_CAPOS[selected.id]??baseCourse.capo);
