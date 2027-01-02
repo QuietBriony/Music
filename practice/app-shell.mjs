@@ -53,7 +53,7 @@ export function mountPracticeShell({ studies, onSong, onStop }) {
   }
   $('browse-songs').onclick = event => {
     onStop(); opener = event.currentTarget; filter = document.body.dataset.instrument || 'all';
-    search.value = ''; $('song-filter').value = filter; render(); dialog.showModal();
+    search.value = ''; $('song-filter').value = filter; render(); dialog.showModal(); $('song-browser-title').focus({ preventScroll: true });
   };
   $('song-browser-close').onclick = () => dialog.close();
   dialog.addEventListener('close', () => opener?.focus({ preventScroll: true }));
