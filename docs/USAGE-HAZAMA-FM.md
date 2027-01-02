@@ -2,7 +2,7 @@
 
 24/7 流しっぱなし対応の生成型フォーカス BGM。**START 一発で永遠に聴ける** 設計。
 
-公開 URL: https://quietbriony.github.io/Music/fm.html
+公開 URL: https://music-stack.pages.dev/fm.html
 
 全体像: [Music Stack System Manual](MUSIC-STACK-SYSTEM-MANUAL.md)
 3 app 整合: [CROSS-APP-INTEGRITY.md](./CROSS-APP-INTEGRITY.md)
@@ -28,7 +28,7 @@
 
 - ボタン 1 個で**作業用 BGM が永遠に流れる**
 - 9 つの番組 (fieldStudy / glassCoding / dryGridWork / ghostPressure / voidRoom / hardTechno / liveJazz / nightFunk / quietPiano) を AI が 60–90 秒ごとに rotate
-- 7 つのジャンル pill で気分を切替 (ambient / techno / lofi / jazz / funk / piano / any)
+- 7 つのジャンルで気分を切替 (おまかせ / ambient / techno / lofi / jazz / funk / piano)
 - iPhone のロック画面に **Hazama FM** ロゴ + 現番組名が表示
 - iPhone のホーム画面に**アプリ風アイコン**としてインストール可能
 - 一度起動すれば**オフラインでも動く** (Service Worker キャッシュ)
@@ -46,7 +46,7 @@
 
 ### iPhone (Safari)
 
-1. Safari で https://quietbriony.github.io/Music/fm.html を開く
+1. Safari で https://music-stack.pages.dev/fm.html を開く
 2. 下部の**共有ボタン** (□↑) をタップ
 3. **「ホーム画面に追加」** を選択
 4. 名前は「Hazama FM」のまま「追加」をタップ
@@ -65,94 +65,75 @@ URL 欄の右端のインストールアイコン or メニューから「アプ
 
 ## 基本操作
 
+最初の画面に出るのは、再生・いまの景色・エナジー・ジャンル・30分セットだけです。
+ほかの機能は全部「その他」の中にあります。
+
 ### START / STOP
 
-画面中央の大きな丸ボタン:
-- **START**: タップで再生開始。約 4 秒かけてフェードイン
-- **STOP**: タップで停止。約 3 秒かけてフェードアウト
+真ん中の丸いボタン1つで、始めるのも止めるのもここだけです。
 
-iPhone は **サイレントスイッチ off** + メディア音量を上げてください
-(マナーモードでは音が出ません)。
-Hazama FM は起動時にブラウザ側の OUTPUT 88 までフェードインします。
-GenreFlavor 層も OUTPUT に追従しますが、専用 compressor / limiter を通すため、
-音量を上げてもピークは潰しすぎない設計です。
+- 開いた直後は「準備中」。音の部品（Tone.js）がそろうと START になります。
+  部品が届かなかった時は「開き直す」になります。
+- START は約0.3秒で STOP に替わり、約4秒かけて音が大きくなります。準備の途中でも止められます。
+- STOP は約3秒かけて小さくなります。画面を隠している時は、1秒以内に止まります。
+- 音が小さくなっている途中で押した START は、止まり切ってから1回だけ始まります。
+- 電話などで音が途切れると止まり、その事を1行で伝えます。勝手には鳴り直しません。
 
-### ENERGY ピル (3 段)
+iPhoneの消音スイッチに左右されない鳴らし方を頼んでいますが、効くかどうかは端末によります。
+鳴らない時は、消音スイッチとメディア音量を確かめてください。
 
-`LOW / MID / HIGH` の 3 つから選択:
-- **LOW**: 静かめ。深い集中向け
-- **MID** (default): バランス型
-- **HIGH**: 動きあり。手を動かす作業に
+### エナジー（静か・ふつう・にぎやか）
 
-ピル切替は engine 内部の ENERGY フェーダー値を 25 / 45 / 70 に変更します。
+拍・低音・ジャンルの層の大きさと、engine の ENERGY が同時に変わります。
+ジャンルごとに幅を決めてあり、エナジーで別のジャンルの音へ変わる事はありません。
 
-### GENRE ピル (7 段)
+### ジャンル（ラジオの目盛り）
 
-| pill | 雰囲気 | おすすめシーン |
+| 局 | 雰囲気 | おすすめの時 |
 |---|---|---|
-| **ANY** | engine が自由揺らぎ | 飽きずに聴き続けたい時 (50 分アーク) |
-| **AMBIENT** | namima の水・庭の空気感 | 朝、瞑想、寝る前 |
-| **TECHNO** | 四つ打ち machine drum + acid + filtered lift | 作業の手を動かす時 |
-| **LOFI** | Salamander piano trio + breakbeat、薄い vinyl crackle / jazz dust | カフェで本を読む時 |
-| **JAZZ** | live kit + ride/brush + walking bass + sparse comp | 夜、文章を書く時 |
-| **FUNK** | live funk kit + rubber bass + clavi/EP pocket breaks | 元気を出したい時 |
-| **PIANO** | dry felt-piano anchor + planing color reply + memory answer | 静かな深い集中 |
+| **おまかせ** | 時間帯に合わせて、ゆっくり移る | 飽きずに聴き続けたい時 |
+| **ambient** | 水と庭の空気 | 朝、寝る前 |
+| **techno** | 四つ打ちと acid | 手を動かす時 |
+| **lofi** | ピアノトリオと breakbeat | 本を読む時 |
+| **jazz** | ブラシと歩くベース | 夜、文章を書く時 |
+| **funk** | 跳ねる太鼓とベース | 元気を出したい時 |
+| **piano** | 乾いた felt piano | 静かに集中したい時 |
 
-ピルをタップすると、DJ ミックスのように一度少し音量を沈めてから、
-**約 2 秒のクロスフェード** で音色が切り替わります。
-ANY 以外を選ぶと engine の AUTO MIX が一時 OFF になり、その質感が安定。
-ANY に戻すと AUTO MIX 復帰。
+止まっている時に選んだ局は、鳴り始めの1音目から効きます。鳴っている時は約2秒で移ります。
 
-`shuffle` を押すと、聴感テスト用に genre / energy をランダム選択します。
-START 前に押すと初音から concrete genre で始まり、再生中は一定間隔で
-別 genre へ DJ ミックス的に移ります。通常の長時間作業 BGM は
-`shuffle` OFF か `ANY` が基準です。
+### 30分セット（集中・上げる・夜）
 
-### DJ set / 40HZ / AI fill
+30分かけて、書いてある順に局を移ります。止まっている時に押すとそのまま始まり、
+もう一度押すと、音はそのままでセットだけ外れます。
 
-`FOCUS 30` / `DRIVE 30` / `NIGHT 30` は 30 分の自動 genre arc です。
-作業用なら `FOCUS 30`、移動中なら `DRIVE 30`、寝る前は `NIGHT 30` が基準。
-
-`40HZ` は focus mode です。既定は OFF。ON にすると master bus に
-40 Hz / 8% の浅い AM を 3 秒でフェードインします。設定は localStorage に保存。
-AI fill burst 中は自動で 0% に退避し、終わると戻ります。
-
-`AI fill` は Magenta DrumsRNN で次の 4 小節だけ drum variation を足します。
-通常の engine 側にも 4 小節ごとの小 variation / 16 小節 reset が入っているため、
-普段は触らなくても長時間で少しずつ表情が変わります。
+## その他
 
 ### SYNC
 
-`SYNC` は今の FM 文脈を保存します。音声は保存せず、genre / source / BPM /
-listening_trace などの metadata だけを Music Stack packet に入れます。
+いまのジャンル・エナジー・テンポ・聴いた長さなどの設定だけを控えます。音・録音・歌詞は入りません。
+押すとすぐ下に「次は○○（理由1行）→ 開く」と「Deskでくわしく」が出ます。
+
+- chill・namima・Drum Floor へは、URLに `?from=fm&g=…&energy=…&bpm=…` を付けて渡します。
+- Desk へは、URLの `#sync=…` に今のSYNCの中身を圧縮して渡します（16,000字を超える時は付けません）。
+- 開いた先でも、本人が押すまで音は鳴りません。
+
+### 巡る・マイク・AIの太鼓・40Hz・軽さ
+
+- **巡る**：約40秒ごとに、別の局とエナジーへ移ります。聴き比べ用です。
+- **マイク**：歌や手拍子の強さに太鼓が反応します。録音はしません。使っている間だけ、
+  iPhoneへ「再生と録音」の扱いを頼み、切ると元へ戻します。
+- **AIの太鼓**：Magenta DrumsRNN で4小節だけ太鼓を足します。初めて押す時に約5MBを読みます。
+- **40Hz**：音全体に 40Hz・深さ8% の揺れを、3秒かけて足します。既定は使いません。設定は残ります。
+- **軽さ**：自動／軽い／全部。音が途切れる端末では「軽い」にします。設定は残ります。
 
 ---
 
 ## 画面で見えるもの
 
-### 番組ラベル (中央)
-
-```
-fieldstudy — initial haze room
-up next: glasscoding
-```
-
-- 上段: 現在の番組名 + その番組が選ばれた理由
-- 下段: 次に rotate 予定の番組
-
-番組は **60–90 秒で自動切替**。切替時に:
-- マンダラ背景が一瞬明るく光る (1.5 秒)
-- 番組ラベルがフェードアウト → 新番組へ
-
-### Progress bar (極細ライン)
-
-ラベル下の細いミントのライン。次の番組までの **進捗** が左→右に伸びます。
-バーが満杯になると番組が切り替わる合図。
-
-### Resume hint
-
-`STOP` 後 30 分以内に再起動すると `resume from {前の番組}` と表示されます。
-無視して START すれば普通に始まります。
+- **大きな文字**：いまの景色（番組）。60〜90秒ごとに移り、その時に曼荼羅が明るくなります。
+- **細い線**：次の景色までの進み具合。
+- **小さな文字**：曲の展開と、次の景色。
+- 止めてから30分以内に開き直すと「前回の続き：jazz・ふつう」と出て、局とエナジーが選ばれた状態になります。
 
 ---
 
@@ -165,26 +146,22 @@ iPhone をロック中・コントロールセンター・bluetooth ヘッドフ
 - 車載機が rewind / fast-forward 系の信号を送る場合は、アプリ内 OUTPUT を
   5 刻みで下げ上げする fallback として扱います
 
-画面上の route badge は `off` / `direct` / `ready` / `bridge` / `failed` を表示します。
-車載 / Bluetooth で通常メディア音声として扱われているかを確認する目印です。
-badge を押すと診断 panel が開き、hidden audio bridge の event / output /
-AudioContext を確認しながら `rearm` できます。
+「その他」の「音の出口」は、いまの鳴らし方（通常／裏でも再生 など）を出します。
+押すと、つなぎ・出力先・音の状態を見ながら「つなぎ直す」を使えます。
+車載 / Bluetooth で鳴らない時の確認用です。
 
 これを Media Session API と呼ぶ標準仕組みで実装。
 
 ---
 
-## 細かく触りたい時 (full mixer)
+## 細かく触りたい時
 
-画面下部の `full mixer →` リンクから **Music Core Rig** に遷移。
+「その他」の一番下に、ほかのアプリへの入口があります。
 
-`band room →` は現在の genre を Band Room の pattern suggestion として渡します。
-例: `lofi` は `boom-bap`、`jazz` は `jazz-brush`、`techno` は
-`four-on-floor`。Band Room 側で `inject` を押すまで pattern は差し替わりません。
-`drum floor →` は genre / energy / BPM だけを metadata-only で渡す手動 preview 入口です。
-Drum Floor 側で `再生` を押すまで音は始まりません。
-9 フェーダー全部を直接いじって音を作れます。
-詳しくは [`USAGE-MUSIC-CORE-RIG.md`](USAGE-MUSIC-CORE-RIG.md) を参照.
+- **Core Rig**：9つのつまみとパッドで音を作ります（[`USAGE-MUSIC-CORE-RIG.md`](USAGE-MUSIC-CORE-RIG.md)）。
+- **Band Room**：いまの局を、太鼓の型の候補として渡します。例：`lofi` は `boom-bap`、`jazz` は `jazz-brush`、
+  `techno` は `four-on-floor`。Band Room 側で押すまで差し替わりません。
+- **Drum Floor**：局・エナジー・テンポだけを渡します。`再生` を押すまで鳴りません。
 
 ### Melodic Director
 
@@ -205,14 +182,10 @@ pattern / interval walk / ghost push が動きます。lofi の Salamander walki
 
 ## 追加機能 (v32 以降)
 
-### 📲 install ボタン
+### ホーム画面に置く案内
 
-Chrome / Edge / Android などで「インストール可能」と判定されたブラウザでは、
-画面下に **`📲 install as app`** ボタンが出ます。タップで OS のインストール
-ダイアログが開き、ホーム画面 / アプリ一覧にアプリ風アイコンとして追加。
-
-iOS Safari はこのイベントを発火しないため、共有ボタン経由のホーム画面追加
-を使ってください (上記)。
+題名の下に、1行だけ出ます。「方法」で手順が開き、×で閉じると次からは出ません。
+ブラウザーが対応していれば「置く」で直接置けます。
 
 ### 🌙 90 分後の自動フェードトゥスリープ
 
@@ -220,52 +193,17 @@ START から **90 分連続再生** すると、自動的に **30 分かけて o
 を 100 → 25 まで降ろします** (寝落ち想定)。聴こえなくなるほどではなく、
 気付かないほど静かに沈める設計。
 
-途中で **ENERGY / GENRE pill をタップする** か **STOP する** と
-即キャンセル。output 100 まで自動復帰。
+途中で **エナジーかジャンルを押す** か **STOP する** と
+すぐ取り消し、元の大きさへ戻ります。
 
-### 📊 listening trace パネル
+### 聴いた記録
 
-画面右下の **小さい 📊 ボタン** で、現在の再生状況の summary を表示:
+「その他」の「聴いた記録」に、どのジャンルをどれだけ聴いたかと、移り変わりが出ます。
+2秒ごとに新しくなります。記録は端末の中だけに残り、音には影響しません。
 
-```
-status        playing
-elapsed       12.4 min
-bpm           96
-genre         jazz  (mid)
-source        drum-frames+walking-bass
-shuffle       off
-switch count  3
+### ジャンルごとの色
 
-genre dwell (ms)
-  jazz       8.2m   66.1%
-  ambient    2.1m   16.9%
-  any        2.1m   16.9%
-
-recent transitions (last 3 of 3):
-  any      → ambient  ( 125s) [profile.start]
-  ambient  → jazz     (  67s) [manual]
-  ...
-```
-
-2 秒ごとに自動更新。閉じるのは × ボタン or 再度 📊 タップ。
-音には影響なし、デバッグ / 振り返り用。
-
-### 🎨 ジャンル別 station ident 色
-
-番組が rotate する瞬間 (60-90 秒ごと) に背景マンダラが一瞬光りますが、
-**選択中ジャンルで色味が違います**:
-
-| pill | tint |
-|---|---|
-| any | mint (default) |
-| ambient | クールな水色 |
-| techno | マゼンタ寄り |
-| lofi | 暖かいダスト |
-| jazz | ゴールド-グリーン |
-| funk | パンチオレンジ |
-| piano | ソフト青-mint |
-
-「今のジャンルがどれか」が視覚的に即わかる。
+選んだ局で、ボタン・目盛りの針・線の色が変わります。
 
 ### 📱 Android ロングプレス・URL ショートカット
 
@@ -277,7 +215,7 @@ Android で Hazama FM アプリアイコンを長押しすると、ジャンル�
 URL でも直接ジャンル指定可能:
 
 ```
-https://quietbriony.github.io/Music/fm.html?g=jazz
+https://music-stack.pages.dev/fm.html?g=jazz
 ```
 
 `?g=<genre>` で起動時にそのジャンルが選択された状態に。
@@ -291,12 +229,14 @@ iOS Safari の長押しメニューは対応してないが、URL パラメー�
 
 - **サイレントスイッチ** を off に
 - **メディア音量** (ボリュームボタン) を上げる
+- 「その他」→「音の出口」→「つなぎ直す」
 - それでもダメなら STOP → START を再度タップ
 - **HOME 画面追加版** の方が安定する (Safari UI 経由より許可が緩い)
 
 ### 音が小さい
 
-- Hazama FM を閉じて開き直し、最新版の `shuffle` UI が出ているか確認
+- Hazama FM を閉じて開き直す
+- エナジーを「にぎやか」にする
 - Chrome / iPhone のメディア音量を Apple Music と同じ位置にする
 - それでも小さい場合は、ジャンルを `techno` / `piano` に切り替えて
   音量差ではなく genre source 自体が聴こえているか確認
@@ -319,11 +259,11 @@ iOS Safari の長押しメニューは対応してないが、URL パラメー�
 - そのあとアプリを再起動すると、最新版に切り替わります
 - まだ古い場合だけ、アプリを長押し → 削除 → 再追加で cache を完全に捨てます
 
-### 「engine unavailable」と表示
+### 「開き直す」と表示
 
 - ネット接続を確認
 - ブラウザを別タブで開き直す
-- それでも続くなら https://quietbriony.github.io/Music/ (mixer) で動くか確認 → engine.js の問題か通信問題か切り分け
+- それでも続くなら https://music-stack.pages.dev/ （Core Rig） で動くか確認 → engine.js の問題か通信問題か切り分け
 
 ---
 
