@@ -269,19 +269,26 @@
     return "使わない";
   }
 
+  const ROUTE_EVENTS = {
+    init: "まだありません", element: "出口を用意した", arm: "つないでいます", rearm: "つなぎ直しています",
+    "manual-rearm": "つなぎ直しています", play: "つながった", rearmed: "つなぎ直した", stop: "止めた",
+    unavailable: "この端末では使えない", error: "つなげなかった", "rearm-error": "つなぎ直せなかった"
+  };
+  const ROUTE_CONTEXTS = { running: "動いています", suspended: "休んでいます", interrupted: "途切れています", closed: "閉じています" };
+
+  function routeEventLabel(detail = null) {
+    return detail?.lastEvent ? ROUTE_EVENTS[detail.lastEvent] || `途切れた（${detail.lastEvent}）` : "-";
+  }
+
   function routeContextLabel(detail = null) {
-    if (!detail) return "-";
-    const audioState = detail.audioReady
-      ? (detail.audioPaused ? "paused" : "playing")
-      : "no-audio";
-    return [detail.toneState || "context", audioState].filter(Boolean).join(" / ");
+    return ROUTE_CONTEXTS[detail?.toneState] || "-";
   }
 
   function renderAudioRoutePanel(detail = null, route = "off") {
     setRouteDiagnosticText("fm-route-diag-route", routeLabelFor(route));
     setRouteDiagnosticText("fm-route-diag-bridge", routeBridgeLabel(detail));
-    setRouteDiagnosticText("fm-route-diag-event", detail?.lastEvent || "-");
-    setRouteDiagnosticText("fm-route-diag-output", detail?.outputDeviceLabel || "端末の標準");
+    setRouteDiagnosticText("fm-route-diag-event", routeEventLabel(detail));
+    setRouteDiagnosticText("fm-route-diag-output", !detail?.outputDeviceLabel || detail.outputDeviceLabel === "SYSTEM / BT" ? "端末と同じ" : detail.outputDeviceLabel);
     setRouteDiagnosticText("fm-route-diag-context", routeContextLabel(detail));
   }
 
@@ -2099,7 +2106,11 @@
       });
     }
 
-    // ここから下は、音作りの確認に使う値。名前は genre-flavor.js のまま。
+    return lines.join("\n");
+  }
+
+  // 音作りの確認に使う値。名前は genre-flavor.js のままなので、もう1段たたんで置く。
+  function formatTraceDetail(snap) {
     const flavor = window.HazamaFlavorState;
     const detail = [["source", snap.current_source]];
     if (flavor?.pill) {
@@ -2116,17 +2127,17 @@
       );
     }
     detail.push(["screen", window.MusicPlaybackGuard?.state.screenHeld ? "on" : ""]);
-    lines.push("", "音作りの値");
-    detail.filter(([, value]) => value).forEach(([key, value]) => lines.push(`  ${key.padEnd(9, " ")}${value}`));
-    return lines.join("\n");
+    return detail.filter(([, value]) => value).map(([key, value]) => `${key.padEnd(9, " ")}${value}`).join("\n");
   }
 
   function refreshTracePanel() {
     const body = $("fm-trace-body");
+    const more = $("fm-trace-detail");
     if (!body) return;
     try {
       const snap = listeningTraceSnapshot();
       body.textContent = formatTraceSummary(snap);
+      if (more) more.textContent = formatTraceDetail(snap);
     } catch (e) {
       body.textContent = "記録を読めませんでした。";
     }

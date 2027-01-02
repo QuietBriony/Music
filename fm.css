@@ -569,7 +569,7 @@ input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--
 .fm-route-actions button,
 #fm-trace-close { padding: 0 14px; }
 
-#fm-trace-body {
+#fm-trace-panel pre {
   max-height: 46svh;
   margin-bottom: 10px;
   overflow: auto;
@@ -591,6 +591,14 @@ input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--
 }
 
 .fm-links span { font-size: 13px; color: var(--muted); }
+
+/* 幅320px（画面を拡大表示したiPhoneなど）では、1列に7局は入らない。目盛りをやめて2段にする。 */
+@media (max-width: 359px) {
+  #fm-genre { grid-template-columns: repeat(4, 1fr); background: none; }
+  #fm-genre::after { display: none; }
+  #fm-genre button { padding: 0; border-radius: 0; }
+  #fm-genre button[aria-pressed="true"] { box-shadow: inset 0 2px 0 var(--tint); }
+}
 
 /* 横に広い所：左に再生、右に選ぶ所。 */
 @media (min-width: 900px), (min-width: 640px) and (max-height: 520px) {

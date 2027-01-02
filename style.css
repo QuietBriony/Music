@@ -142,6 +142,16 @@ select { padding: 0 8px; font-size: 16px; }   /* 16px未満だとiPhoneで画面
   background: #45302b;
 }
 
+/* なかなか準備が終わらない時だけ、理由を出す。 */
+body:has(#btn_start:disabled) #core-state::after {
+  content: "　電波を待っています";
+  color: var(--muted);
+  opacity: 0;
+  animation: core-late 0.3s 7s forwards;
+}
+
+@keyframes core-late { to { opacity: 1; } }
+
 body[data-playing="true"] #core-state::before { background: var(--red); box-shadow: 0 0 9px var(--red); }
 
 #bpm-value, .led {

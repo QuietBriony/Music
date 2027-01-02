@@ -236,7 +236,7 @@
                 </label>
                 <div class="row">
                     <label for="preset_select">型</label>
-                    <select id="preset_select"><option value="__auto__">ENERGYに合わせる</option></select>
+                    <select id="preset_select"><option value="__auto__">おまかせ</option></select>
                     <button type="button" id="btn_reload_presets">読み直す</button>
                 </div>
                 <label class="row">AUTOの流れ
@@ -257,7 +257,7 @@
                 </div>
                 <div class="row">
                     <span>アシッドの音</span>
-                    <button type="button" id="btn_acid_lock" aria-pressed="false">ACID</button>
+                    <button type="button" id="btn_acid_lock" data-name="アシッドの音" aria-pressed="false">使う</button>
                 </div>
                 <div class="row" id="catalog-picker">
                     <label for="catalog-select">生の楽器</label>
@@ -289,7 +289,7 @@
                 </div>
                 <div class="row" id="mic_follow_panel">
                     <span>マイクで拍が反応する<small>歌や手拍子に合わせます。録音はしません。</small></span>
-                    <button type="button" id="btn_mic_follow">MIC</button>
+                    <button type="button" id="btn_mic_follow" data-name="マイク">使う</button>
                     <span class="meter" aria-hidden="true"><span id="mic_follow_bar"></span></span>
                 </div>
                 <div class="row">
@@ -300,7 +300,7 @@
                 </div>
                 <div class="row">
                     <span>画面を点けておく<small>鳴らしている間は自動で点いています。</small></span>
-                    <button type="button" id="btn_keep_awake" aria-pressed="false">KEEP</button>
+                    <button type="button" id="btn_keep_awake" data-name="画面を点けておく" aria-pressed="false">使う</button>
                 </div>
             </div>
         </details>

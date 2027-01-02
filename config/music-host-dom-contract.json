@@ -357,6 +357,7 @@
         "fm-trace-body",
         "fm-trace-btn",
         "fm-trace-close",
+        "fm-trace-detail",
         "fm-trace-panel",
         "fm_play",
         "fm_shuffle",
@@ -375,7 +376,7 @@
           "target": "document.getElementById(id)"
         },
         "dollar_calls": {
-          "literal_call_count": 67,
+          "literal_call_count": 68,
           "literal_call_counts": {
             "auto_toggle": 1,
             "background_value": 2,
@@ -410,6 +411,7 @@
             "fm-trace-body": 1,
             "fm-trace-btn": 1,
             "fm-trace-close": 1,
+            "fm-trace-detail": 1,
             "fm-trace-panel": 1,
             "fm_play": 3,
             "fm_shuffle": 2,
@@ -456,6 +458,7 @@
             "fm-trace-body",
             "fm-trace-btn",
             "fm-trace-close",
+            "fm-trace-detail",
             "fm-trace-panel",
             "fm_play",
             "fm_shuffle",
@@ -1290,6 +1293,10 @@
         {
           "id": "fm-trace-close",
           "tag": "button"
+        },
+        {
+          "id": "fm-trace-detail",
+          "tag": "pre"
         },
         {
           "id": "fm-trace-panel",

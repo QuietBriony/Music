@@ -286,7 +286,7 @@ const EXPECTED_CONSUMER_SHAPE = {
   },
   fm: {
     path: "fm.js",
-    id_count: 58,
+    id_count: 59,
     dynamic_expressions: ["\"fader_\"+key", "id"],
     helper_callees: ["setRouteDiagnosticText"],
     helper_scopes: ["setRouteDiagnosticText:renderAudioRoutePanel"]
@@ -422,9 +422,9 @@ const EXPECTED_HOST_SHAPE = {
     path: "fm.html",
     consumers: ["engine", "fm", "genre_flavor", "music_recorder"],
     body_data_page: "fm",
-    required_count: 78,
+    required_count: 79,
     optional_count: 31,
-    required_sha256: "e03c674da2bbf3e0fb66b94f1edc869f89e903e6e547693b705a7ef1213f5ea8",
+    required_sha256: "47715f86402724429991b11327138b5495d88af8220d896b22ab73adb1c4ff3e",
     optional_sha256: "d00c65671b0ade263d91486f56ce3789c1f78ce65d83676751a2acb16f35df0e",
     performance_pads: [],
     range_ids: [

@@ -193,8 +193,22 @@
       if ($("rec_download").textContent !== "保存") $("rec_download").textContent = "保存";
     }).observe($("rec_download"), { childList: true });
 
+    // engine.js は押すたびに MIC ON、KEEP.ON などの英語の札と読み上げ名へ書き戻す。
+    // 何を使うかは行の見出しにあるので、ボタンは使っているかどうかだけを言う。
+    ["btn_acid_lock", "btn_mic_follow", "btn_keep_awake"].forEach((id) => {
+      const button = $(id);
+      const word = () => {
+        const text = button.getAttribute("aria-pressed") === "true" ? "使っています" : "使う";
+        if (button.textContent !== text) button.textContent = text;
+        button.removeAttribute("title");
+        button.setAttribute("aria-label", `${button.dataset.name}：${text}`);
+      };
+      new MutationObserver(word).observe(button, { childList: true });
+      word();
+    });
+
     // 読み込みのたびに作り直される選択欄。先頭の「自動」だけ言い換える。
-    [["preset_select", "ENERGYに合わせる"], ["catalog-select", "おまかせ"], ["audio_output_select", "端末と同じ"]].forEach(([id, text]) => {
+    [["preset_select", "おまかせ"], ["catalog-select", "おまかせ"], ["audio_output_select", "端末と同じ"]].forEach(([id, text]) => {
       const select = $(id);
       const rename = () => {
         const first = select.options[0];
