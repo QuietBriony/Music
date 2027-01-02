@@ -38,7 +38,7 @@
         "restraint",
         "long-form"
       ],
-      "ui_caption": "engine drift"
+      "ui_caption": "時間帯に合わせて、ゆっくり移る"
     },
     "ambient": {
       "label": "AMBIENT",
@@ -110,7 +110,7 @@
         "restraint",
         "low-pressure"
       ],
-      "ui_caption": "haze drift"
+      "ui_caption": "水辺のような、拍のない静けさ"
     },
     "techno": {
       "label": "TECHNO",
@@ -151,7 +151,7 @@
         "long-form",
         "emotional"
       ],
-      "ui_caption": "machine pulse"
+      "ui_caption": "休まない四つ打ちと、うねる低音"
     },
     "lofi": {
       "label": "LOFI",
@@ -210,7 +210,7 @@
         "jazz-hop",
         "restraint"
       ],
-      "ui_caption": "dust memory"
+      "ui_caption": "古いテープのような、ゆるい拍"
     },
     "jazz": {
       "label": "JAZZ",
@@ -269,7 +269,7 @@
         "session-break",
         "drum-led"
       ],
-      "ui_caption": "session break"
+      "ui_caption": "歩くベースと、ブラシの小さな舞台"
     },
     "funk": {
       "label": "FUNK",
@@ -323,7 +323,7 @@
         "session-break",
         "horn-stab"
       ],
-      "ui_caption": "live pocket"
+      "ui_caption": "少し後ろに乗る拍と、跳ねる鍵盤"
     },
     "piano": {
       "label": "PIANO",
@@ -376,14 +376,14 @@
         "rubato",
         "whole-tone"
       ],
-      "ui_caption": "felt rest"
+      "ui_caption": "やわらかなピアノと、長い余白"
     }
   },
   "notes": [
     "primary_references は production_translation あり (apple-music-refs.json と紐付け)。",
     "secondary_references は governor 役 or 雰囲気の補助参照。",
     "sub_styles (v3 追加, 2026-05-27) は同 pill 内の design 北極星を複数提示する。runtime には現状読まれない (fm.js が読むのは ui_caption のみ)。将来 genre-flavor.js が sub-style を bias 軸に取り込む際の素材、または各 builder の variation を作る時の reference として参照する。pill 名 / engine 動作は不変。",
-    "ui_caption は UI 上で pill の下に表示する短い feel タグ (fm.js が読む)。artist 名は直接出さず、雰囲気の略語にする。",
+    "ui_caption は、選んだジャンルの目盛りの下に出す短い日本語 (fm.js が読む)。artist 名は直接出さず、聴こえる様子を16字前後で書く。",
     "全 pill に Richard D. James と D Angelo が production_aesthetic_governors として薄く効く。",
     "実装は genre-flavor.js の各 builder と presets/*.json で翻訳する。",
     "artist/title は分析メタデータ、runtime symbol や preset 名へ直接使わない。"

@@ -37,7 +37,7 @@ class FakeElement extends EventTarget {
 
 // 1画面ぶんの環境。時計は advance() でだけ進む。requestAnimationFrame は動かない
 // （画面を隠した時と同じ）ので、これに頼ると停止も開始も終わらない。
-async function openFm({ startDelay = 0 } = {}) {
+async function openFm({ startDelay = 0, engineArrives = true } = {}) {
   let now = 1000;
   let timerId = 0;
   const timers = new Map();
@@ -157,7 +157,9 @@ async function openFm({ startDelay = 0 } = {}) {
   });
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(`
+  // Tone.js が届かないと、engine.js は途中で止まり、後ろの変数は触れなくなる。
+  if (!engineArrives) assert.throws(() => vm.runInContext(`throw new Error("Tone is not defined"); const MODE_LAYERS = {};`, sandbox));
+  else vm.runInContext(`
     let isPlaying = false;
     const UCM_CUR = { energy: 40 }, UCM_TARGET = { energy: 40 };
     const EngineParams = { mode: "lofi" }, BarCounter = { pendingMode: "lofi" };
@@ -167,6 +169,9 @@ async function openFm({ startDelay = 0 } = {}) {
     function resolveMode() { return UCM_CUR.energy < 34 ? "ambient" : UCM_CUR.energy < 68 ? "lofi" : "techno"; }
     function applyModeChangeHooks() {}
     function crossfadeOutOtherModes() {}
+    const MicFollowState = { enabled: false, pending: false };
+    function updateMicFollowButton() {}
+    function setMicState(state) { Object.assign(MicFollowState, state); updateMicFollowButton(); }
   `, sandbox);
   for (const [file, source] of SOURCES) vm.runInContext(source, sandbox, { filename: file });
   await settle();
@@ -179,6 +184,7 @@ async function openFm({ startDelay = 0 } = {}) {
     advance, press, byId, context, log, audioSession, flavor,
     level: () => Number(byId("output_level").value),
     playing: () => vm.runInContext("isPlaying", sandbox),
+    mic: (state) => sandbox.setMicState(state),
     engineMix: (genre) => vm.runInContext(`({ ...HAZAMA_FM_ENGINE_MIXES.${genre} })`, sandbox),
     hide(hidden) {
       document.visibilityState = hidden ? "hidden" : "visible";
@@ -348,4 +354,31 @@ for (const genre of GENRES) {
   assert.equal(fm.byId("fm_play").dataset.state, "idle");
 }
 
-console.log("Hazama FM playback checks passed: hidden stop, start order, energy bands, DJ sets and interruptions");
+// 11. マイクの間だけ録音できる扱いにし、切ったら再生の扱いへ、止めたら元へ戻す。
+{
+  const fm = await openFm();
+  await play(fm);
+  fm.mic({ pending: true });
+  assert.equal(fm.audioSession.type, "play-and-record", "許可を求める前に切り替える");
+  fm.mic({ pending: false, enabled: true });
+  assert.equal(fm.audioSession.type, "play-and-record");
+  fm.mic({ enabled: false });
+  assert.equal(fm.audioSession.type, "playback");
+  await play(fm);
+  assert.equal(fm.audioSession.type, "auto");
+  fm.mic({ pending: true });
+  fm.mic({ pending: false });
+  assert.equal(fm.audioSession.type, "auto", "止まっている時の許可の取り消しでも元へ戻る");
+}
+
+// 12. 音の部品が届かない時は、押しても何も起きない START を見せない。
+{
+  const fm = await openFm({ engineArrives: false });
+  assert.equal(fm.byId("fm_play").dataset.state, "unavailable");
+  assert.equal(fm.byId("fm_play").disabled, false, "開き直すために押せる");
+  assert.equal(fm.byId("fm-notice").hidden, false);
+  const ready = await openFm();
+  assert.equal(ready.byId("fm_play").dataset.state, "idle", "そろったら押せる");
+}
+
+console.log("Hazama FM playback checks passed: hidden stop, start order, energy bands, DJ sets, interruptions, microphone and missing audio");

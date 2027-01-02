@@ -475,14 +475,18 @@ function assertHostContract(html, label) {
   assert.equal(toneTag.async, false, label + " must not async-load Tone.js");
   assert.notEqual(toneTag.type, "module", label + " Tone.js must stay a classic script");
   assert.ok(toneTag.index < relevant[0].index, label + " must load Tone.js before satellites");
+  assert.equal(toneTag.defer, true, label + " must defer Tone.js so the page paints before it arrives");
   if (label === "fm.html") {
-    assert.equal(toneTag.defer, false, "fm.html Tone.js must block before inline clock setup");
     const inline = scripts.filter(tag => !tag.src);
     for (const tag of inline) assert.doesNotMatch(tag.content, /\bTone\s*\.\s*setContext\s*\(|new\s+Tone\.Context\b/, "FM must not replace the context bound to Tone.Transport and the stream taps");
     const toneContextScripts = inline.filter(tag => /\bTone\s*\.\s*getContext\s*\(/.test(tag.content));
     assert.equal(toneContextScripts.length, 1, "fm.html must configure Tone context exactly once");
     assert.ok(toneTag.index < toneContextScripts[0].index, "fm.html must load Tone.js before tuning the clock");
     assert.ok(toneContextScripts[0].index < relevant[0].index, "fm.html must configure Tone before satellites");
+    // Deferred classic scripts and inline modules share one ordered queue. A classic
+    // inline script would run before Tone.js arrives, an async module at any time.
+    assert.equal(toneContextScripts[0].type, "module", "fm.html clock setup must wait for deferred Tone.js as an inline module");
+    assert.equal(toneContextScripts[0].async, false, "fm.html clock setup must keep its place between Tone.js and the satellites");
     const clock = { updateInterval:0.05, set lookAhead(v){ this.look=v; this.updateInterval=v/2; } };
     const env = { window:{}, Tone:{ context:clock, getContext:()=>clock, Transport:{context:clock} } };
     vm.runInNewContext(toneContextScripts[0].content, env);
@@ -495,8 +499,6 @@ function assertHostContract(html, label) {
       tags.findIndex((tag) => tag.path === ENGINE_PATH) < tags.findIndex((tag) => tag.path === "fm.js"),
       "fm.html must load engine.js before fm.js"
     );
-  } else {
-    assert.equal(toneTag.defer, true, label + " must defer Tone.js with the satellite chain");
   }
   return tags;
 }
@@ -583,9 +585,19 @@ function assertHostValidatorNegatives(html) {
     "host validator must reject Tone.js after a satellite"
   );
   assert.throws(
-    () => assertHostContract(html.replace(toneTag, toneTag.replace(/>$/, " defer>")), "fm.html"),
-    /must block/,
-    "fm host validator must reject deferred Tone.js before inline setup"
+    () => assertHostContract(html.replace(toneTag, toneTag.replace(/\sdefer(?=\s|>)/i, "")), "fm.html"),
+    /must defer Tone\.js/,
+    "fm host validator must reject a Tone.js tag that holds back the first paint"
+  );
+  assert.throws(
+    () => assertHostContract(html.replace('<script type="module">', "<script>"), "fm.html"),
+    /wait for deferred Tone\.js/,
+    "fm host validator must reject clock setup that runs before deferred Tone.js"
+  );
+  assert.throws(
+    () => assertHostContract(html.replace('<script type="module">', '<script type="module" async>'), "fm.html"),
+    /keep its place/,
+    "fm host validator must reject clock setup that may run after the instruments"
   );
 }
 

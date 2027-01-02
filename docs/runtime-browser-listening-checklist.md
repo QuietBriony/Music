@@ -348,7 +348,7 @@ Run this when a PR touches `sw.js`, `fm.html`, or installed-app cache busting.
   `shuffle`, `AI fill`, DJ set buttons, mic follow, and `40HZ`.
 - Confirm cache markers match exactly across `fm.html`, `index.html`,
   `band-room.html`, and `sw.js`. Current repo markers include
-  `engine.js?v=fm-119`, `fm.css?v=fm-54`, `fm.js?v=fm-73`,
+  `engine.js?v=fm-119`, `fm.css?v=fm-56`, `fm.js?v=fm-73`,
   `audio/genre-flavor.js?v=fm-82`, `audio/ai-fills.js?v=fm-71`,
   `style.css?v=fm-28`, `band-room.css?v=br-96`,
   `band-room.js?v=br-251`, `audio/audio-safety.js?v=br-68`,

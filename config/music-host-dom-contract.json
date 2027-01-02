@@ -374,7 +374,7 @@
           "target": "document.getElementById(id)"
         },
         "dollar_calls": {
-          "literal_call_count": 63,
+          "literal_call_count": 64,
           "literal_call_counts": {
             "auto_toggle": 1,
             "background_value": 2,
@@ -409,7 +409,7 @@
             "fm-trace-btn": 1,
             "fm-trace-close": 1,
             "fm-trace-panel": 1,
-            "fm_play": 2,
+            "fm_play": 3,
             "fm_shuffle": 2,
             "fm_sync": 2,
             "install-hint": 2,

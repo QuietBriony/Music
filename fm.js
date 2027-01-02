@@ -105,6 +105,28 @@
   const FM_ACID_CUE_MIN_MS = 6200;
   const ACID_CUE_PROGRAMS = new Set(["hardTechno", "dryGridWork", "ghostPressure"]);
 
+  // 画面に出す言葉。engine.js の名前（番組・展開）は変えず、ここで読み替える。
+  const GENRE_LABELS = { any: "おまかせ" };
+  const genreLabel = (name) => GENRE_LABELS[name] || name;
+  const ENERGY_LABELS = { low: "静か", mid: "ふつう", high: "にぎやか" };
+  const PROGRAM_LABELS = {
+    fieldStudy: "霞の作業部屋",
+    glassCoding: "硝子の粒",
+    dryGridWork: "乾いた格子",
+    ghostPressure: "低い影",
+    voidRoom: "透明な余白",
+    hardTechno: "硬い鼓動",
+    liveJazz: "小さな舞台",
+    nightFunk: "夜の溝",
+    quietPiano: "静かなピアノ"
+  };
+  const SECTION_LABELS = {
+    submerge: "静かに沈んでいる", sprout: "芽吹いてきた", flow: "流れている",
+    surge: "満ちている", hollow: "間が空いている", return: "戻ってきた"
+  };
+  const programLabel = (name) => PROGRAM_LABELS[name] || name || "";
+  const IDLE_LABEL = "考える時、つくる時の音";
+
   // Genre profiles. Each profile sets all 9 UCM faders + the engine's culture
   // grammar. The MusicRadioBrain still picks programs on its own — we just
   // bias the underlying UCM state so the same brain produces a recognizably
@@ -228,11 +250,11 @@
   }
 
   function routeLabelFor(route) {
-    if (route === "bridge") return "bridge";
-    if (route === "failed") return "failed";
-    if (route === "ready") return "ready";
-    if (route === "direct") return "direct";
-    return "off";
+    if (route === "bridge") return "裏でも再生";
+    if (route === "failed") return "つなぎ直しが必要";
+    if (route === "ready") return "準備完了";
+    if (route === "direct") return "通常";
+    return "停止中";
   }
 
   function setRouteDiagnosticText(id, value) {
@@ -241,37 +263,25 @@
   }
 
   function routeBridgeLabel(detail = null) {
-    if (!detail) return "idle";
-    if (detail.active) return "active";
-    if (detail.canRearm) return detail.preferred ? "ready" : "standby";
-    return "direct";
+    if (!detail) return "-";
+    if (detail.active) return "使用中";
+    if (detail.canRearm) return detail.preferred ? "準備完了" : "待機中";
+    return "使わない";
   }
 
   function routeContextLabel(detail = null) {
-    if (!detail) return "idle";
+    if (!detail) return "-";
     const audioState = detail.audioReady
       ? (detail.audioPaused ? "paused" : "playing")
       : "no-audio";
     return [detail.toneState || "context", audioState].filter(Boolean).join(" / ");
   }
 
-  function routeTitleFor(route, detail = null) {
-    const base = route === "bridge" ? "hidden media bridge active"
-      : route === "ready" ? "hidden media bridge ready"
-      : route === "failed" ? "hidden media bridge failed; direct output restored"
-      : route === "direct" ? "direct Web Audio output"
-      : "audio route off";
-    if (!detail) return base;
-    const event = detail.lastEvent ? `event: ${detail.lastEvent}` : "event: n/a";
-    const output = detail.outputDeviceLabel || "SYSTEM / BT";
-    return `${base} | ${event} | ${output}`;
-  }
-
   function renderAudioRoutePanel(detail = null, route = "off") {
     setRouteDiagnosticText("fm-route-diag-route", routeLabelFor(route));
     setRouteDiagnosticText("fm-route-diag-bridge", routeBridgeLabel(detail));
-    setRouteDiagnosticText("fm-route-diag-event", detail?.lastEvent || "init");
-    setRouteDiagnosticText("fm-route-diag-output", detail?.outputDeviceLabel || "SYSTEM / BT");
+    setRouteDiagnosticText("fm-route-diag-event", detail?.lastEvent || "-");
+    setRouteDiagnosticText("fm-route-diag-output", detail?.outputDeviceLabel || "端末の標準");
     setRouteDiagnosticText("fm-route-diag-context", routeContextLabel(detail));
   }
 
@@ -282,12 +292,10 @@
     const route = normalizeAudioRoute(raw, bridgeDetail);
     const panel = $("fm-route");
     const label = $("fm-route-status");
-    if (panel) {
-      panel.dataset.route = route;
-      panel.title = routeTitleFor(route, bridgeDetail);
-      panel.setAttribute("aria-label", panel.title);
-    }
+    if (panel) panel.dataset.route = route;
     if (label) label.textContent = routeLabelFor(route);
+    // ふだんは「その他」の中。鳴らせなくなった時だけ、再生ボタンのそばで知らせる。
+    if (route === "failed" && started) setNotice("音の出口が切れました。「その他」の「音の出口」でつなぎ直せます。");
     renderAudioRoutePanel(bridgeDetail, route);
   }
 
@@ -312,17 +320,17 @@
     rearmButton?.addEventListener("click", async () => {
       const bridge = window.MusicBackgroundBridge;
       if (!bridge || typeof bridge.rearm !== "function") {
-        if (rearmStatus) rearmStatus.textContent = "unavailable";
+        if (rearmStatus) rearmStatus.textContent = "この端末では使えません";
         return;
       }
       rearmButton.disabled = true;
-      if (rearmStatus) rearmStatus.textContent = "arming";
+      if (rearmStatus) rearmStatus.textContent = "つないでいます";
       try {
         const detail = await bridge.rearm({ force: true, source: "fm-route-panel" });
         refreshAudioRouteStatus(detail?.status, detail);
-        if (rearmStatus) rearmStatus.textContent = detail?.active ? "active" : (detail?.route || "direct");
+        if (rearmStatus) rearmStatus.textContent = detail?.active ? "つなぎました" : "通常の出口で鳴らします";
       } catch (error) {
-        if (rearmStatus) rearmStatus.textContent = "failed";
+        if (rearmStatus) rearmStatus.textContent = "つなげませんでした";
       } finally {
         rearmButton.disabled = false;
       }
@@ -514,6 +522,7 @@
 
   const PLAY_BUTTON = {
     loading:  ["準備中", "音の準備をしています"],
+    unavailable: ["開き直す", "ページを開き直す"],
     idle:     ["START", "再生を始める"],
     starting: ["準備中", "始める準備中。押すとやめます"],
     playing:  ["STOP", "再生を止める"],
@@ -1006,7 +1015,7 @@
     const node = $("fm-resume");
     if (!node || !data || !data.active) return;
     node.hidden = false;
-    node.textContent = `resume from ${data.active}`;
+    node.textContent = `前回の続き：${genreLabel(data.genre || "any")}・${ENERGY_LABELS[data.energy] || ENERGY_LABELS.mid}`;
   }
 
   function getCurrentEnergy() {
@@ -1046,7 +1055,7 @@
 
   function setDjSetStatus(text) {
     const status = $("fm-dj-status");
-    if (status) status.textContent = text || "manual";
+    if (status) status.textContent = text || "押すと、順に流れます";
   }
 
   function syncDjSetButtonState() {
@@ -1077,9 +1086,8 @@
 
     // Set complete — auto-stop
     if (elapsedMin >= djSetActive.duration_min) {
-      const name = djSetActive.name;
       stopDjSet({ reason: "completed" });
-      setDjSetStatus(`${name} completed`);
+      setDjSetStatus("最後まで流れました。音は続きます");
       return;
     }
 
@@ -1108,16 +1116,9 @@
       } catch (e) {}
     }
 
-    // Status display — compact format (mobile-friendly)
     const nextSeg = djSetActive.segments[seg.index + 1];
     const remainingMin = djSetActive.duration_min - elapsedMin;
-    const segRemaining = seg.to - elapsedMin;
-    const arrow = nextSeg ? ` → ${nextSeg.pill}` : "";
-    setDjSetStatus(
-      `${djSetActive.name} ${seg.pill}@${Math.round(targetBpm)}` +
-      ` · ${segRemaining.toFixed(1)}m${arrow}` +
-      ` · ${remainingMin.toFixed(1)}m total`
-    );
+    setDjSetStatus(`あと${Math.ceil(remainingMin)}分${nextSeg ? `　次は ${genreLabel(nextSeg.pill)}` : ""}`);
 
     // Expose to flavor state for trace
     if (typeof window !== "undefined") {
@@ -1144,7 +1145,6 @@
     djSetCurrentSegmentIdx = -1;
     djSetUserCanceled = false;
     syncDjSetButtonState();
-    setDjSetStatus(`${set.name} starting…`);
     // First tick immediately so pill switches right away
     tickDjSet();
     djSetTimerId = setInterval(tickDjSet, DJ_TICK_INTERVAL_MS);
@@ -1164,7 +1164,7 @@
       window.HazamaFlavorState.djSet = null;
     }
     syncDjSetButtonState();
-    if (!options.silent) setDjSetStatus("manual");
+    if (!options.silent) setDjSetStatus("");
     if (options.reason === "user-pill") {
       djSetUserCanceled = true;
     }
@@ -1261,7 +1261,6 @@
     const link = $("fm-band-room-link");
     if (!link) return;
     link.href = bandRoomHrefForGenre(name, slug);
-    link.setAttribute("aria-label", slug ? `Open Band Room with ${slug} pattern suggestion` : "Open Band Room");
   }
 
   function drumFloorHrefForContext(name = getCurrentGenre()) {
@@ -1279,7 +1278,6 @@
     const link = $("fm-drum-floor-link");
     if (!link) return;
     link.href = drumFloorHrefForContext(name);
-    link.setAttribute("aria-label", `Open Drum Floor from Hazama FM${name && name !== "any" ? ` ${name}` : ""}`);
   }
 
   function publishDrumFloorHandoff(options = {}) {
@@ -1287,23 +1285,13 @@
     if (!options.force) return false;
     const api = window.MusicSessionPacket;
     if (!api || typeof api.sync !== "function") {
-      if (options.status) setSyncStatus("drum-floor query fallback");
       return false;
     }
     try {
       const result = api.sync();
-      const delivered = !!(result?.stored || result?.broadcast);
-      if (options.status) {
-        const genre = getCurrentGenre();
-        const bpm = drumFloorHandoffBpmValue(genre);
-        setSyncStatus(delivered
-          ? `drum-floor sync ${genre}${bpm ? ` ${Math.round(bpm)}bpm` : ""}`
-          : "drum-floor query fallback");
-      }
-      return delivered;
+      return !!(result?.stored || result?.broadcast);
     } catch (err) {
       console.warn("[Hazama FM] drum-floor handoff sync failed:", err);
-      if (options.status) setSyncStatus("drum-floor query fallback");
       return false;
     }
   }
@@ -1328,17 +1316,17 @@
 
   function setShuffleStatus(text) {
     const status = $("fm-shuffle-status");
-    if (status) status.textContent = text || "manual";
+    if (status) status.textContent = text || "";
   }
 
   function syncShuffleButtonState() {
     const btn = $("fm_shuffle");
     if (btn) {
       btn.setAttribute("aria-pressed", shuffleAuditionEnabled ? "true" : "false");
-      btn.textContent = shuffleAuditionEnabled ? "shuffle on" : "shuffle";
+      btn.textContent = shuffleAuditionEnabled ? "巡っています" : "巡る";
     }
     if (!shuffleAuditionEnabled) {
-      setShuffleStatus("manual");
+      setShuffleStatus("");
     }
   }
 
@@ -1365,7 +1353,7 @@
     lastShuffleEnergy = energy;
     setEnergySelection(energy, { apply: true });
     setGenreSelection(genre, { apply: false });
-    setShuffleStatus(`${genre}/${energy}`);
+    setShuffleStatus(`いまは ${genreLabel(genre)}・${ENERGY_LABELS[energy]}`);
 
     if (options.apply !== false && (started || starting)) {
       applyGenreProfile(genre, { reason: `shuffle.${reason}` });
@@ -1405,19 +1393,9 @@
     if (started || starting) startShuffleAuditionTimer();
   }
 
+  // 止まっている間は番組名を出さない。鳴っていない景色を見せないため。
   function formatProgramLabel(rb) {
-    const reason = rb.lastReason ? ` — ${rb.lastReason}` : "";
-    const base = `${rb.active || "—"}${reason}`;
-    const flavor = (typeof window !== "undefined") ? window.HazamaFlavorState : null;
-    if (!flavor || !flavor.sessionRole || flavor.sessionRole === "?") return base;
-    const role = flavor.sessionRole === "break" ? "ためる"
-               : flavor.sessionRole === "recap" ? "解放"
-               : flavor.sessionRole === "head" ? "ヘッド"
-               : flavor.sessionRole === "comp" ? "コンプ"
-               : flavor.sessionRole === "vamp" ? "ヴァンプ"
-               : flavor.sessionRole.replace("section-", "セクション");
-    const arc = flavor.arcStage ? ` · ${flavor.arcStage}` : "";
-    return `${base} · ${role}${arc}`;
+    return started ? programLabel(rb?.active) || IDLE_LABEL : IDLE_LABEL;
   }
 
   function triggerStationIdent() {
@@ -1439,7 +1417,8 @@
     if (!now) return;
     const label = formatProgramLabel(rb);
     if (!transition) {
-      if (!programLabelTimer) now.textContent = label;
+      // 読み上げが毎回走らないよう、変わった時だけ書く。
+      if (!programLabelTimer && now.textContent !== label) now.textContent = label;
       return;
     }
 
@@ -1457,16 +1436,11 @@
   function onRuntimeState(event) {
     const detail = event.detail || (typeof window !== "undefined" ? window.MusicRuntimeState : null);
 
-    // v194: section-name readout. SectionState is the engine's per-bar
-    // sectional-form clock (window.SectionState) — show which "world" is
-    // playing. Updated before the radio-brain block so it shows even on the
-    // first tick / when radioBrain is briefly absent.
+    // v194: SectionState is the engine's per-bar sectional-form clock.
     const sectionEl = $("fm-section");
     if (sectionEl) {
       const sec = typeof window !== "undefined" ? window.SectionState : null;
-      sectionEl.textContent = sec && sec.started && sec.name
-        ? `section · ${sec.name}`
-        : "section · —";
+      sectionEl.textContent = started && sec?.started && sec.name ? SECTION_LABELS[sec.name] || sec.name : "";
     }
 
     const rb = detail && detail.radioBrain;
@@ -1487,7 +1461,7 @@
 
     const next = $("fm-next");
     if (next) {
-      next.textContent = `up next: ${rb.next || "—"}`;
+      next.textContent = started && rb.next ? `次は「${programLabel(rb.next)}」` : "";
     }
 
     // Phrase progress bar (0..1 within current program).
@@ -1521,12 +1495,12 @@
   function syncReviewMoment() {
     const btn = $("fm_sync");
     if (!started) {
-      setSyncStatus("start first");
+      setSyncStatus("先にSTARTで音を鳴らしてください。");
       return;
     }
     const api = window.MusicSessionPacket;
     if (!api || typeof api.sync !== "function") {
-      setSyncStatus("sync unavailable");
+      setSyncStatus("いまは渡せません。ページを開き直してください。");
       return;
     }
     if (btn) btn.disabled = true;
@@ -1578,15 +1552,14 @@
   function updateMediaSessionMetadata(rb) {
     if (!("mediaSession" in navigator)) return;
     if (!rb) return;
-    const reason = rb.lastReason ? ` — ${rb.lastReason}` : "";
-    const title = `${rb.active || "Hazama FM"}${reason}`;
+    const title = started ? `${programLabel(rb.active) || "Hazama FM"} ・ ${genreLabel(getCurrentGenre())}` : "Hazama FM";
     const signature = `${title}|${getCurrentGenre()}|${getCurrentEnergy()}`;
     if (signature === lastMediaMetadataSignature) return;
     try {
       navigator.mediaSession.metadata = new window.MediaMetadata({
         title,
         artist: "Hazama FM",
-        album: "music for thinking and building",
+        album: IDLE_LABEL,
         artwork: [
           { src: "icons/icon-96.png", sizes: "96x96", type: "image/png" },
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -1855,6 +1828,10 @@
   const justStarted = () => (started || starting) && performance.now() - startedAt < DOUBLE_TAP_MS;
 
   function togglePlay() {
+    if ($("fm_play")?.dataset.state === "unavailable") {
+      window.location.reload();
+      return;
+    }
     if (justStarted()) return;
     if (!stopping && (started || starting)) fmStop();
     else fmStart();
@@ -1912,7 +1889,7 @@
     if (!link) return;
     link.addEventListener("pointerenter", () => refreshDrumFloorLinkHref(getCurrentGenre()));
     link.addEventListener("focus", () => refreshDrumFloorLinkHref(getCurrentGenre()));
-    link.addEventListener("click", () => publishDrumFloorHandoff({ force: true, status: true }));
+    link.addEventListener("click", () => publishDrumFloorHandoff({ force: true }));
   }
 
   // ---- fm-75: 40 Hz focus mode --------------------------------
@@ -1931,19 +1908,19 @@
     const engineState = readFocusEngineState(detail);
     if (btn) {
       btn.setAttribute("aria-pressed", String(focusModeEnabled));
+      btn.textContent = focusModeEnabled ? "使っています" : "使う";
     }
     if (!status) return;
     if (!focusModeEnabled) {
-      status.textContent = "off";
+      status.textContent = "";
     } else if (!started && !starting) {
-      status.textContent = "ready";
+      status.textContent = "次に鳴らす時から効きます。";
     } else if (engineState && engineState.suppressedByAiFill) {
-      status.textContent = "ai fill";
+      status.textContent = "AIの太鼓の間だけ休んでいます。";
     } else if (engineState && engineState.active) {
-      const depthPct = Math.round((engineState.depth || 0.08) * 100);
-      status.textContent = `40 hz ${depthPct}%`;
+      status.textContent = `効いています（深さ${Math.round((engineState.depth || 0.08) * 100)}%）。`;
     } else {
-      status.textContent = "ramping";
+      status.textContent = "少しずつ効き始めています。";
     }
   }
 
@@ -1979,7 +1956,7 @@
   }
 
   // ---- BL-028: audio runtime weight toggle (auto / light / full) ----
-  const RUNTIME_MODE_LABEL = { auto: "⚙ auto", light: "🪶 light", full: "💎 full" };
+  const RUNTIME_MODE_LABEL = { auto: "自動", light: "軽い", full: "全部" };
 
   function effectiveRuntimeIsLight() {
     try {
@@ -1995,14 +1972,14 @@
     const status = $("fm-runtime-status");
     if (btn) {
       btn.setAttribute("aria-pressed", String(runtimeModeChoice !== "auto"));
-      btn.textContent = RUNTIME_MODE_LABEL[runtimeModeChoice] || "⚙ auto";
+      btn.textContent = RUNTIME_MODE_LABEL[runtimeModeChoice] || RUNTIME_MODE_LABEL.auto;
     }
     if (!status) return;
     if (runtimeModeChoice === "auto") {
       const eff = effectiveRuntimeIsLight();
-      status.textContent = eff == null ? "auto" : (eff ? "auto · light" : "auto · full");
+      status.textContent = eff == null ? "" : `この端末では「${eff ? RUNTIME_MODE_LABEL.light : RUNTIME_MODE_LABEL.full}」で鳴ります。`;
     } else {
-      status.textContent = runtimeModeChoice;
+      status.textContent = runtimeModeChoice === "light" ? "響きを減らして、途切れにくくします。" : "響きを全部入れます。";
     }
   }
 
@@ -2036,38 +2013,49 @@
   // the click fires a 4-bar burst on top of the current mode's
   // pattern; the engine reverts automatically after the burst.
 
+  // ai-fills.js の状態の文は開発用の英語。画面ではやさしい日本語にする。
+  const AI_FILL_TEXT = [
+    [/loading|warming/i, "AIの部品を読み込んでいます…"],
+    [/generating/i, "次の4小節を作っています…"],
+    [/no rhythm/i, "拍のあるジャンルを選んでから押してください。"],
+    [/failed|error|empty|not ready/i, "うまく作れませんでした。もう一度押してください。"],
+    [/AI fill ready/i, "使えます。"],
+    [/ended/i, "元の太鼓へ戻りました。"]
+  ];
+  const aiFillText = (text) => (text ? (AI_FILL_TEXT.find(([pattern]) => pattern.test(text)) || [0, "AIの太鼓が入ります。"])[1] : "");
+
   function bindAiFillButton() {
     const btn = $("fm-ai-fill");
     const status = $("fm-ai-fill-status");
     if (!btn) return;
     if (window.FmAiFill && status && typeof window.FmAiFill.bindStatusElement === "function") {
-      window.FmAiFill.bindStatusElement(status);
+      window.FmAiFill.bindStatusElement({ set textContent(text) { status.textContent = aiFillText(text); } });
     }
     btn.addEventListener("click", async () => {
       if (!window.FmAiFill) {
-        if (status) status.textContent = "AI module missing";
+        if (status) status.textContent = aiFillText("error");
         return;
       }
       // Engine not started yet → ask the user to press START first
       // (Magenta would download but the burst couldn't fire anyway).
       if (!started) {
-        if (status) status.textContent = "press START first";
+        if (status) status.textContent = "先にSTARTで音を鳴らしてください。";
         return;
       }
       const originalLabel = btn.textContent;
       btn.disabled = true;
       if (!window.FmAiFill.status.ready) {
-        btn.textContent = "loading…";
+        btn.textContent = "準備中…";
       } else {
-        btn.textContent = "firing…";
+        btn.textContent = "作成中…";
       }
       try {
         const ok = await window.FmAiFill.startBurst(4);
         if (!ok && status && !status.textContent) {
-          status.textContent = "AI fill aborted";
+          status.textContent = aiFillText("failed");
         }
       } catch (e) {
-        if (status) status.textContent = "AI fill error";
+        if (status) status.textContent = aiFillText("error");
       } finally {
         btn.textContent = originalLabel;
         btn.disabled = false;
@@ -2136,120 +2124,47 @@
 
   let traceRefreshTimer = null;
 
+  const minutes = (ms) => {
+    const value = (Number(ms) || 0) / 60000;
+    return value < 1 ? `${Math.round(value * 60)}秒` : `${value.toFixed(1)}分`;
+  };
+
   function formatTraceSummary(snap) {
     const lines = [];
-    // Legend — what the session_role and lead voice values mean
-    lines.push("legend");
-    lines.push("  ためる  = break frame (drum-only, dynamic dip)");
-    lines.push("  解放    = recap frame (released, +12% velocity)");
-    lines.push("  ヘッド  = head statement (melody-led)");
-    lines.push("  コンプ  = comping (chord-led)");
-    lines.push("  ヴァンプ = vamp (loop pocket)");
-    lines.push("  lead    = which voice has the spotlight this 4-bar window");
-    lines.push("  drop    = 32-bar quiet moment (melodic layers silent)");
-    lines.push("");
-    const elapsedMin = (snap.elapsed_ms / 60000).toFixed(1);
-    lines.push(`status        ${snap.active ? "playing" : "idle"}`);
-    lines.push(`elapsed       ${elapsedMin} min`);
-    lines.push(`bpm           ${snap.bpm ?? "—"}`);
-    lines.push(`genre         ${snap.current_genre ?? "—"}  (${snap.current_energy ?? "—"})`);
-    lines.push(`source        ${snap.current_source ?? "—"}`);
-    lines.push(`shuffle       ${snap.shuffle_audition ? "on" : "off"}`);
-    lines.push(`switch count  ${snap.switch_count}`);
-    lines.push("");
-
-    // Active flavor state — current frame + arc + governor amounts
-    const flavor = (typeof window !== "undefined") ? window.HazamaFlavorState : null;
-    if (flavor && flavor.pill) {
-      lines.push("flavor state");
-      lines.push(`  pill        ${flavor.pill}`);
-      if (flavor.frameId) lines.push(`  frame       ${flavor.frameId}  (${flavor.sessionRole || "?"})`);
-      if (flavor.frameRole) lines.push(`  role        ${flavor.frameRole}`);
-      if (flavor.frameBpm) lines.push(`  frame-bpm   ${flavor.frameBpm}`);
-      if (flavor.arcStage) lines.push(`  arc         ${flavor.arcStage}  (${flavor.arcElapsedSec}s, ${flavor.arcScale}x)`);
-      // Groove lock state
-      if (flavor.groove) {
-        const g = flavor.groove;
-        lines.push(`  groove      push ${(g.pushMs || 0).toFixed(1)}ms · intensity ${(g.intensity || 1).toFixed(2)}x`);
-      }
-      if (flavor.phraseBar != null) lines.push(`  phrase bar  ${flavor.phraseBar} / 4  ·  8bar ${flavor.phrase8Bar != null ? flavor.phrase8Bar : "?"} / 8`);
-      if (flavor.leadVoice) lines.push(`  lead voice  ${flavor.leadVoice}${flavor.leadVoice === "lead" ? "  (solo)" : ""}`);
-      if (flavor.dropBar) lines.push(`  drop bar    YES (32-bar quiet moment)`);
-      if (flavor.keyShift != null && flavor.keyShift !== 0) {
-        const keyNames = { 0: "D dorian", 5: "G dorian", 7: "A dorian" };
-        lines.push(`  key shift   +${flavor.keyShift} semi  (${keyNames[flavor.keyShift] || "?"})`);
-      }
-      // v43 narrative movement
-      if (flavor.movement) {
-        const tension = flavor.tension != null ? `${(flavor.tension * 100).toFixed(0)}%` : "?";
-        const movementJp = {
-          intro: "イントロ (静)",
-          build: "ビルド (上り)",
-          peak:  "ピーク (満)",
-          break: "ブレイク (休)",
-          return: "リターン (帰)",
-          outro: "アウトロ (引)"
-        }[flavor.movement] || flavor.movement;
-        lines.push(`  movement    ${movementJp}  bar ${flavor.movementBar}/${flavor.movementTotal}  tension ${tension}`);
-      }
-      // v44 DJ set
-      if (flavor.djSet) {
-        const dj = flavor.djSet;
-        lines.push(`  dj set      ${dj.name}  seg ${dj.segmentIdx + 1}/${dj.segmentTotal}  · ${dj.currentPill}@${dj.targetBpm}BPM`);
-        if (dj.nextPill) lines.push(`              next: ${dj.nextPill}  · remaining ${dj.remainingMin}m`);
-      }
-      // Live tempo (BPM drift visible)
-      if (typeof window !== "undefined" && window.Tone && window.Tone.Transport) {
-        const bpm = Math.round(Number(window.Tone.Transport.bpm.value) * 10) / 10;
-        if (Number.isFinite(bpm)) lines.push(`  live bpm    ${bpm}`);
-      }
-      // Governor amounts per pill (mirrors GENRE_GOVERNORS in genre-flavor.js)
-      const gov = {
-        ambient: { rdj: 0.012, dangelo: 0.0 },
-        techno:  { rdj: 0.035, dangelo: 0.0 },
-        lofi:    { rdj: 0.030, dangelo: 0.5 },
-        jazz:    { rdj: 0.022, dangelo: 0.5 },
-        funk:    { rdj: 0.022, dangelo: 1.0 },
-        piano:   { rdj: 0.018, dangelo: 0.2 },
-        any:     { rdj: 0.025, dangelo: 0.0 }
-      }[flavor.pill] || { rdj: 0.0, dangelo: 0.0 };
-      lines.push(`  governor    RDJ ${(gov.rdj * 100).toFixed(1)}%  ·  D'A ${gov.dangelo.toFixed(2)}`);
-      lines.push("");
+    const dwell = Object.entries(snap.dwell_ms_by_genre || {}).sort((a, b) => b[1] - a[1]);
+    const total = dwell.reduce((sum, [, ms]) => sum + ms, 0) || 1;
+    lines.push(`聴いた時間  ${minutes(snap.elapsed_ms)}`);
+    lines.push(`いま        ${genreLabel(snap.current_genre)}・${ENERGY_LABELS[snap.current_energy] || "-"}${snap.bpm ? `・毎分${Math.round(snap.bpm)}拍` : ""}`);
+    dwell.forEach(([genre, ms]) => {
+      lines.push(`  ${genreLabel(genre)}  ${minutes(ms)}（${Math.round((ms / total) * 100)}%）`);
+    });
+    const moves = snap.transitions || [];
+    if (moves.length) {
+      lines.push("", "移り変わり");
+      moves.slice(-6).forEach((move) => {
+        lines.push(`  ${genreLabel(move.from) || "-"} → ${genreLabel(move.to)}（${minutes(move.dwell_ms)}聴いた後）`);
+      });
     }
 
-    // Wake lock state
-    if (typeof navigator !== "undefined" && "wakeLock" in navigator) {
-      lines.push(`wake lock     ${window.MusicPlaybackGuard?.state.screenHeld ? "held" : "released"}`);
-      lines.push("");
+    // ここから下は、音作りの確認に使う値。名前は genre-flavor.js のまま。
+    const flavor = window.HazamaFlavorState;
+    const detail = [["source", snap.current_source]];
+    if (flavor?.pill) {
+      detail.push(
+        ["frame", flavor.frameId && `${flavor.frameId} (${flavor.sessionRole || "?"})`],
+        ["arc", flavor.arcStage && `${flavor.arcStage} ${flavor.arcElapsedSec}s ${flavor.arcScale}x`],
+        ["groove", flavor.groove && `push ${(flavor.groove.pushMs || 0).toFixed(1)}ms ${(flavor.groove.intensity || 1).toFixed(2)}x`],
+        ["phrase", flavor.phraseBar != null && `${flavor.phraseBar}/4 8bar ${flavor.phrase8Bar ?? "?"}/8`],
+        ["lead", flavor.leadVoice],
+        ["drop", flavor.dropBar && "on"],
+        ["key", flavor.keyShift && `+${flavor.keyShift}`],
+        ["movement", flavor.movement && `${flavor.movement} ${flavor.movementBar}/${flavor.movementTotal} tension ${Math.round((flavor.tension || 0) * 100)}%`],
+        ["set", flavor.djSet && `${flavor.djSet.name} ${flavor.djSet.segmentIdx + 1}/${flavor.djSet.segmentTotal} ${flavor.djSet.targetBpm}bpm`]
+      );
     }
-
-    lines.push("genre dwell (ms)");
-    const dwell = snap.dwell_ms_by_genre || {};
-    const dwellEntries = Object.entries(dwell).sort((a, b) => b[1] - a[1]);
-    if (dwellEntries.length === 0) {
-      lines.push("  (no genre played yet)");
-    } else {
-      const totalMs = dwellEntries.reduce((s, [, ms]) => s + ms, 0) || 1;
-      for (const [g, ms] of dwellEntries) {
-        const pct = ((ms / totalMs) * 100).toFixed(1);
-        const min = (ms / 60000).toFixed(1);
-        lines.push(`  ${g.padEnd(10, " ")} ${min.padStart(5, " ")}m  ${pct.padStart(5, " ")}%`);
-      }
-    }
-    lines.push("");
-    const trans = snap.transitions || [];
-    lines.push(`recent transitions (last ${Math.min(trans.length, 6)} of ${trans.length}):`);
-    if (trans.length === 0) {
-      lines.push("  (none yet)");
-    } else {
-      for (const t of trans.slice(-6)) {
-        const from = (t.from_genre || "—").padEnd(8, " ");
-        const to = (t.to_genre || "—").padEnd(8, " ");
-        const reason = t.reason || "";
-        const dwell = t.dwell_ms != null ? `${(t.dwell_ms / 1000).toFixed(0)}s` : "—";
-        lines.push(`  ${from} → ${to} (${dwell.padStart(4, " ")}) [${reason}]`);
-      }
-    }
+    detail.push(["screen", window.MusicPlaybackGuard?.state.screenHeld ? "on" : ""]);
+    lines.push("", "音作りの値");
+    detail.filter(([, value]) => value).forEach(([key, value]) => lines.push(`  ${key.padEnd(9, " ")}${value}`));
     return lines.join("\n");
   }
 
@@ -2260,7 +2175,7 @@
       const snap = listeningTraceSnapshot();
       body.textContent = formatTraceSummary(snap);
     } catch (e) {
-      body.textContent = "trace error: " + (e && e.message ? e.message : e);
+      body.textContent = "記録を読めませんでした。";
     }
   }
 
@@ -2392,10 +2307,32 @@
 
   // ---- Boot ----------------------------------------------------
 
+  // Tone.js が届かないと engine.js は途中で止まる。その後ろで作られるはずだった
+  // 変数は typeof で見るだけでも例外になるので、ここで一度だけ確かめる。
+  function engineLoaded() {
+    try {
+      return typeof Tone !== "undefined" && typeof window.startPlayback === "function" && typeof MODE_LAYERS === "object";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // 音の部品がそろって、engine の準備も終わった。ここから押せる。
+  function onReady() {
+    document.body.dataset.ready = "true";
+    setButtonState("idle");
+  }
+
   function boot() {
     const playBtn = $("fm_play");
     if (playBtn) playBtn.addEventListener("click", togglePlay);
+    if (!engineLoaded()) {
+      setButtonState("unavailable");
+      setNotice("音の部品を読み込めませんでした。電波のよい所で開き直してください。");
+      return;
+    }
     window.MusicPlaybackGuard?.watch({ context: audioContext, onInterrupted: onPlaybackInterrupted });
+    window.MusicPlaybackGuard?.followMic(() => MicFollowState.enabled || MicFollowState.pending);
     ownModeLayerStops();
 
     bindEnergyPill();
@@ -2474,6 +2411,11 @@
 
     refreshBandRoomLinkHref(getCurrentGenre());
     refreshDrumFloorLinkHref(getCurrentGenre());
+
+    // engine.js は window の DOMContentLoaded で画面とつながる。その後に登録した
+    // この関数は、必ずそれより後に動く。
+    if (document.readyState === "complete") onReady();
+    else window.addEventListener("DOMContentLoaded", onReady);
   }
 
   if (document.readyState === "loading") {

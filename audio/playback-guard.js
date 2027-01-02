@@ -144,6 +144,17 @@
     syncAudioSession();
   }
 
+  // engine.js はマイクの状態が変わるたび updateMicFollowButton を呼ぶ。許可を求める
+  // 直前にも必ず通るので、ここで録音できる扱いへ替え、切れたら元へ戻す。
+  function followMic(inUse) {
+    const original = window.updateMicFollowButton;
+    if (typeof original !== "function") return;
+    window.updateMicFollowButton = (...args) => {
+      setMic(inUse());
+      return original(...args);
+    };
+  }
+
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     checkContext();
@@ -155,7 +166,7 @@
     begin,
     started,
     end,
-    setMic,
+    followMic,
     get state() {
       return { playing, interrupted: brokenAt > 0, screenHeld: !!screenLock, mic: micActive };
     }
