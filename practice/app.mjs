@@ -373,6 +373,7 @@ function renderScore() {
 function render() {
   verseChoice.use(view==='practice'&&instrument==='sanshin'?sessionId:null,{disabled:loading});
   $('mic-start').disabled = loading || mode === 'pending' || mode === 'mic';
+  $('stop').textContent = view === 'tuner' ? '■ 調弦を止める' : '停止';
   $('mic-start').textContent = mode === 'mic' ? 'マイクで聴いています' : mode === 'pending' ? 'マイクを準備しています' : view === 'tuner' ? 'マイクで調弦を始める' : 'マイクで始める';
   document.body.dataset.mode=mode;if(mode!=='mic')$('practice-input-status').textContent='小さな音は「音を拾う強さ」で補正できます。周りの音も拾う場合は「通常」へ。';document.body.dataset.chordCheck=chordCheck;document.body.dataset.chords=String(practiceStyle==='chords'&&!!midiModel);
   $('touch-chord-actions').hidden=!(mode==='touch'&&practiceStyle==='chords'&&!!midiModel);
@@ -428,6 +429,7 @@ function setup() {
   const shownKind=view==='tuner'?tuningKind:'honchoshi',t=sanshinTuning(shownKind);
   $('tuning-heading').textContent=`${t.name}の高さ`;
   for(const option of $('tuning').options)option.textContent=tuningLabel(Number(option.value),shownKind);
+  $('tuner-strings-name').textContent=instrument==='guitar'?'標準調弦':tuningLabel(transpose,tuningKind);
   $('tuner-kind').value=tuningKind;$('tuner-kind-label').hidden=$('tuning-source').hidden=instrument!=='sanshin';
   $('tuning-reminder').hidden=instrument!=='sanshin'||view!=='practice'||tuningKind==='honchoshi';
   $('tuner-detail').textContent=instrument==='guitar'?'標準調弦 E2・A2・D3・G3・B3・E4。太い6弦から一本ずつ。':`${tuningLabel(transpose,tuningKind)}（${sanshinTuning(tuningKind).reading}）。男弦→中弦→女弦の順。${sanshinTuning(tuningKind).tip} B・E・Bは本調子。二揚げはB・F♯・B、三下げはB・E・Aです。`;
@@ -534,13 +536,15 @@ async function startMic() {
   drillLines = requestedDrill;
   if (leavingSanshinGuide) suppressUntil = performance.now() + 350;
   if(view==='tuner'){tuningProgress.reset(notes.length);renderTuningProgress();}
-  if(!$('full-score-dialog').open)focusPractice();if(view==='tuner')$('tuner-verdict').closest('.listening').scrollIntoView({block:'start',behavior:'smooth'});chordGate.reset();
+  if(!$('full-score-dialog').open)focusPractice();chordGate.reset();
   if (follower.done) { matchedCount = rounds = 0; newFollower(); }
   follower.candidateAt = null; follower.lastRms = 0; follower.armed = true;
   const ticket = epoch;
   holdAudio('microphone', 'play-and-record'); holdScreen('practice', true);
   mode = 'pending'; $('stop').disabled = false; $('mic-start').disabled = $('touch-start').disabled = true;
   $('input-label').textContent = 'マイクを準備しています'; feedback('端末の許可画面が出た場合は「許可」を選んでください。'); render();
+  // The tuner already fits beside its button; move only if the verdict is hidden.
+  if(view==='tuner')$('tuner-verdict').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   let acquired = null;
   try {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error('マイクはHTTPSのページかlocalhostで使えます。「画面で試す」も利用できます。');
@@ -815,7 +819,8 @@ for (const id of ['loop-enabled', 'loop-start', 'loop-end']) $(id).onchange = ()
 };
 $('loop-visible').onclick=()=>{const button=$('loop-visible');$('loop-start').value=button.dataset.start;$('loop-end').value=Number(button.dataset.end)-1;$('loop-enabled').checked=true;$('loop-enabled').onchange();};
 $('loop-all').onclick=()=>{$('loop-enabled').checked=false;$('loop-enabled').onchange();};
-$('mic-start').onclick = startMic; $('touch-start').onclick = startTouch; $('demo').onclick = () => demo();
+// In the tuner, start and stop take turns in one place, so focus follows them.
+$('mic-start').onclick = () => { const started = startMic(); if (view === 'tuner' && mode === 'pending') $('stop').focus({preventScroll:true}); return started; }; $('touch-start').onclick = startTouch; $('demo').onclick = () => demo();
 function stopPractice(){
   const example=preview;
   cancelLoad();
@@ -825,7 +830,7 @@ function stopPractice(){
   else if(paused)feedback(`${follower.index+1}音目で一時停止。ここから弾けます。`);
   else feedback('止めました。続きから始められます。');
 }
-$('stop').onclick = stopPractice;
+$('stop').onclick = () => { stopPractice(); if (view === 'tuner') $('mic-start').focus({preventScroll:true}); };
 $('restart').onclick = () => { cancelLoad(); stopAll(); newFollower();scorePage=null; matchedCount = rounds = 0;storeProgress(); render(); feedback('最初に戻りました。マイクか画面で始めましょう。'); };
 $('tempo').onchange = () => {
   save();

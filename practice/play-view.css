@@ -28,6 +28,65 @@
 /* The microphone tip says nothing while the screen keys or the guide are in use. */
 body.focused:is([data-mode=touch],[data-mode=demo]) #practice-input-status{display:none}
 
+/* Tuner: strings, needle and verdict, then one button that starts and stops in
+   the same place. Tuning kinds, sensitivity and how-to come after it. */
+body[data-view=tuner] #practice-stage{grid-template-areas:'strings' 'toolbar' 'listening' 'more'}
+body[data-view=tuner] #practice-stage>.tuner-more{grid-area:more;min-width:0;padding:16px 20px;border:1px solid var(--line);border-radius:14px}
+.tuner-setup h2{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;margin:0;font-size:1rem}
+#tuner-strings-name{font-size:.8rem;font-weight:400;color:var(--muted)}
+body[data-view=tuner] #tuner-strings{margin:12px 0 0}
+.tuner-more>label{max-width:280px;font-size:.85rem}
+body[data-view=tuner] #practice-stage .session-buttons{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+body[data-view=tuner] .session-buttons button{min-height:50px;font-size:.88rem}
+body[data-view=tuner] #mic-start{grid-column:auto}
+body[data-view=tuner] #stop{order:-1;background:#f8e8d9;border-color:#b86d46;color:#78371b}
+body[data-view=tuner]:is([data-mode=mic],[data-mode=pending]) #mic-start,body[data-view=tuner]:not([data-mode=mic],[data-mode=pending]) #stop{display:none}
+body[data-view=tuner] .session-heading{position:static}
+#tuner-verdict{scroll-margin-block:200px 12px}
+@media(min-width:900px) and (orientation:landscape){body[data-view=tuner] #practice-stage{grid-template-areas:'strings listening' 'toolbar listening' 'more listening';grid-template-rows:auto auto 1fr}}
+/* On a phone the tuner leads; the introduction and the first song follow it. */
+@media(max-width:650px),(max-height:500px){
+ body[data-view=tuner]:not(.first-song-active,.singalong-mode) main{display:flex;flex-direction:column}
+ body[data-view=tuner]:not(.first-song-active,.singalong-mode) main>*{min-width:0}
+ body[data-view=tuner]:not(.first-song-active,.singalong-mode) main>.tuning-choice{order:1;max-width:none;margin:14px 0 0}
+ body[data-view=tuner]:not(.first-song-active,.singalong-mode) main>.resume-card{order:2;margin:14px 0 0}
+ body[data-view=tuner]:not(.first-song-active,.singalong-mode) main>#first-song{order:3}
+ body[data-view=tuner]:not(.first-song-active,.singalong-mode) main>.beginner-path{order:4;margin-top:0}
+ body[data-view=tuner]:not(.first-song-active,.singalong-mode) main>:is(.learning-card,.help){order:5;margin-block:0 14px}
+ body[data-view=tuner]:not(.first-song-active,.singalong-mode) main>.session-heading{order:6}
+ body[data-view=tuner]:not(.first-song-active,.singalong-mode) main>.session-heading>div:first-child{visibility:hidden}
+ body[data-view=tuner] #practice-stage{gap:10px;width:100%}
+ body[data-view=tuner] #practice-stage>.tuner-setup{padding:12px 14px}
+ body[data-view=tuner] #practice-stage>.session-toolbar{padding:8px}
+ body[data-view=tuner] #practice-stage>.tuner-more{padding:12px 14px}
+ body[data-view=tuner] #practice-stage>.listening{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;gap:8px 14px;align-items:center;padding:12px 14px 14px}
+ body[data-view=tuner] #practice-stage>.listening>*{grid-column:1/-1;margin:0}
+ body[data-view=tuner] #practice-stage>.listening>.card-top{display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;gap:12px}
+ body[data-view=tuner] #practice-stage>.listening>.target{grid-column:1;height:58px}
+ body[data-view=tuner] #practice-stage>.listening>.position{grid-column:2;text-align:left;line-height:1.5}
+ body[data-view=tuner] #practice-stage #tuner-step-status{min-height:0;line-height:1.5}
+ body[data-view=tuner] #practice-stage #tuner-verdict{height:60px;min-height:60px}
+ body[data-view=tuner] #practice-stage .heard{grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px}
+ body[data-view=tuner] #practice-stage .heard>span:first-child{grid-column:auto}
+ body[data-view=tuner] #practice-stage #heard{font-size:2rem}
+ /* Every string matched: the way on takes the place of the finished needle. */
+ body[data-view=tuner] #practice-stage>.listening:has(#tuner-complete:not([hidden]))>.tuner{display:none}
+ body[data-view=tuner] #practice-stage>.listening>#tuner-complete:not([hidden]){grid-row:3}
+}
+@media(max-width:650px){
+ body[data-view=tuner] #practice-stage{display:flex;flex-direction:column;align-items:stretch}
+ body[data-view=tuner] #practice-stage>.tuner-setup{order:1}
+ body[data-view=tuner] #practice-stage>.listening{order:2}
+ body[data-view=tuner] #practice-stage>.session-toolbar{order:3;position:sticky;bottom:calc(var(--nav-offset) + 6px);z-index:24;box-shadow:0 2px 14px #27302814}
+ body[data-view=tuner] #practice-stage>.tuner-more{order:4}
+ body[data-view=tuner] #practice-stage #tuner-verdict{scroll-margin-block:170px calc(var(--nav-offset) + 92px)}
+}
+@media(max-height:760px){body[data-view=tuner]:not(.first-song-active,.singalong-mode) main>.intro{order:5;padding-top:4px!important}}
+@media(min-width:651px) and (max-height:500px){
+ body[data-view=tuner] #practice-stage{max-width:none;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:'strings listening' 'toolbar listening' 'more listening';grid-template-rows:auto auto 1fr;align-items:start}
+ body[data-view=tuner] #practice-stage #tuner-verdict{scroll-margin-block:190px 10px}
+}
+
 /* Once the video is there, its controls sit right under it and the notes about
    loading it come after them. */
 @media(min-width:651px){
