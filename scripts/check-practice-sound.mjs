@@ -110,8 +110,11 @@ mock.timers.reset();
   holdScreen('practice', true); const taken = locks.answer.grant(); await tick();
   for (const run of taken.listeners) run(); page.visibilityState = 'hidden'; for (const run of page.listeners) run(); assert.equal(locks.asked, 3);
   page.visibilityState = 'visible'; for (const run of page.listeners) run(); assert.equal(locks.asked, 4, 'Still practising: take the screen back');
-  locks.answer.refuse(); await tick(); holdScreen('practice', false);
+  locks.answer.refuse(); await tick();
+  for (let i = 0; i < 50; i++) holdScreen('practice', true); await tick(); assert.equal(locks.asked, 4, 'A refusal is not repeated while the song runs');
+  holdScreen('practice', false);
   for (const run of page.listeners) run(); assert.equal(locks.asked, 4, 'Nothing running: leave the screen alone');
+  holdScreen('practice', true); assert.equal(locks.asked, 5, 'The next start may ask again'); locks.answer.refuse(); await tick(); holdScreen('practice', false);
   assert.ok(lock);
 }
 // Everything the modules import must be in the offline shell.

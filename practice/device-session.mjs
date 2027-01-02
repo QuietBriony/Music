@@ -20,6 +20,9 @@ function askForScreen() {
   }, () => { asking = false; });
 }
 export function holdScreen(owner, on) {
+  // A phone saving power may refuse. Ask again when practice starts again or the
+  // page comes back, not on every frame of a song.
+  if (on === screenHolds.has(owner)) return;
   if (on) screenHolds.add(owner); else screenHolds.delete(owner);
   if (!watching) {
     watching = true;
