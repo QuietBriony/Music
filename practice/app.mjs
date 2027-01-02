@@ -233,15 +233,19 @@ function audioInterrupted(out) {
   referenceLevel = null; referenceVoices = []; stopReference();
   feedback('音が中断されたので止めました。もう一度押すと聴けます。');
 }
+// A chord starts from its first string, not from the middle of a strum.
+const cueStart = index => {
+  const cue = notes[index].cueIndex;
+  return cue === undefined ? index : notes.findIndex(n => n.cueIndex === cue);
+};
+function waitAt(index) { resumeAt = index; scorePage = null; $('demo').textContent = '▶ ここから続ける'; }
 function interruptGuide(why = '音が中断されたので') {
   const whole = !preview && !$('loop-enabled').checked && demoIndex >= 0;
-  // A chord restarts from its first string, not from the middle of a strum.
-  const cue = whole ? notes[demoIndex].cueIndex : undefined;
-  const at = cue === undefined ? demoIndex : notes.findIndex(n => n.cueIndex === cue);
+  const at = whole ? cueStart(demoIndex) : null;
   // The sanshin sheet already shares one position with the guide. The guitar
   // guide only remembers its own place, and leaves the learner's alone.
   pausePractice({now:true});
-  if (whole) { resumeAt = at; scorePage = null; $('demo').textContent = '▶ ここから続ける'; }
+  if (whole) waitAt(at);
   render();
   feedback(`${why}${whole ? '一時停止しました。「ここから続ける」で、この音から再開できます。' : '止めました。もう一度押すと、範囲の頭から始まります。'}`);
 }
@@ -655,8 +659,10 @@ async function demo({wholeSong = false, phrase = null} = {}) {
     storeProgress();
   }
   const ticket = epoch, [rangeStart, rangeEnd] = bounds();
-  const fromSelection = instrument === 'sanshin' && !$('loop-enabled').checked && !follower.done;
-  const start = phrase?.start ?? resuming ?? (fromSelection ? follower.index : rangeStart);
+  // On the full sheet the coloured cell is where the guide begins.
+  const sheetOpen = $('full-score-dialog').open;
+  const fromSelection = (instrument === 'sanshin' || sheetOpen) && !$('loop-enabled').checked && !follower.done;
+  const start = phrase?.start ?? resuming ?? (fromSelection ? cueStart(follower.index) : rangeStart);
   const end = phrase?.end ?? rangeEnd;
   if (phrase) {
     preview = phrase;
@@ -673,7 +679,7 @@ async function demo({wholeSong = false, phrase = null} = {}) {
   guideRound = 1;
   demoIndex=start;scorePage=null;render();
   $('input-label').textContent = 'ガイドを再生中'; $('demo').textContent = '■ ガイドを止める';
-  const guideHint=fromSelection&&!phrase&&$('full-score-dialog').open
+  const guideHint=fromSelection&&!phrase&&instrument==='sanshin'&&sheetOpen
     ?'一時停止やマイクへの切り替えで、今の音から弾けます。'
     :'ガイドに合わせて弾きましょう。マイクの判定はお休みです。';
   feedback(guideHint);
@@ -895,8 +901,17 @@ async function toggleReference() {
 }
 $('reference').onclick = toggleReference;
 $('full-score-note-tone').onclick = toggleReference;
-document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelLoad(); if(mode==='demo'){interruptGuide('画面を離れたので');return;} const paused=pausePractice({now:true}); render(); feedback(paused?'画面を離れたので一時停止しました。この音から続けられます。':'画面を離れたので停止しました。もう一度始めてください。'); } });
-window.addEventListener('pagehide', () => {cancelLoad();pausePractice({now:true});});
+// Leaving keeps the place, including one a phone call had already saved.
+function leavePage() {
+  cancelLoad();
+  if (mode === 'demo') { interruptGuide('画面を離れたので'); return ''; }
+  const waiting = resumeAt, paused = pausePractice({now:true});
+  if (waiting !== null) waitAt(waiting);
+  render();
+  return waiting !== null ? '' : paused ? '画面を離れたので一時停止しました。この音から続けられます。' : '画面を離れたので停止しました。もう一度始めてください。';
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { const left = leavePage(); if (left) feedback(left); } });
+window.addEventListener('pagehide', () => { leavePage(); });
 $('midi-shift').replaceChildren(...Array.from({length:49},(_,i)=>new Option(i-24===0?'0（元の調）':`${i-24>0?'+':''}${i-24}`,i-24)));
 const renderLearning=mountLearning({onPractice:startChordExercise,onBasics:(identity,title)=>{cancelLoad();view='practice';sessionId=identity;sessionTitle=title;midiModel=null;practiceStyle='melody';lessonId='open';$('loop-enabled').checked=false;setup();},onLeave:()=>{cancelLoad();stopAll();render();},onSingalong:id=>instrument==='sanshin'?openSanshinLyrics(id):singalong.open(id)});
 const lyricEditor=mountLyrics({defaults:LYRIC_PRESETS,onDisplay:display=>{
