@@ -236,6 +236,7 @@
     }
     window.MusicEngineStart.ownLayerStops();
     window.MusicEngineStart.staySilentAfterStop();
+    window.MusicEngineStart.steadyTempo();
     watchPlayback();
     bindPads();
     bindSync();

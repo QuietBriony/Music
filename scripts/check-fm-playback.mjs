@@ -373,4 +373,37 @@ for (const genre of GENRES) {
   assert.equal(ready.byId("fm_play").dataset.state, "idle", "そろったら押せる");
 }
 
-console.log("Hazama FM playback checks passed: hidden stop, start order, energy bands, DJ sets, interruptions, scene text and missing audio");
+// 15. ほぼ平らなテンポの坂でも、次の拍の時刻を外さない（外すと拍が抜け、画面に英語のエラーが出る）。
+// 元の式は Tone 14.8.49 の TickParam.getTimeOfTick の写し。
+{
+  const nearlyFlat = (drift) => {
+    const before = { time: 5, ticks: 1000, value: 300 };
+    const after = { time: 6.6, ticks: 1000 + 1.6 * (300 + drift / 2), value: 300 + drift, type: "linearRampToValueAtTime" };
+    return {
+      _events: { get: () => before, getAfter: () => after },
+      _fromType: (value) => value,
+      getValueAtTime: (time) => (time === before.time ? before.value : after.value),
+      getTimeOfTick(tick) {
+        const slope = (after.value - before.value) / (after.time - before.time);
+        const root = Math.sqrt(before.value ** 2 - 2 * slope * (before.ticks - tick));
+        const first = (-before.value + root) / slope;
+        return (first > 0 ? first : (-before.value - root) / slope) + before.time;
+      }
+    };
+  };
+  for (const drift of [3e-13, -3e-13, 60, -60]) {
+    const param = nearlyFlat(drift);
+    const original = param.getTimeOfTick(1003);
+    const sandbox = { Tone: { Transport: { bpm: { _param: param } } } };
+    sandbox.window = sandbox;
+    vm.runInNewContext(SOURCES[0][1], sandbox);
+    sandbox.MusicEngineStart.steadyTempo();
+    const slope = drift / 1.6;
+    const time = param.getTimeOfTick(1003) - 5;
+    assert.ok(Math.abs(300 * time + 0.5 * slope * time * time - 3) < 1e-9, `傾き ${drift} で3拍目の時刻が合う`);
+    if (Math.abs(drift) > 1) assert.ok(Math.abs(original - 5 - time) < 1e-9, "ふつうの坂では元の答えと同じ");
+    else assert.ok(Math.abs(original) > 1e9, "元の式は大きく外れる");
+  }
+}
+
+console.log("Hazama FM playback checks passed: hidden stop, start order, energy bands, DJ sets, interruptions, scene text, missing audio and steady tempo");

@@ -3,7 +3,7 @@
    engine.js は、音の種類（ambient / lofi / techno …）を曲の区切りでしか替えない。
    止まっている間に選んだ事を鳴り始めから効かせ、前の切替の残りで新しい音まで
    止まらないようにする。電話の最中など、音を出せない時は待ち続けずに諦める。
-   止めたら、次に始めるまで必ず無音にする。engine.js は変えない。
+   止めたら、次に始めるまで必ず無音にし、拍は抜かさない。engine.js は変えない。
 ========================================================= */
 
 (function () {
@@ -50,6 +50,25 @@
     window.stopPlayback = (options) => { silent = true; original.stop(options); };
   }
 
+  // Tone 14.8.49 は、テンポがほぼ同じ速さへ移る間の「次の拍の時刻」を桁落ちで大きく
+  // 外すことがある。拍が抜け、画面の下に英語のエラーが出る。同じ式を、引き算で桁が
+  // 落ちない形にして答える。
+  function steadyTempo() {
+    const tempo = Tone.Transport.bpm?._param;
+    if (typeof tempo?.getTimeOfTick !== "function") return;
+    const original = tempo.getTimeOfTick;
+    tempo.getTimeOfTick = function (tick) {
+      const before = this._events.get(tick, "ticks");
+      const after = this._events.getAfter(tick, "ticks");
+      if (after?.type !== "linearRampToValueAtTime" || !(tick > before?.ticks)) return original.call(this, tick);
+      const from = this._fromType(this.getValueAtTime(before.time));
+      const slope = (this._fromType(this.getValueAtTime(after.time)) - from) / (after.time - before.time);
+      const ticks = tick - before.ticks;
+      const time = before.time + 2 * ticks / (from + Math.sqrt(from * from + 2 * slope * ticks));
+      return Number.isFinite(time) ? time : original.call(this, tick);
+    };
+  }
+
   // START の時、まだ音が出ていない間に呼ぶ。values は { energy, wave, … } の 0〜100。
   function settle(values) {
     Object.entries(values).forEach(([key, value]) => {
@@ -74,5 +93,5 @@
     return context.state === "running";
   }
 
-  window.MusicEngineStart = { ownLayerStops, staySilentAfterStop, settle, unlock };
+  window.MusicEngineStart = { ownLayerStops, staySilentAfterStop, steadyTempo, settle, unlock };
 })();

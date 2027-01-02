@@ -2287,6 +2287,7 @@
     window.MusicPlaybackGuard?.watch({ context: audioContext, onInterrupted: onPlaybackInterrupted });
     window.MusicEngineStart.ownLayerStops();
     window.MusicEngineStart.staySilentAfterStop();
+    window.MusicEngineStart.steadyTempo();
 
     bindEnergyPill();
     bindGenrePill();
