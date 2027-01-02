@@ -50,9 +50,10 @@
     window.stopPlayback = (options) => { silent = true; original.stop(options); };
   }
 
-  // Tone 14.8.49 は、テンポがほぼ同じ速さへ移る間の「次の拍の時刻」を桁落ちで大きく
-  // 外すことがある。拍が抜け、画面の下に英語のエラーが出る。同じ式を、引き算で桁が
-  // 落ちない形にして答える。
+  // Tone 14.8.49 は、テンポが移る間の「次の拍の時刻」を大きく外すことがある。移る前後が
+  // ほぼ同じ速さの時は桁落ちで、ちょうど移り始めの拍では端数の差で逆の答えを選んで、
+  // 何秒も先か、0秒より前になる。拍が抜け、画面の下に英語のエラーが出る。同じ式を、
+  // 引き算で桁が落ちない形にして答える。
   function steadyTempo() {
     const tempo = Tone.Transport.bpm?._param;
     if (typeof tempo?.getTimeOfTick !== "function") return;
@@ -60,10 +61,10 @@
     tempo.getTimeOfTick = function (tick) {
       const before = this._events.get(tick, "ticks");
       const after = this._events.getAfter(tick, "ticks");
-      if (after?.type !== "linearRampToValueAtTime" || !(tick > before?.ticks)) return original.call(this, tick);
+      if (!before || after?.type !== "linearRampToValueAtTime") return original.call(this, tick);
       const from = this._fromType(this.getValueAtTime(before.time));
       const slope = (this._fromType(this.getValueAtTime(after.time)) - from) / (after.time - before.time);
-      const ticks = tick - before.ticks;
+      const ticks = Math.max(0, tick - before.ticks);
       const time = before.time + 2 * ticks / (from + Math.sqrt(from * from + 2 * slope * ticks));
       return Number.isFinite(time) ? time : original.call(this, tick);
     };

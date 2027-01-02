@@ -400,7 +400,8 @@ for (const genre of GENRES) {
   assert.equal(ready.byId("fm_play").dataset.state, "idle", "そろったら押せる");
 }
 
-// 15. ほぼ平らなテンポの坂でも、次の拍の時刻を外さない（外すと拍が抜け、画面に英語のエラーが出る）。
+// 15. テンポの坂で、次の拍の時刻を外さない（外すと拍が抜け、画面に英語のエラーが出る）。
+// ほぼ平らな坂と、ちょうど坂の始まりの拍（端数の差でわずかに手前になる）が危ない。
 // 元の式は Tone 14.8.49 の TickParam.getTimeOfTick の写し。
 {
   const nearlyFlat = (drift) => {
@@ -421,6 +422,7 @@ for (const genre of GENRES) {
   for (const drift of [3e-13, -3e-13, 60, -60]) {
     const param = nearlyFlat(drift);
     const original = param.getTimeOfTick(1003);
+    const originalAtEdge = param.getTimeOfTick(1000 - 1e-7);
     const sandbox = { Tone: { Transport: { bpm: { _param: param } } } };
     sandbox.window = sandbox;
     vm.runInNewContext(SOURCES[0][1], sandbox);
@@ -428,6 +430,8 @@ for (const genre of GENRES) {
     const slope = drift / 1.6;
     const time = param.getTimeOfTick(1003) - 5;
     assert.ok(Math.abs(300 * time + 0.5 * slope * time * time - 3) < 1e-9, `傾き ${drift} で3拍目の時刻が合う`);
+    assert.ok(Math.abs(param.getTimeOfTick(1000 - 1e-7) - 5) < 1e-6, `傾き ${drift} で坂の始まりの拍が合う`);
+    if (Math.abs(drift) > 1) assert.ok(Math.abs(originalAtEdge - 5) > 1, "元の式は坂の始まりで大きく外れる");
     if (Math.abs(drift) > 1) assert.ok(Math.abs(original - 5 - time) < 1e-9, "ふつうの坂では元の答えと同じ");
     else assert.ok(Math.abs(original) > 1e9, "元の式は大きく外れる");
   }
