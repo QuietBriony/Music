@@ -1,5 +1,7 @@
 # Hazama FM — システム全体像
 
+2027-01-02　共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49、app-update.js?v=1。画面と部品を1つの版の組として保存し、全部そろった時だけ新しい版へ替えます。欠けたら前の版を残します。くわしくは「4. PWA architecture」。
+
 2026-12-31　共通PWA hazama-fm-v485、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=48。band-album.mjs?v=11は公開の「遊び検討」だけに参加案内を表示。カラオケからの曲別リンクでは再生を開始しません。
 
 2026-12-31　共通PWA hazama-fm-v484、band-room.js?v=br-314、band-room.css?v=br-124、audio/premix-preview.mjs?v=47。カラオケの既存4パートのミュートを切り替えます。karaoke.mjs?v=2、karaoke-inbox.mjs?v=1、karaoke-requests.mjs?v=1。明示的な送信だけが /api/arcb-requests を通り、D1の専用表へ入ります。API応答はPWAに保存しません。
@@ -813,10 +815,14 @@ manifest-mixer.webmanifest   ← Music Core Rig (start_url=index.html、warm ora
 manifest-band-room.webmanifest ← Band Room (start_url=band-room.html)
 sw.js                        ← 共通 Service Worker
   ├ /api/: bypass             (private Lyric Lab data; Functionsがno-storeを所有)
-  ├ HTML: network-first       (deploy 即反映)
+  ├ hazama-fm-vN-static      1つの版の組。HTMLとJSが必ず同じ版。取り込む時だけ書く。欠けたら使わず、前の版を残す
+  ├ hazama-fm-vN-runtime     一覧になく、開いた時に増えた物
+  ├ hazama-fm-parts          Tone / sample CDN。版が替わっても残す。260件まで。CORSで取り、成功した返事だけ保存
+  ├ HTML: network-first       約2.5秒で保存済みへ。届いたHTMLは保存しない（古い版に新しいHTMLを混ぜない）
   ├ same-origin static/docs: cache-first
-  ├ presets/*.json: stale-while-revalidate
-  └ Tone / Magenta / pinned sample CDN: on-demand cache-first (opaque可)
+  └ 圏外で保存がない画面: 「← 音を選ぶ」「もう一度試す」
+app-update.js                ← 登録と更新の案内（3画面共通）。画面が古い時だけ、下に1行。押した時だけ開き直す
+scripts/check-sw-update.mjs  ← 今の利用者の版から新しい版への更新を、切断・503・遅い返事・圏外で確かめる
 icons/icon-*.png             ← Hazama FM (mint 同心円リング)
 icons/mixer-*.png            ← Music Core Rig (orange 9-fader 放射状)
 ```

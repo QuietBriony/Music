@@ -125,7 +125,7 @@ python scripts/render-local-practice-guide.py VOICE.json under-the-moon rhythm-g
 
 今の演奏を残すには「返しを保存」、入れ替えるには「今の返しで上書き」を押します。保存は同じブラウザに曲ごとに1つ、最大64打。保存前の演奏はページを開き直すまで試せます。開き直した後は「▶ 保存した返し」でお手本から聴けます。
 
-Band Room v485（band-room.js?v=br-315、band-room.css?v=br-125、共通PWA hazama-fm-v485）。PWAをオンラインで準備しておくと、通信が切れても曲別リンクからBand Roomを開けます。アルバムやカラオケの音源再生と受付への送信には通信が必要です。
+Band Room v485（band-room.js?v=br-315、band-room.css?v=br-125、共通PWA hazama-fm-v486）。PWAをオンラインで準備しておくと、通信が切れても曲別リンクからBand Roomを開けます。アルバムやカラオケの音源再生と受付への送信には通信が必要です。
 
 画面上の「歌詞棚 ↗」から、今の曲につないだ作品を別タブで開けます。「比較位置を固定」しておけば、その場所も歌詞に添えられます。初めてつなぐときは、[Lyric Labで自分で歌う](LYRIC-LAB-USAGE.md#自分で歌う)を参照してください。
 
