@@ -441,6 +441,9 @@ function setup() {
   if(instrument==='sanshin')$('lesson').insertAdjacentHTML('beforeend','<optgroup label="教材で基礎練習">'+SANSHIN_PLAYLIST.basicTracks.filter(t=>!SONGS.sanshin.some(s=>s.id===t.id)).map(t=>`<option value="${t.id}">${t.title}（工工四付き動画）</option>`).join('')+'</optgroup>');
   $('lesson').value = lessonId; $('tuning').value = transpose; $('sensitivity').value = gate;$('tuner-sensitivity').value=gate;
   $('tuning-label').hidden = instrument !== 'sanshin';
+  // The pitch sits beside the tuning kind while tuning, beside the song otherwise.
+  const tuning=view==='tuner',pitch=$('tuning-label');
+  if(tuning!==!!pitch.closest('.tuner-more'))if(tuning)$('tuner-kind-label').after(pitch);else $('tuning-reminder').before(pitch);
   const selectedSong=SONGS[instrument].find(song=>song.id===lessonId);
   $('lesson-detail').textContent = midiModel ? `${selectedSong?.detail||midiTitle} · ${practiceStyle==='chords'?`${cues.length}回のコード`: `${notes.length}音`}${midiModel.warnings.length ? `。${midiModel.warnings.join(' ')}` : ''}` : LESSONS[instrument].find(l => l.id === lessonId).detail;
   $('score-heading').textContent = instrument === 'sanshin' ? '工工四' : practiceStyle === 'chords' && midiModel ? (chordCheck==='strum'?'コードをつなぐ':'コードを一弦ずつ') : 'TAB譜';
