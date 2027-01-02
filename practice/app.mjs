@@ -1038,4 +1038,5 @@ $('install').onclick = async () => { if (installPrompt) { await installPrompt.pr
 window.addEventListener('appinstalled', () => { $('install').hidden = true; });
 mountPrivacy();
 mountPracticeUpdates({onPause:()=>{cancelLoad();pausePractice();singalong.pause();sanshinGuide.close();save();},onInfo:()=>micPermission.refresh()});
+window.dispatchEvent(new Event('practice-started'));
 }

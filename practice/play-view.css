@@ -28,6 +28,10 @@
 /* The microphone tip says nothing while the screen keys or the guide are in use. */
 body.focused:is([data-mode=touch],[data-mode=demo]) #practice-input-status{display:none}
 
+/* Shown only when the page could not finish loading. */
+#practice-start:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0;padding:12px 14px;border-left:4px solid #b86d46;background:#f8e8d9;color:#5f2c17;font-size:.88rem;line-height:1.7}
+#practice-start button{flex-shrink:0;min-height:44px;background:#fffdf8;border-color:#b86d46;color:#78371b}
+
 /* Tuner: strings, needle and verdict, then one button that starts and stops in
    the same place. Tuning kinds, sensitivity and how-to come after it. */
 body[data-view=tuner] #practice-stage{grid-template-areas:'strings' 'toolbar' 'listening' 'more'}

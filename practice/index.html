@@ -23,15 +23,36 @@
   <link rel="stylesheet" href="auto-follow.css?v=62">
   <link rel="stylesheet" href="chord-guide.css?v=62">
   <link rel="stylesheet" href="app-shell.css?v=62">
+  <script>
+  // If a file never arrives, the page looks ready but no button answers. Say so
+  // once, and let the person decide when to load it again.
+  (() => {
+    let started = false;
+    const say = text => {
+      const box = document.getElementById('practice-start');
+      if (started || !box) return;
+      box.querySelector('span').textContent = text; box.hidden = false;
+    };
+    const slow = setTimeout(say, 8000, '読み込みに時間がかかっています。このまま待つか、もう一度読み込んでください。');
+    addEventListener('error', event => {
+      if (event.target?.type !== 'module') return;
+      clearTimeout(slow); say('読み込めませんでした。通信を確かめて、もう一度読み込んでください。');
+    }, true);
+    addEventListener('practice-started', () => {
+      started = true; clearTimeout(slow); document.getElementById('practice-start').hidden = true;
+    });
+  })();
+  </script>
   <script type="module" src="app.mjs?v=62"></script>
 <link rel="stylesheet" href="./materials.css?v=62">
 <link rel="stylesheet" href="./sanshin-study.css?v=62">
 <link rel="stylesheet" href="video-policy.css?v=62">
 <link rel="stylesheet" href="play-view.css?v=62">
 </head>
-<body>
+<body data-view="tuner" data-mode="idle">
 <div class="page">
-  <header class="topbar"><a href="../listen.html">← Music Stack</a><div><button id="first-song-open">1曲練習</button><button id="browse-songs">曲を選ぶ</button><span id="offline-state">PWAを準備中</span><button id="install" hidden>ホーム画面に追加</button></div></header>
+  <header class="topbar"><a href="../listen.html">← Music Stack</a><div><button id="first-song-open">1曲練習</button><button id="browse-songs">曲を選ぶ</button><span id="offline-state">準備中…</span><button id="install" hidden>ホーム画面に追加</button></div></header>
+  <aside id="practice-start" hidden role="status"><span></span><button type="button" onclick="location.reload()">もう一度</button></aside>
   <aside id="practice-update" hidden role="status"><span id="practice-update-label">新しい版を使えます。歌詞は保存してから更新してください。</span><button id="practice-update-now">更新して再開</button></aside>
   <main>
     <div class="intro"><div><p class="eyebrow">PLAY AT YOUR OWN PACE</p><h1>一音ずつ。</h1><p class="lead">まず調弦。読み方を覚えて、好きな曲へ。<br>弾けたら、譜面も次へ。</p></div><span class="edition">GUITAR / SANSHIN<br>調弦・コード・弾き語り</span></div>
@@ -108,10 +129,10 @@
     <div class="workspace" id="practice-stage">
     <section class="tuner-only tuner-setup" aria-label="調弦する弦"><h2>合わせる弦を選ぶ<span id="tuner-strings-name"></span></h2><div id="tuner-strings"></div></section>
     <section class="tuner-only tuner-more" aria-label="調弦の種類と設定"><label id="tuner-kind-label" hidden>三線の調弦（ちんだみ）<select id="tuner-kind"><option value="honchoshi">本調子（ほんちょうし）</option><option value="niage">二揚げ（にあげ・にあぎ）</option><option value="sansage">三下げ（さんさげ・さんさぎ）</option></select></label><p id="tuner-detail" class="small"></p><a id="tuning-source" href="https://support.arakaki34.com/wp-content/uploads/2018/09/4a77e182f2ad77e4be4c727fa0da6327.pdf" target="_blank" rel="noopener" hidden>本調子・二揚げ・三下げの早見表（新垣三線店） ↗</a><label class="check-label tuner-auto-label"><input id="tuner-auto-next" type="checkbox" checked>合ったら次の弦へ進む</label><details class="tuner-help"><summary>調弦のやり方・うまく拾わないとき</summary><p class="small">「この音を聴く」で弦の響きと余韻を確認。同じボタンでも止められます。マイクを始めて一本だけ弾くと、高い・低いが分かります。左手は押さえず、糸巻きは少しずつ回します。拾った音と針は、音が消えても表示を保ちます。少し回す→弾き直す、を繰り返し、緑の「○ OK」を目安に合わせます。○は初心者向けのゆるめの判定です。「合ったら次の弦へ」がオンなら、○ OKが安定した後に次へ進みます。すべて合うとマイクが止まります。同じ弦を続けて確認したいときはオフにできます。</p></details><label>マイクの感度<select id="tuner-sensitivity"><option value="0.003">小さな音</option><option value="0.006" selected>標準</option><option value="0.014">周りの音を抑える</option></select></label></section>
-      <section class="session-toolbar" aria-label="練習の操作"><div class="session-buttons"><button id="mic-start" class="primary">マイクで始める</button><button id="touch-start" class="secondary">画面で試す</button><button id="demo">♪ ガイドに合わせて弾く</button><button id="stop" disabled>停止</button><button id="restart">最初から</button><button id="reference" aria-pressed="false">♪ この音を聴く</button><div id="touch-chord-actions"><button id="set-shape" class="set-shape">この形を指板に置く</button><button id="strum" class="primary">↓ ストローク</button><button id="open-fretboard">指板を編集</button></div></div><div id="touch-panel" class="touch-panel" hidden><p id="touch-description">下の音を押して進めます。マイク判定とは別の体験です。</p><div id="touch-keys"></div></div><details id="practice-settings" class="practice-settings"><summary>速さ・マイクの設定</summary><div class="session-settings"><label>速さ<select id="tempo"><option value="42.5">半分</option><option value="60">ゆっくり</option><option value="85" selected>ふつう</option><option value="110">速め</option></select></label><label id="chord-check-label" hidden>マイクで確認<select id="chord-check"><option value="strum">ジャーンと弾いて次へ（試験）</option><option value="strings">一弦ずつ音を確かめる</option></select></label><label class="practice-input">音を拾う強さ<select id="mic-boost"></select></label><label class="check-label"><input id="count-in" type="checkbox"> 4カウント</label></div></details></section>
+      <section class="session-toolbar" aria-label="練習の操作"><div class="session-buttons"><button id="mic-start" class="primary">マイクで調弦を始める</button><button id="touch-start" class="secondary">画面で試す</button><button id="demo">♪ ガイドに合わせて弾く</button><button id="stop" disabled>停止</button><button id="restart">最初から</button><button id="reference" aria-pressed="false">♪ この音を聴く</button><div id="touch-chord-actions" hidden><button id="set-shape" class="set-shape">この形を指板に置く</button><button id="strum" class="primary">↓ ストローク</button><button id="open-fretboard">指板を編集</button></div></div><div id="touch-panel" class="touch-panel" hidden><p id="touch-description">下の音を押して進めます。マイク判定とは別の体験です。</p><div id="touch-keys"></div></div><details id="practice-settings" class="practice-settings"><summary>速さ・マイクの設定</summary><div class="session-settings"><label>速さ<select id="tempo"><option value="42.5">半分</option><option value="60">ゆっくり</option><option value="85" selected>ふつう</option><option value="110">速め</option></select></label><label id="chord-check-label" hidden>マイクで確認<select id="chord-check"><option value="strum">ジャーンと弾いて次へ（試験）</option><option value="strings">一弦ずつ音を確かめる</option></select></label><label class="practice-input">音を拾う強さ<select id="mic-boost"></select></label><label class="check-label"><input id="count-in" type="checkbox"> 4カウント</label></div></details></section>
       <section class="listening" aria-labelledby="target-heading">
-        <div class="card-top"><h2 id="target-heading">次に弾く音</h2><span id="input-label">準備できたら始めましょう</span></div>
-        <div id="target" class="target"><span id="target-main">0</span><span id="target-name">E2</span></div>
+        <div class="card-top"><h2 id="target-heading">合わせる音</h2><span id="input-label">準備できたら始めましょう</span></div>
+        <div id="target" class="target"><span id="target-main">E</span><span id="target-name">E2</span></div>
         <p id="position" class="position"></p>
         <div class="tuner" aria-label="目標の音程との差"><span>低い</span><div class="tuner-track"><i></i><b id="needle"></b></div><span>高い</span></div>
         <p id="tuner-step-status" class="tuner-only" role="status"></p><div id="tuner-verdict" class="tuner-only" role="status" aria-live="polite">一本、鳴らしてください</div>
