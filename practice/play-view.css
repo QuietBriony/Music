@@ -110,7 +110,7 @@ body[data-view=tuner] .session-heading{position:static}
  body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-workspace>*,
  body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] :is(.sing-video-card,.sing-video-controls,.sing-performance-controls,.song-practice-tools)>*{grid-area:auto/1/auto/-1;order:20;margin:0;min-width:0}
  body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-material-choice{order:0}
- body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-player{order:1;margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%);scroll-margin-top:var(--practice-safe-top,0px)}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-player{order:1;margin-inline:-18px;padding-inline:18px;scroll-margin-top:var(--practice-safe-top,0px)}
  body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-player:has(iframe){padding:0}
  body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-player iframe{border-radius:0}
  /* One place for the main button: play, stop, and "the fingers are on" when
