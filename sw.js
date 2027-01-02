@@ -24,6 +24,7 @@ const PRECACHE_URLS = [
   "fm.html",
   "index.html",
   "listen.html",
+  "app-update.js?v=1",
   "config/music-stack-tools.json",
   "docs/MUSIC-STACK-SYSTEM-MANUAL.md",
   "docs/VISUAL-COMPOSER-PLAN.md",

@@ -1,6 +1,6 @@
 # Hazama FM — システム全体像
 
-2027-01-02　共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49、app-update.js?v=1。画面と部品を1つの版の組として保存し、全部そろった時だけ新しい版へ替えます。欠けたら前の版を残します。くわしくは「4. PWA architecture」。
+2027-01-02　共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49、app-update.js?v=1。画面と部品を1つの版の組として保存し、全部そろった時だけ新しい版へ替えます。欠けたら前の版を残します。登録と更新の案内は app-update.js にまとめ、fm.html・index.html・band-room.html にあった別々の案内は外しました。くわしくは「4. PWA architecture」。
 
 2026-12-31　共通PWA hazama-fm-v485、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=48。band-album.mjs?v=11は公開の「遊び検討」だけに参加案内を表示。カラオケからの曲別リンクでは再生を開始しません。
 

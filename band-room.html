@@ -1166,12 +1166,6 @@
       </section>
     </details>
 
-    <div id="br-sw-update" style="display:none">
-      <span id="br-sw-message">新バージョン利用可能。リロードすると再生・録音は停止します。</span>
-      <button id="br-sw-reload" type="button">リロード</button>
-      <button id="br-sw-dismiss" type="button" aria-label="dismiss">×</button>
-    </div>
-
     <footer id="br-footer">
       <span class="br-footer-group">
         <span class="br-footer-label">別 app:</span>
@@ -1211,101 +1205,8 @@
 
   </main>
 
-  <script>
-    // v84: Service Worker registration with non-disruptive update banner.
-    // FM mode auto-reloads on update; band-room shouldn't because the user
-    // might be mid-jam. Show a banner and let them choose when to refresh.
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("sw.js").then((registration) => {
-          const checkBtn = document.getElementById("br-update-check");
-          const status = document.getElementById("br-update-status");
-          const message = document.getElementById("br-sw-message");
-          const showUpdate = () => {
-            const banner = document.getElementById("br-sw-update");
-            if (banner) banner.style.display = "flex";
-          };
-          const waitForInstall = (worker) => new Promise((resolve, reject) => {
-            if (!worker) { resolve(); return; }
-            let timer;
-            const finish = (error) => {
-              clearTimeout(timer);
-              worker.removeEventListener("statechange", check);
-              if (error) reject(error); else resolve();
-            };
-            const check = () => {
-              if (worker.state === "activated" || (worker.state === "installed" && registration.waiting === worker)) finish();
-              else if (worker.state === "redundant") finish(new Error("install failed"));
-            };
-            worker.addEventListener("statechange", check);
-            timer = setTimeout(() => finish(new Error("install timed out")), 20000);
-            check();
-          });
-          if (checkBtn) {
-            checkBtn.hidden = false;
-            checkBtn.addEventListener("click", async () => {
-              checkBtn.disabled = true;
-              if (status) status.textContent = "更新を確認中…";
-              try {
-                await registration.update();
-                await waitForInstall(registration.installing);
-                if (message) message.textContent = "再読み込みで更新を反映。再生・録音は停止します。";
-                if (status) status.textContent = "再読み込みできます";
-                showUpdate();
-              } catch (err) {
-                if (status) status.textContent = "更新を確認できませんでした。通信を確認してもう一度お試しください。";
-                console.warn("[Band Room] update check failed:", err);
-              } finally {
-                checkBtn.disabled = false;
-              }
-            });
-          }
-          if (registration.waiting) showUpdate();
-          registration.addEventListener("updatefound", () => {
-            const worker = registration.installing;
-            if (!worker) return;
-            worker.addEventListener("statechange", () => {
-              if (worker.state === "installed" && navigator.serviceWorker.controller) {
-                showUpdate();
-              }
-            });
-          });
-          if (typeof registration.update === "function") {
-            registration.update().catch(() => {});
-          }
-          const reloadBtn = document.getElementById("br-sw-reload");
-          const dismissBtn = document.getElementById("br-sw-dismiss");
-          let brSwRefreshing = false;
-          navigator.serviceWorker.addEventListener("controllerchange", () => {
-            if (!brSwRefreshing) return;
-            window.location.reload();
-          });
-          if (reloadBtn) reloadBtn.addEventListener("click", () => {
-            if (registration.waiting) {
-              brSwRefreshing = true;
-              registration.waiting.postMessage({ type: "SKIP_WAITING" });
-              return;
-            }
-            window.location.reload();
-          });
-          if (dismissBtn) dismissBtn.addEventListener("click", () => {
-            const banner = document.getElementById("br-sw-update");
-            if (banner) banner.style.display = "none";
-          });
-        }).catch((err) => {
-          console.warn("[Band Room] sw register failed:", err);
-          const button = document.getElementById("br-update-check");
-          const status = document.getElementById("br-update-status");
-          if (button) {
-            button.hidden = false;
-            button.textContent = "再読み込み";
-            button.addEventListener("click", () => window.location.reload());
-          }
-          if (status) status.textContent = "更新確認を使えません。再読み込みすると再生・録音は停止します。";
-        });
-      });
-    }
-  </script>
+  <!-- 共通PWAの登録と更新の案内 -->
+  <script src="app-update.js?v=1" defer></script>
 
 </body>
 </html>

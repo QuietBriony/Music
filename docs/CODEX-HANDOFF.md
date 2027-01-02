@@ -1,6 +1,6 @@
 # Codex CLI Handoff — Music Stack
 
-2027-01-02　共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49。sw.js は画面と部品を1つの版の組で保存します。部品の番号を上げる時は、HTMLと sw.js の PRECACHE_URLS を同じコミットで変えます（片方だけだと scripts/check-sw-update.mjs が落ちます）。
+2027-01-02　共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49。sw.js は画面と部品を1つの版の組で保存します。部品の番号を上げる時は、HTMLと sw.js の PRECACHE_URLS を同じコミットで変えます（片方だけだと scripts/check-sw-update.mjs が落ちます）。PWAの登録と更新の案内は app-update.js の1か所で、fm.html・index.html・band-room.html が読みます。
 
 2026-12-31　共通PWA hazama-fm-v485、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=48。「カラオケ」と「遊び検討」に、iPhoneのボイスメモでの参加と新ネタの案内を追加しました。「いいねのうた」と「小石」を例に、鼻歌やリフから一緒に曲を作れることを伝えます。「録り直しの受付」は従来の4項目。新ネタの音声は直接受け渡し、サイトへアップロードしません。
 
