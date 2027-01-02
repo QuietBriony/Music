@@ -11,7 +11,6 @@ const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
 assert.equal(new Set(ids).size, ids.length, "Lyric Lab HTML ids must be unique");
 
 for (const id of [
-  "ll-new-draft",
   "ll-copy-ai-handoff",
   "ll-source-link",
   "ll-library-main",
@@ -27,7 +26,7 @@ for (const id of [
   assert.ok(ids.includes(id), `Lyric Lab should expose #${id}`);
 }
 
-for (const id of ["ll-shelf", "ll-reading", "ll-poem", "ll-note-form", "ll-note", "ll-history-list", "ll-editor", "ll-saved-state"]) {
+for (const id of ["ll-shelf", "ll-reading", "ll-poem", "ll-note-form", "ll-note", "ll-history-list", "ll-editor", "ll-view-final", "ll-drafts", "ll-actions", "ll-saved-state"]) {
   assert.ok(ids.includes(id), `Notebook should expose ${id}`);
 }
 
@@ -43,7 +42,8 @@ assert.match(client, /function normalizedSourceUrl\(/, "Voice memo links should 
 assert.match(client, /currentControls\.direction === "hitotobi"/, "AI handoff should preserve direction-specific ending rules");
 assert.match(css, /\.ll-source-link\[hidden\]\s*{\s*display:\s*none;/, "Empty voice memo links should stay hidden");
 assert.match(css, /\.ll-production-grid/, "Production controls should have a stable grid");
-assert.match(css, /white-space:pre-wrap/, "Poem line breaks should remain visible");
+assert.match(css, /\.ll-poem\s*{[^}]*white-space:\s*pre-wrap/, "Poem line breaks should remain visible");
+assert.match(css, /\.ll-page::after[^}]*white-space:\s*pre-wrap/, "The page should grow by the same line breaks the writer typed");
 
 assert.match(api, /constantTimeEqual/, "Cloud API should compare sync tokens without early exit");
 assert.match(api, /X-Lyric-Lab-Token/i, "Cloud API should require the Lyric Lab token header");
@@ -69,7 +69,7 @@ function tab(storage, hash) {
   t.type = (id, value) => { t.elements[id].value = value; t.run("markDirty()"); };
   t.open = id => t.run(`loadDraftFromLibrary(${quote(id)})`);
   t.edit = (id, text) => { t.open(id); t.elements["ll-edit"].onclick(); t.type("ll-view-final", text); };
-  t.rows = () => t.elements["ll-library-main"].children.filter(el => el.className === "ll-resume");
+  t.rows = () => t.elements["ll-drafts"].children;
   t.hears = key => t.listeners.storage({ key });
   return t;
 }
@@ -101,16 +101,16 @@ function fullStorage(t, allow = () => false) {
   t.type("ll-note", "途中の四");
   t.run("openShelf()");
   assert.equal(t.rows().length, 4, "Every draft should be offered on the shelf");
-  assert.match(t.rows().map(el => el.textContent).join("\n"), /「途中の三」の書きかけを続ける/, "An untitled draft is named by its first line");
-  assert.match(t.rows().at(-1).children[0].textContent, /途中の一|あ/);
+  assert.match(t.rows().map(el => el.words).join("\n"), /途中の三 .*続き/, "An untitled draft is named by its first line");
+  assert.match(t.rows().map(el => el.attributes["aria-label"]).join("\n"), /「途中の三」の続きを書く/);
+  assert.match(t.rows().at(-1).words, /題a .*あ .*続き/);
   assert.equal(stored(storage).library.length, 3, "A draft is not a saved poem");
   assert.equal(entries(storage).length, 4);
   for (const [id, text] of [["a", "あ\n途中の一"], ["b", "い\n途中の二"]]) assert.equal(resumed(storage, id), text);
   assert.equal(resumed(storage, "c", "ll-note"), "途中の四");
-  const cards = t.elements["ll-library-main"].children.filter(el => el.className === "ll-card");
-  assert.equal(cards.filter(el => /書きかけあり/.test(el.children.at(-1).textContent)).length, 3);
+  assert.equal(t.elements["ll-library-main"].children.filter(el => /書きかけ/.test(el.words)).length, 3);
   // The row opens exactly that draft, including one that was never saved.
-  t.rows().find(el => /途中の三/.test(el.textContent)).onclick();
+  t.rows().find(el => /途中の三/.test(el.words)).onclick();
   assert.equal(t.elements["ll-view-final"].value, "途中の三\nつづき");
   assert.equal(t.run("state.editing"), true);
   const unsavedId = t.run("state.working.id");
@@ -153,7 +153,7 @@ function fullStorage(t, allow = () => false) {
   const original = storage.get(NOTEBOOK);
   const t = tab(storage);
   assert.equal(t.rows().length, 1);
-  assert.match(t.rows()[0].textContent, /題a/);
+  assert.match(t.rows()[0].words, /題a/);
   assert.equal(JSON.parse(storage.get(BEFORE)).source, quote(workspace), "The moved draft also stays as an exact copy");
   assert.equal(storage.get(NOTEBOOK), original, "Opening the page rewrites nothing that is already saved");
   const [moved] = entries(storage);
@@ -230,7 +230,7 @@ function fullStorage(t, allow = () => false) {
     assert.deepEqual(sent.at(-1), [id, day(1)], "The cloud must see the version this draft started from");
     assert.equal(stored(storage).conflicts[id], true);
     assert.equal(cloud.get(id).result.final, "よその" + id);
-    assert.match(t.elements["ll-conflict-text"].textContent, /別の端末/);
+    assert.match(t.elements["ll-conflict-text"].textContent, /ほかの端末/);
     await t.elements["ll-conflict-fork"].onclick();
     const library = stored(storage).library;
     assert.equal(library.find(i => i.id === id).result.final, "よその" + id);
@@ -419,7 +419,7 @@ function fullStorage(t, allow = () => false) {
   const before = storage.get(NOTEBOOK);
   let free = fullStorage(t);
   t.edit("a", "入らない途中");
-  assert.match(t.elements["ll-saved-state"].textContent, /保存に失敗/);
+  assert.match(t.elements["ll-saved-state"].textContent, /残せていません/);
   assert.match(t.elements["ll-status"].textContent, /バックアップ/);
   let warned = 0;
   t.listeners.beforeunload({ preventDefault() { warned += 1; } });
@@ -453,7 +453,7 @@ function fullStorage(t, allow = () => false) {
   const widen = fullStorage(n, key => key.startsWith(DRAFT));
   await n.run("saveFinal()");
   assert.match(n.elements["ll-status"].textContent, /書きかけとして残しています/);
-  assert.match(n.elements["ll-saved-state"].textContent, /書きかけを端末に保持/);
+  assert.match(n.elements["ll-saved-state"].textContent, /書きかけは残っています/);
   assert.equal(narrow.get(NOTEBOOK), shelfBefore);
   assert.equal(resumed(narrow, "a"), "棚に入らない版");
   await restore(n, quote({ drafts: [poem("z", "入らない")] }));
@@ -479,7 +479,7 @@ function fullStorage(t, allow = () => false) {
   const set = probe.context.localStorage.setItem;
   Object.assign(probe.context.localStorage, { getItem: key => tight.get(key) ?? null, setItem() { throw new Error("quota"); }, removeItem: key => { tight.delete(key); } });
   probe.run("restoreNotebook(); renderLibrary()");
-  assert.equal(probe.elements["ll-library-main"].children.filter(el => el.className === "ll-resume").length, 1);
+  assert.equal(probe.elements["ll-drafts"].children.length, 1);
   assert.equal(tight.get(NOTEBOOK), raw);
   probe.run("resumeWorkspace()");
   assert.equal(probe.elements["ll-view-final"].value, "前の版の途中");
@@ -540,4 +540,172 @@ function fullStorage(t, allow = () => false) {
   assert.ok(storage.get(DRAFT + "p0").length * 10 < storage.get(NOTEBOOK).length);
 }
 
-console.log("Lyric Lab check passed: many drafts, move from v485, versions, two pages, sync, backup, full and damaged storage");
+// ---- 画面の並びと、書く・直す・歌うの動き ----
+const settle = () => new Promise(done => setTimeout(done, 5));
+const shown = (t, ...ids) => ids.filter(id => t.elements[id].hidden !== true);
+const places = ["ll-home", "ll-back", "ll-editor", "ll-shelf", "ll-work", "ll-reading", "ll-singing", "ll-more", "ll-actions", "ll-save-final", "ll-open-more"];
+// 指で打つのと同じ道：欄の値が先に変わり、あとから知らせが来る。
+const write = (t, text) => { t.elements["ll-view-final"].value = text; t.run(`onType({ target: $("ll-view-final") })`); };
+const on = (t, id) => { t.elements[id].onclick(); return settle(); };
+
+// 最初の画面：書く欄 → 書きかけ → 自分の詩 → 小さく2つ。説明は閉じている。画面の言葉はふつうの日本語。
+{
+  const order = ["ll-home", "ll-shelf-title", "ll-view-final", "ll-drafts", "ll-library-main", "ll-cloud-settings-main", "listen-notes", "ll-work"];
+  assert.deepEqual([...order].sort((a, b) => ids.indexOf(a) - ids.indexOf(b)), order, "The shelf should lead with the place to write");
+  assert.match(html, /<a id="ll-home"[^>]*href="listen\.html"[^>]*>← 音を選ぶ<\/a>/);
+  assert.equal(html.match(/href="listen\.html"/g).length, 1, "One way home");
+  assert.doesNotMatch(html, /<details[^>]*\sopen\b/, "Nothing is unfolded before it is asked for");
+  const words = html.replace(/<!--[\s\S]*?-->/g, "");
+  assert.doesNotMatch(words, /クラウド|未同期|棚|追記|別案|この版|試聴メモ|言葉を置く/, "The page should use the words its readers use");
+  const empty = tab(new Map());
+  assert.deepEqual(shown(empty, ...places), ["ll-home", "ll-editor", "ll-shelf"]);
+  assert.deepEqual(shown(empty, "ll-start", "ll-drafts-block", "ll-list-head", "ll-search", "ll-sync-row"), ["ll-start"], "An empty notebook shows three short lines and no sample lyric");
+  const few = tab(device(Array.from({ length: 7 }, (_, i) => poem("p" + i, "い"))));
+  assert.deepEqual(shown(few, "ll-start", "ll-search"), []);
+  const many = tab(device(Array.from({ length: 8 }, (_, i) => poem("p" + i, "い"))));
+  assert.deepEqual(shown(many, "ll-start", "ll-search"), ["ll-search"], "Searching appears once there is something to search");
+}
+
+// 一覧で打ち始めた欄に、そのまま書き続けられる。欄の値には触らない（変換中の文字を切らない）。
+{
+  const storage = device([poem("a", "あ")]), t = tab(storage), field = t.elements["ll-view-final"];
+  let text = "", rewrites = 0;
+  Object.defineProperty(field, "value", { get: () => text, set: value => { text = value; rewrites += 1; } });
+  const type = value => { text = value; t.run(`onType({ target: $("ll-view-final") })`); };
+  type(" ");
+  assert.equal(t.run("state.working"), null, "A blank is not a poem yet");
+  rewrites = 0;
+  for (const value of ["ｙ", "よ", "よる", "夜"]) type(value);
+  assert.equal(rewrites, 0, "Typing must never be written back into the field");
+  assert.deepEqual(shown(t, ...places), ["ll-back", "ll-editor", "ll-save-final"]);
+  assert.deepEqual(entries(storage).map(d => d.text), ["夜"], "The very first line is kept without a button");
+  // 全部消して離れたら、空の書きかけは残さない。
+  type(""); t.run("openShelf()");
+  assert.equal(entries(storage).length, 0);
+  assert.equal(stored(storage).library.length, 1);
+}
+
+// 「できた」は、変えていなければ前の形を増やさない。前の形へ戻しても、今の形は残る。
+{
+  const storage = device([poem("a", "はじめ")]), t = tab(storage), saved = () => stored(storage).library[0].result;
+  const forms = () => t.elements["ll-history-list"].children;
+  t.open("a"); await on(t, "ll-edit"); await t.run("saveFinal()");
+  assert.equal(saved().revisions.length, 0);
+  assert.equal(t.elements["ll-history-label"].textContent, "まだありません");
+  t.edit("a", "二つめ"); await t.run("saveFinal()");
+  assert.match(forms()[0].words, /いちばん最初の形.*この形に戻す.*はじめ/s);
+  forms()[0].children.find(el => el.textContent === "この形に戻す").onclick();
+  await settle();
+  assert.equal(saved().final, "はじめ");
+  assert.ok(saved().revisions.some(form => form.text === "二つめ"), "Going back keeps the form that was replaced");
+  assert.equal(t.elements["ll-poem"].textContent, "はじめ");
+  // 「元に戻す」は題と本文だけ。ひとことの書きかけは残る。
+  t.type("ll-note", "途中のひとこと"); await on(t, "ll-edit");
+  assert.equal(t.elements["ll-cancel-edit"].hidden, true, "Nothing to undo yet");
+  write(t, "やめる形");
+  assert.equal(t.elements["ll-cancel-edit"].hidden, false);
+  t.context.window.confirm = () => true; await on(t, "ll-cancel-edit");
+  assert.equal(t.elements["ll-poem"].textContent, "はじめ");
+  assert.equal(entries(storage)[0].note, "途中のひとこと");
+}
+
+// 歌う・その他 → 詩 → 一覧 → 前のページ。ボタンでも端末の戻る操作でも、一段ずつ。
+{
+  const t = tab(device([poem("a", "あ")]), "#band-room=tabasco&song=hey&mode=stems"), pages = t.context.history;
+  const view = () => t.run("state.view");
+  t.open("a"); await on(t, "ll-open-singing");
+  assert.deepEqual([view(), pages.at, pages.entries.length], ["sing", 2, 3]);
+  assert.deepEqual(shown(t, ...places), ["ll-back", "ll-work", "ll-singing"]);
+  pages.go(-1); await settle();
+  assert.deepEqual([view(), pages.at], ["read", 1]);
+  assert.deepEqual(shown(t, ...places), ["ll-back", "ll-work", "ll-reading", "ll-actions", "ll-open-more"]);
+  await on(t, "ll-open-more"); await on(t, "ll-back"); await on(t, "ll-back");
+  assert.deepEqual([view(), pages.at], ["shelf", 0], "One more step back leaves Lyric Lab");
+  assert.equal(t.context.location.hash, "#band-room=tabasco&song=hey&mode=stems", "The shelf keeps the address it was opened with");
+  // 詩の住所から直接来ても、戻る先は一覧。
+  const direct = tab(device([poem("a", "あ")]), "#work=a");
+  assert.equal(direct.run("state.view"), "read");
+  direct.context.history.go(-1); await settle();
+  assert.equal(direct.run("state.view"), "shelf");
+}
+
+// 通信の失敗では説明を開かない。キーが違うときだけ開く。どちらでも詩は読める。
+{
+  const KEY = "music-stack.lyric-lab.sync-token.v1";
+  for (const [answer, open, line] of [
+    [() => Promise.reject(new TypeError("offline")), false, /今はつながりません/],
+    [async () => ({ ok: false, status: 500 }), false, /今はつながりません/],
+    [async () => ({ ok: false, status: 401 }), true, /同期キーが違う/],
+  ]) {
+    const t = tab(device([poem("a", "あ")]));
+    t.context.localStorage.setItem(KEY, "dummy"); t.elements["ll-sync-token-main"].value = "dummy";
+    t.context.fetch = answer;
+    await t.run("cloudPull()");
+    assert.equal(Boolean(t.elements["ll-cloud-settings-main"].open), open);
+    assert.match(t.elements["ll-cloud-state-main"].textContent, line);
+    assert.equal(t.elements["ll-library-main"].children.length, 1);
+  }
+}
+
+// この端末だけの詩は1行で知らせ、バックアップを書き出したら黙る。新しく直したら、また知らせる。
+{
+  const t = tab(device([poem("a", "あ"), poem("b", "い")]));
+  const line = () => t.elements["ll-sync-row"].hidden ? "" : t.elements["ll-cloud-state-main"].textContent;
+  assert.equal(line(), "2篇は、この端末だけにあります");
+  assert.equal(t.elements["ll-keep-copy"].hidden, false);
+  await backup(t);
+  assert.equal(line(), "");
+  await settle();
+  t.edit("b", "い、つづき"); await t.run("saveFinal()"); t.run("openShelf()");
+  assert.equal(line(), "1篇は、この端末だけにあります");
+}
+
+// 音楽を聴いた感想は、詩の一覧に混ぜない。探したときだけ一緒に出る。
+{
+  const storage = device([poem("a", "あ")]), t = tab(storage, "#listen-notes");
+  assert.equal(t.run("state.view"), "listen");
+  t.run("openListeningNote()"); t.elements["ll-note"].value = "低い音が好き";
+  await t.run("addNote({ preventDefault() {} })"); t.run("openShelf()");
+  const rows = () => t.elements["ll-library-main"].children;
+  assert.equal(stored(storage).library.length, 2);
+  assert.equal(rows().length, 1); assert.match(rows()[0].words, /題a/);
+  t.elements["ll-library-search-main"].oninput({ target: { value: "低い音" } });
+  assert.equal(rows().length, 1); assert.match(rows()[0].words, /低い音が好き/);
+}
+
+// 手持ちの曲：選んだだけでは鳴らない。押した時だけ鳴る。くり返しは印の所で戻る。
+{
+  const t = tab(device([poem("a", "あ")])), made = [];
+  const make = t.context.document.createElement;
+  t.context.document.createElement = tag => {
+    const el = make(tag);
+    if (tag === "audio") made.push(Object.assign(el, { paused: true, ended: false, duration: 60, currentTime: 0, readyState: 1, remove() {}, load() {},
+      async play() { this.paused = false; this.onplay(); }, pause() { if (!this.paused) { this.paused = true; this.onpause(); } } }));
+    return el;
+  };
+  t.context.URL = class extends URL { static createObjectURL() { return "blob:dummy"; } static revokeObjectURL() {} };
+  let draw = null;
+  t.context.requestAnimationFrame = fn => { draw = fn; return 1; };
+  t.open("a"); await on(t, "ll-open-singing");
+  // 場所は 仮歌・伴奏・自分の歌 の順。最初の1曲は伴奏に入る。
+  const [, , , picker] = t.elements["ll-local-slots"].children;
+  picker.files = [{ name: "dummy.wav", type: "audio/wav", size: 9 }];
+  picker.onchange(); await settle();
+  const song = made[0];
+  assert.equal(song.paused, true, "Choosing a song must not start it");
+  await on(t, "ll-play");
+  assert.equal(song.paused, false);
+  song.currentTime = 10; await on(t, "ll-mark-in");
+  song.currentTime = 20; await on(t, "ll-mark-out");
+  assert.equal(song.currentTime, 10);
+  song.currentTime = 20.01; draw();
+  assert.equal(song.currentTime, 10, "The loop returns on the next drawn frame");
+  await on(t, "ll-play");
+  assert.equal(song.paused, true, "Pressing again stops it");
+  await on(t, "ll-play"); await on(t, "ll-back");
+  assert.equal(song.paused, true, "Leaving the page stops the song");
+  await on(t, "ll-open-singing");
+  assert.equal(song.paused, true, "Coming back does not start it again");
+}
+
+console.log("Lyric Lab check passed: many drafts, move from v485, versions, two pages, sync, backup, full and damaged storage, first screen, typing, history, one step back, own songs");

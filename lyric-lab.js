@@ -1,7 +1,7 @@
 const STORAGE_KEY = "music-stack.lyric-lab.v1";
 const LIBRARY_KEY = "music-stack.lyric-lab.library.v1";
 const SYNC_TOKEN_KEY = "music-stack.lyric-lab.sync-token.v1";
-const TOKEN_HELP = "接続設定に同期キーを貼り付けてください";
+const BACKUP_KEY = "music-stack.lyric-lab.backup-at.v1";
 const INTAKE_PROMPT = `私は沖縄ローカルの視点から、歌詞を作るための思想体系を蒸留したいです。
 
 扱いたいテーマは、
@@ -20,15 +20,6 @@ const INTAKE_PROMPT = `私は沖縄ローカルの視点から、歌詞を作る
 6. 歌詞プリセットにできる世界観
 に整理してください。
 一問ずつ深く聞いてください。`;
-
-const VIEW_LABELS = {
-  draft: "下書き",
-  library: "作品棚",
-  final: "歌詞",
-  hook: "Hook",
-  suno: "制作",
-  map: "曲設計"
-};
 
 const PRODUCTION_SOURCES = {
   notes: { label: "ネタ断片", linkLabel: "制作元を開く", urlLabel: "制作元URL（任意）" },
@@ -50,15 +41,12 @@ const $ = (id) => document.getElementById(id);
 
 const state = {
   reroll: 0,
-  activeView: "draft",
   result: null,
   currentId: null,
   library: [],
   librarySearch: "",
-  libraryFilter: "all",
   cloudStatus: "idle",
-  cloudLoaded: false,
-  cloudCount: null
+  cloudLoaded: false
 };
 
 const imageBanks = {
@@ -1256,14 +1244,11 @@ function renderProductionContext() {
     ? "https://www.bandlab.com/..."
     : "Dropbox / Drive / 制作元URL";
   renderSourceLink();
-  if (state.activeView === "suno") {
-    $("ll-output-label").textContent = `制作 / ${productionTargetLabel(currentControls.productionTarget)}`;
-  }
 }
 
 function buildAiHandoffPacket() {
   const currentControls = controls();
-  const currentLyric = state.activeView === "final"
+  const currentLyric = state.editing
     ? $("ll-view-final").value.trim()
     : (state.result?.final || state.result?.draft || "").trim();
   const scene = state.result?.scene || null;
@@ -1351,6 +1336,8 @@ const NB = LyricNotebook;
 state.flowEdits = {};
 state.flowAt = null;
 Object.assign(state, { pending: {}, bases: {}, conflicts: {}, working: null, dirty: false, editing: false, busy: false, storageFailed: false, otherTab: false,
+  // The screen: shelf 一覧／write 書く・直す／read 1篇／sing 歌う／more その他／listen 感想メモ
+  view: "", tops: {}, noteOpen: false, singMode: "song", wanted: "",
   // The open work: where its unfinished writing is stored, and which version it started from.
   draft: null, clean: "", openedAt: null, base: null,
   // v485's single draft while it cannot be moved, and a notebook that could not be read in full.
@@ -1361,7 +1348,23 @@ const uid = () => `draft-${crypto.randomUUID()}`;
 function nowFor(item) {
   return new Date(Math.max(Date.now(), (Date.parse(item?.updatedAt) || 0) + 1)).toISOString();
 }
-function status(message) { $("ll-status").textContent = message; }
+// 押した所から見える知らせ。stay は、本人が読むまで消さない物（残せなかった、別の画面とぶつかった）。
+let statusTimer;
+function status(message, stay = false) {
+  clearTimeout(statusTimer);
+  state.statusStays = stay;
+  $("ll-status").textContent = message;
+  $("ll-status-close").hidden = !stay;
+  if (message && !stay) statusTimer = setTimeout(() => status(""), 2600 + 70 * message.length);
+}
+// 押したボタン自身も、短く返事をする。
+function said(button, text) {
+  const label = button?.firstElementChild ?? button;
+  if (!label) return;
+  label.dataset.label ||= label.textContent;
+  label.textContent = text;
+  setTimeout(() => { label.textContent = label.dataset.label; }, 2200);
+}
 function syncTokenValue() { return $("ll-sync-token-main").value.trim(); }
 function syncHeaders() { return { "Content-Type": "application/json", "X-Lyric-Lab-Token": syncTokenValue() }; }
 // 書きかけは DraftStore が作品ごとに持つ。ここでは開いている1篇の「いまの入力」をまとめる。
@@ -1370,14 +1373,14 @@ function fields() {
     sound: $("ll-sound-note").value, listeningKind: $("ll-listen-kind").value, audio: $("ll-audio-url").value, seed: $("ll-seed").value,
     settings: controls(), flowEdits: state.flowEdits, singingDraft: Singing.editing(state.working.id) };
 }
-function cleanFields() { return JSON.stringify({ ...fields(), flowEdits: {}, singingDraft: null }); }
+function cleanFields(text = $("ll-view-final").value) { return JSON.stringify({ ...fields(), text, flowEdits: {}, singingDraft: null }); }
 function workspace() {
   return { item: state.working, openedAt: state.openedAt, base: state.base, dirty: true, editing: state.editing, flowAt: state.flowAt, ...fields() };
 }
 const versionOf = item => item?.updatedAt ?? null;
 function unsafe() { return state.storageFailed || DraftStore.unsaved > 0; }
-function storageWarning() { status("この端末に保存できませんでした。画面を閉じず、バックアップを取ってください。"); }
-const OTHER_TAB = "別の画面に、この作品の新しい版があります。「こちらを別案として残す」で両方残せます。";
+function storageWarning() { status("この端末に残せませんでした。画面を閉じないで、バックアップを取ってください。", true); }
+const OTHER_TAB = "別の画面に、この詩の新しい形があります。「こちらを別の詩として残す」で両方残せます。";
 
 // Typing stores only this work's own entry; the notebook is not read or rewritten.
 function saveDraft() {
@@ -1390,7 +1393,7 @@ function saveDraft() {
   const written = DraftStore.put(draft, last);
   state.draft = { ...written, body };
   if (written.failed) { storageWarning(); return false; }
-  if (written.key !== (last?.key ?? DraftStore.PREFIX + state.working.id)) status("別の画面でも同じ作品を書いています。こちらは別の書きかけとして残しています。");
+  if (written.key !== (last?.key ?? DraftStore.PREFIX + state.working.id)) status("別の画面でも同じ詩を書いています。こちらは別の書きかけとして残しています。", true);
   releaseSlot(last?.key);
   return true;
 }
@@ -1466,14 +1469,14 @@ function persist() {
   }
 }
 function restoreNotebook() {
-  const unreadable = "端末の保存データを読み込めません。元のデータは消さずに残しています。バックアップからの読み込みを確認してください。";
+  const unreadable = "端末に残した詩を読み込めない所がありました。元のデータは消さずに残しています。バックアップがあれば読み込んでください。";
   try {
     $("ll-sync-token-main").value = localStorage.getItem(SYNC_TOKEN_KEY) || "";
     const raw = localStorage.getItem(NOTEBOOK_KEY);
     lastNotebook = raw;
     if (raw !== null) {
       Object.assign(state, readNotebook(raw));
-      if (state.rescue !== null) status(unreadable);
+      if (state.rescue !== null) status(unreadable, true);
       if (state.slot) moveWorkspace();
     } else {
       const legacy = JSON.parse(localStorage.getItem(LIBRARY_KEY) || "[]");
@@ -1487,22 +1490,29 @@ function restoreNotebook() {
         DraftStore.moveIn(source, { item, openedAt: null, base: null, editing: true, dirty: true, title: old.title || "", text: NB.body(item), seed: item.seed, settings: old });
       }
     }
-  } catch (error) { status(unreadable); }
+  } catch (error) { status(unreadable, true); }
   const lost = DraftStore.list().unreadable;
-  if (lost) status(`読み込めない書きかけが${lost}件あります。消さずに残しています。`);
+  if (lost) status(`読み込めない書きかけが${lost}件あります。消さずに残しています。`, true);
 }
 function renderSaved() {
-  const id = state.working?.id;
+  const id = state.working?.id, kept = state.library.some(i => i.id === id);
   let label = "";
-  if (state.otherTab) label = "別の画面に新しい版があります・書いた内容は残っています";
-  else if (unsafe()) label = "端末保存に失敗・画面を閉じないでください";
-  else if (state.dirty) label = "書きかけを端末に保持・保存はまだです";
-  else if (state.working) label = !state.library.some(i => i.id === id) ? "まだ保存していません" : state.pending[id] ? "この端末に保存済み・クラウド未同期" : state.bases[id] ? "保存済み" : "この端末に保存済み";
+  if (!state.working) label = "";
+  else if (state.otherTab) label = "別の画面に新しい形があります";
+  else if (unsafe()) label = "残せていません・閉じないでください";
+  else if (state.dirty) label = state.editing ? "書きかけは残っています" : "書きかけ";
+  else if (!kept) label = "打つと、自動で残ります";
+  else if (!syncTokenValue()) label = "この端末に残っています";
+  else label = state.pending[id] ? "まだ送っていません" : "残っています";
   $("ll-saved-state").textContent = label;
+  $("ll-saved-state").dataset.kind = state.otherTab || unsafe() ? "warn" : "";
   $("ll-conflict").hidden = !state.otherTab && !state.conflicts[id];
-  $("ll-conflict-text").textContent = (state.otherTab ? "別の画面で、この作品の新しい版が保存されています。" : "別の端末で新しい版が保存されています。")
-    + "ここで書いた内容は端末に残っています。別案にすると、両方を残せます。";
-  $("ll-discard-draft").hidden = state.editing || !state.dirty;
+  $("ll-conflict-text").textContent = (state.otherTab ? "別の画面で、この詩の新しい形が残されています。" : "ほかの端末で、この詩の新しい形が残されています。")
+    + "ここで書いた物は消えていません。別の詩にすると、両方を残せます。";
+  $("ll-discard-draft").hidden = !state.dirty;
+  $("ll-cancel-edit").hidden = !textChanged();
+  $("ll-cancel-edit").textContent = kept ? "元に戻す" : "この書きかけを消す";
+  $("ll-open-note").dataset.on = $("ll-note").value.trim() ? "1" : "";
 }
 function dateLabel(value) {
   const date = new Date(value);
@@ -1514,49 +1524,91 @@ function node(tag, text, className) {
   if (className) el.className = className;
   return el;
 }
+const firstLine = text => String(text || "").split(/\r?\n/).find(line => line.trim())?.trim().slice(0, 80) || "";
+const isMemo = item => Boolean(item.result?.listeningRoute);
+function dayLabel(value) {
+  const date = new Date(value);
+  if (Number.isNaN(+date)) return "";
+  const year = date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" };
+  return new Intl.DateTimeFormat("ja-JP", { ...year, month: "short", day: "numeric" }).format(date);
+}
+function row(title, line, side, open) {
+  const button = node("button", null, "ll-row");
+  button.type = "button"; button.onclick = open;
+  const name = node("span", title, "ll-row-title"), text = node("span", null, "ll-row-text");
+  text.append(name);
+  if (line) text.append(node("span", line, "ll-row-line"));
+  button.append(text);
+  if (side) button.append(node("span", side, "ll-row-side"));
+  return { button, name };
+}
 function draftButton({ key, draft }) {
-  const first = text => String(text || "").split(/\r?\n/).find(line => line.trim())?.trim().slice(0, 60) || "";
   const { scenery, gestureLine, question } = draft.settings || {};
-  const words = [draft.note, draft.text, scenery, gestureLine, question, draft.sound, draft.seed].map(first).filter(Boolean);
-  const title = first(draft.title) || words[0] || "無題";
-  const button = node("button", `「${title}」の書きかけを続ける`, "ll-resume");
-  button.type = "button"; button.onclick = () => resumeWorkspace(key);
-  const hint = [words.find(text => text !== title), dateLabel(draft.savedAt)].filter(Boolean).join(" · ");
-  if (hint) button.append(node("small", hint));
+  const words = [draft.note, draft.text, scenery, gestureLine, question, draft.sound, draft.seed].map(firstLine).filter(Boolean);
+  const title = firstLine(draft.title) || words[0] || "無題";
+  const { button } = row(title, words.find(text => text !== title), "続き", () => resumeWorkspace(key));
+  button.className += " ll-resume";
+  button.setAttribute("aria-label", `「${title}」の続きを書く`);
   return button;
+}
+function renderDrafts(drafts) {
+  $("ll-drafts").replaceChildren(...drafts.map(draftButton));
+  $("ll-drafts-block").hidden = !drafts.length;
 }
 function renderLibrary() {
   if (state.working) showPattern();
   const root = $("ll-library-main"); root.replaceChildren();
-  const drafts = DraftStore.list().rows;
-  for (const row of drafts) root.append(draftButton(row));
-  const q = state.librarySearch.toLowerCase();
-  const items = Singing.filterShelf(state.library.filter(item => [item.title, NB.body(item), item.seed,
-    ...Singing.songs(item).map(row => row.name), ...(item.result?.notes || []).flatMap(n => [n.quote, n.text])].join("\n").toLowerCase().includes(q)));
-  $("ll-library-main-count").textContent = state.library.length ? `${items.length}篇` : state.cloudLoaded ? "0篇" : "";
-  if (!items.length) root.append(node("p", q ? "その言葉はまだ見つかりません。" : state.cloudLoaded ? "一行から、置いていけます。" : "この端末では、まだ詩を読み込んでいません。以前の詩は「端末をつなぐ」から。新しく書くなら「＋ 言葉を置く」。", "ll-empty"));
+  const drafts = DraftStore.list().rows, writing = new Set(drafts.map(d => d.draft.item.id));
+  renderDrafts(drafts);
+  // 一覧は詩だけ。聴いた感想は「音楽を聴いた感想メモ」に並び、探したときだけここにも出る。
+  const poems = state.library.filter(item => !isMemo(item)), q = state.librarySearch.trim().toLowerCase();
+  const items = Singing.filterShelf((q ? state.library : poems).filter(item => [item.title, NB.body(item), item.seed,
+    ...Singing.songs(item).map(song => song.name), ...(item.result?.notes || []).flatMap(n => [n.quote, n.text])].join("\n").toLowerCase().includes(q)));
+  $("ll-search").hidden = poems.length < 8 && !q;
+  $("ll-list-head").hidden = !poems.length;
+  $("ll-library-main-count").textContent = poems.length ? `${items.length}篇` : "";
+  if (!items.length && poems.length) root.append(node("p", q ? "その言葉は、まだ見つかりません。" : "ここに入る詩は、まだありません。", "ll-help"));
   for (const item of items) {
-    const card = node("button", null, "ll-card"); card.type = "button";
-    card.append(node("span", item.title || "無題", "ll-card-title"));
-    Singing.addBadge(card, item);
-    const lastListeningNote = item.result?.listeningRoute && item.result.notes?.at(-1)?.text;
-    card.append(node("span", (lastListeningNote || NB.body(item)).slice(0, 160) || "本文のないメモ", "ll-card-preview"));
-    const notes = item.result?.notes?.length || 0;
-    card.append(node("span", `${dateLabel(item.updatedAt)}${notes ? ` · 追記 ${notes}` : ""}${state.pending[item.id] ? " · 未同期" : ""}${drafts.some(row => row.draft.item.id === item.id) ? " · 書きかけあり" : ""}`, "ll-card-date"));
-    card.onclick = () => loadDraftFromLibrary(item.id); root.append(card);
+    const line = isMemo(item) ? firstLine(item.result.notes?.at(-1)?.text) : firstLine(NB.body(item));
+    const untitled = !item.title || item.title === "無題";
+    const { button, name } = row(untitled ? line || "無題" : item.title, untitled ? "" : line,
+      dayLabel(item.updatedAt) + (state.conflicts[item.id] ? "　要確認" : writing.has(item.id) ? "　書きかけ" : ""), () => loadDraftFromLibrary(item.id));
+    Singing.addBadge(name, item);
+    button.dataset.work = item.id;
+    root.append(button);
   }
+  const fresh = !poems.length && !drafts.length;
+  $("ll-start").hidden = !fresh || q !== "";
+  $("ll-find-old").hidden = !fresh || Boolean(syncTokenValue());
   renderListeningQueue();
   renderCloudState();
 }
+// この端末だけにあって、バックアップの後に書いた詩。
+function onlyHere() {
+  let saved = "";
+  try { saved = localStorage.getItem(BACKUP_KEY) || ""; } catch { /* Nothing was backed up from here. */ }
+  return state.library.filter(item => String(item.updatedAt) > saved);
+}
+// つなぎ方の説明は開いた時だけ。ふだんは、知らせることがある時に1行だけ出す。
 function renderCloudState() {
-  const pendingCount = Object.keys(state.pending).length;
-  $("ll-cloud-state-main").textContent = state.busy ? "クラウドと同期中…" : state.cloudStatus === "error" ? "接続を確認してください・端末の詩は読めます" : state.cloudLoaded ? `接続済み${pendingCount ? ` · 未同期 ${pendingCount}篇` : " · 非公開のクラウドと同期"}` : syncTokenValue() ? "同期キーあり・まだ読み込んでいません" : "この端末だけで利用中";
-  $("ll-cloud-pull-main").disabled = state.busy || !syncTokenValue();
-  $("ll-cloud-push-main").hidden = !pendingCount;
-  $("ll-cloud-push-main").disabled = state.busy || !syncTokenValue();
+  const token = Boolean(syncTokenValue()), here = onlyHere(), waiting = state.library.filter(item => state.pending[item.id]);
+  const poems = items => items.filter(item => !isMemo(item)).length;
+  let text = "", send = false, backup = false;
+  if (unsafe()) { text = "この端末に残せない言葉があります"; backup = true; }
+  else if (token && Object.keys(state.conflicts).length) text = "ほかの端末とぶつかった詩があります。「要確認」の詩を開いてください";
+  else if (token && state.cloudStatus === "key") text = "同期キーが違うようです。下の「ほかの端末とつなぐ」で確かめてください";
+  else if (token && waiting.length) { text = `${state.cloudStatus === "error" ? "今はつながりません。" : ""}まだ送っていない${poems(waiting) ? `詩が${poems(waiting)}篇` : "感想メモが"}あります`; send = true; }
+  else if (token && state.cloudStatus === "error") text = "今はつながりません。この端末の詩は読めます";
+  else if (token && state.busy && !state.library.length) text = "ほかの端末の詩を読んでいます…";
+  else if (!token && here.length) { text = `${poems(here) ? `${poems(here)}篇` : "感想メモ"}は、この端末だけにあります`; backup = true; }
+  $("ll-sync-row").hidden = !text;
+  $("ll-cloud-state-main").textContent = text;
+  $("ll-cloud-push-main").hidden = !send; $("ll-cloud-push-main").disabled = state.busy;
+  $("ll-keep-copy").hidden = !backup;
   $("ll-connect").disabled = state.busy;
+  $("ll-connect").textContent = state.cloudLoaded ? "最新を読む" : "つないで詩を読む";
   $("ll-listen-open").disabled = state.busy;
-  $("ll-copy-token").hidden = !syncTokenValue();
+  $("ll-copy-token").hidden = !token;
 }
 // Suggestions live only in private notebook entries with an explicit hint bank.
 // Never mine unrelated poems, listening notes or the clipboard for lines.
@@ -1586,9 +1638,9 @@ function showHintChoice() {
 function showPattern() {
   const form = $("ll-form").value;
   const basic = form === "gesture";
-  $("ll-writing-label").textContent = basic ? "基本の型　問い → 景色 → しぐさ" : "下書きの型を選ぶ";
+  $("ll-writing-label").textContent = basic ? "問い → 景色 → しぐさ" : "ほかの型を選んでいます";
   $("ll-gesture").hidden = !basic;
-  $("ll-save-pattern").hidden = state.editing;
+  $("ll-form-help").hidden = basic;
   $("ll-writing").hidden = Boolean(state.working?.result?.listeningRoute);
   for (const field of ["question", "scenery"]) {
     const hints = basic ? writingHints(field) : [];
@@ -1613,21 +1665,28 @@ function appendGesture() {
   }
   const existing = body.value.trimEnd();
   if (existing === text || existing.endsWith("\n" + text)) {
-    message.textContent = "この言葉はすでに本文の末尾にあります。";
+    message.textContent = "この言葉は、もう本文の最後にあります。";
     return;
   }
-  if (!state.editing) startEditing();
   const gap = !existing || body.value.endsWith("\n\n") ? "" : body.value.endsWith("\n") ? "\n" : "\n\n";
   body.value += gap + text;
+  growPage();
   markDirty();
-  message.textContent = "本文の末尾に足しました。読み返したら「この版を保存」で残せます。";
-  body.focus();
+  message.textContent = "本文の最後に足しました。";
 }
-function setFields(item, noteLine = "") {
+// 本文の欄は、中身が同じなら触らない。触ると、日本語入力の変換が切れて文字が消えることがある。
+function putText(text) {
+  const field = $("ll-view-final"), lines = text.replace(/\r\n?/g, "\n");
+  if (field.value !== lines) field.value = lines;
+  growPage();
+}
+// 欄は中身に合わせて伸びる（同じ文を見えない所に置いて高さを決める。欄そのものの高さは触らない）。
+function growPage() { $("ll-page").dataset.text = $("ll-view-final").value; }
+function setFields(item, noteLine = "", typed = false) {
   state.flowAt = null; state.flowEdits = {};
   if (state.generatedForId !== item.id) resetDraftPreview();
   $("ll-title").value = item.title === "無題" ? "" : item.title || "";
-  $("ll-view-final").value = NB.body(item);
+  if (!typed) putText(NB.body(item));
   $("ll-source-url").value = item.sourceUrl || "";
   $("ll-seed").value = item.seed || "";
   for (const key of Object.keys(controls())) {
@@ -1669,11 +1728,11 @@ function renderNotes(container, notes, listening=false) {
     const entry = node("article", null, "ll-note-entry");
     if (listening && NB.listeningKind(note) !== "note") {
       const kind = NB.listeningKind(note);
-      const label = node("span", NB.listeningKinds[kind] + (note.checkedAt ? " · 確認済み" : ""), "ll-note-kind");
+      const label = node("span", NB.listeningKinds[kind] + (note.checkedAt ? " · 確かめた" : ""), "ll-note-kind");
       if (!note.checkedAt) label.dataset.kind = kind;
       entry.append(label);
       if (note.id && NB.actionable(note)) {
-        const check = node("button", note.checkedAt ? "もう一度聴き直す" : "聴き直して確認済みにする", "ll-note-check");
+        const check = node("button", note.checkedAt ? "もう一度聴き直す" : "聴き直して、確かめた", "ll-note-check");
         check.type = "button";
         check.onclick = () => markListeningCheck(note.id);
         entry.append(check);
@@ -1681,7 +1740,7 @@ function renderNotes(container, notes, listening=false) {
     }
     if (note.quote) entry.append(node("blockquote", note.quote));
     entry.append(node("p", note.text));
-    entry.append(note.createdAt ? node("time", dateLabel(note.createdAt)) : node("small", "書きかけの追記"));
+    entry.append(note.createdAt ? node("time", dateLabel(note.createdAt)) : node("small", "書きかけ"));
     container.append(entry);
   }
 }
@@ -1748,7 +1807,7 @@ function refreshListeningChoice() {
   $("ll-listen-try").href = link.value;
   $("ll-listen-guide").textContent = link.tool === "namima"
     ? "景色と映像を記録します。弾いた音やそのときの響きは、言葉で残せます。"
-    : link.tool === "band-room" ? "曲と聴き方を記録します。比較位置を固定してから「試聴メモ」を開くと、その位置に戻れます。つまみや演奏の工夫は言葉で残せます。"
+    : link.tool === "band-room" ? "曲と聴き方を記録します。Band Roomで比較位置を固定してから来ると、その位置に戻れます。つまみや演奏の工夫は言葉で残せます。"
     : "この画面に戻れるメモです。曲の途中の場所や設定も一緒に書いておくと、あとで試せます。";
 }
 async function markListeningCheck(id) {
@@ -1758,7 +1817,7 @@ async function markListeningCheck(id) {
   if (!NB.actionable(note)) return;
   if (note.checkedAt) delete note.checkedAt;
   else note.checkedAt = new Date().toISOString();
-  await commitItem(item, note.checkedAt ? "一件を確認済みにしました" : "聴き直す一覧に戻しました");
+  await commitItem(item, note.checkedAt ? "確かめた印を付けました" : "「聴き直す」に戻しました");
 }
 function listeningReport() {
   return NB.listeningQueue(state.library).flatMap(({item}) => {
@@ -1772,10 +1831,10 @@ function renderListeningQueue() {
   const waiting = NB.listeningQueue(state.library);
   const count = waiting.reduce((sum,row) => sum+row.notes.length,0);
   const all = NB.listeningQueue(state.library,false);
-  $("ll-listen-count").textContent = count ? ` · 聴き直す ${count}件` : "";
+  $("ll-listen-count").textContent = count ? `聴き直す ${count}件` : "";
   $("ll-revisit").hidden = !all.length;
   const showAll = $("ll-listen-filter").value === "all";
-  $("ll-revisit-title").textContent = showAll ? "これまでの試聴" : "聴き直す";
+  $("ll-revisit-title").textContent = showAll ? "これまでの感想" : "聴き直す";
   const queue = $("ll-listen-queue"); queue.replaceChildren();
   if (!showAll && !count) queue.append(node("p","いまは調整待ちの項目がありません。"));
   for (const {item,notes} of showAll ? all : waiting) {
@@ -1799,20 +1858,14 @@ function renderListeningQueue() {
 function renderListeningNote(item) {
   const listening = Boolean(item.result?.listeningRoute);
   $("ll-listen-actions").hidden = !listening;
-  $("ll-poem-actions").hidden = listening;
   $("ll-poem").hidden = listening && !NB.body(item);
-  $("ll-history").hidden = listening && !NB.body(item);
   $("ll-note-line-field").hidden = listening;
   $("ll-listen-kind-field").hidden = !listening;
-  $("ll-advanced").hidden = state.editing || listening;
-  $("ll-sound").hidden = state.editing || listening;
+  $("ll-close-note").hidden = listening;
   $("ll-listen-copy-fallback").hidden = true;
-  $("ll-note-heading").textContent = listening ? "聴いて気づいたこと" : "ひとこと足す";
-  $("ll-note-help").textContent = listening
-    ? "「調整したい」「再生の不具合」は聴き直す一覧に残ります。気づいたことを一つずつ。"
-    : "言い直し、引っかかった行、浮かんだ音。まとまらないままで。";
-  $("ll-note").placeholder = listening ? listeningExample(item.result.listeningRoute) : "今の自分の言葉を、ここに。";
-  $("ll-add-note").textContent = listening ? "感想を残す" : "追記を残す";
+  $("ll-notes-heading").textContent = listening ? "聴いて気づいたこと" : "ひとこと";
+  $("ll-note-heading").textContent = listening ? "聴いて気づいたこと" : "ひとこと";
+  $("ll-note").placeholder = listening ? listeningExample(item.result.listeningRoute) : "言い直し、引っかかった所、浮かんだ音";
   if (listening) {
     const link = listeningLink(item.result.listeningRoute);
     const url = link?.value;
@@ -1838,10 +1891,8 @@ function openListeningNote() {
   $("ll-note").focus({ preventScroll: true });
 }
 function selectListeningRoute() {
-  if (location.hash !== "#listen-notes") return;
   if (state.working) openShelf();
-  const panel = $("listen-notes");
-  panel.open = true;
+  $("listen-notes").open = true;
   const query = new URLSearchParams(location.search);
   const preferred = query.get("listen");
   const tool = query.get("tool");
@@ -1865,90 +1916,201 @@ function selectListeningRoute() {
   if (option) option.selected = true;
   $("ll-listen-view").value = option?.dataset.tool === "namima" && query.get("view") === "orbit" ? "orbit" : "water";
   refreshListeningChoice();
-  panel.scrollIntoView({ block: "start" });
+  showView("listen");
+  address("#listen-notes", 0, "listen");
 }
 
+const canSing = item => Boolean(NB.body(item).trim()) && !isMemo(item);
 function renderWork() {
   const item = state.working; if (!item) return;
   state.currentId = item.id; state.result = item.result;
   state.reroll = Number(item.reroll || 0);
-  $("ll-work-title").textContent = item.title || "無題";
+  const untitled = !item.title || item.title === "無題";
+  for (const id of ["ll-work-title", "ll-more-title"]) { $(id).textContent = item.title || "無題"; $(id).className = untitled ? "ll-untitled" : ""; }
   $("ll-poem").textContent = NB.body(item) || "（本文はまだありません）";
-  $("ll-editor").hidden = !state.editing;
-  $("ll-editor-heading").hidden = !state.editing;
+  $("ll-edit-heading").textContent = state.library.some(i => i.id === item.id) ? "詩を直す" : "詩を書く";
+  $("ll-open-singing").hidden = !canSing(item);
   showPattern();
-  $("ll-reading").hidden = state.editing;
-  $("ll-sound").hidden = state.editing;
-  $("ll-advanced").hidden = state.editing;
-  $("ll-edit-heading").textContent = state.library.some(i => i.id === item.id) ? "本文を磨く" : "言葉を置く";
   const notes = item.result?.notes || [];
-  if (state.editing) {
-    const pending = $("ll-note").value.trim();
-    const references = pending ? [...notes, { text: pending, quote: $("ll-note-line").value }] : notes;
-    $("ll-edit-notes").hidden = references.length === 0;
-    renderNotes($("ll-edit-note-list"), references);
-  } else {
-    renderNotes($("ll-notes-list"), notes, Boolean(item.result?.listeningRoute));
-  }
-  const historyList = $("ll-history-list"); historyList.replaceChildren();
-  const versions = [...(item.result?.revisions || [])].reverse();
-  $("ll-history-label").textContent = `原文・これまでの版${versions.length ? `（${versions.length}）` : ""}`;
-  const original = item.result?.original || { text: item.result?.draft || NB.body(item), createdAt: item.createdAt };
-  for (const [label, version] of [["原文", original], ...versions.map(v => [dateLabel(v.createdAt), v])]) {
-    const detail = node("details"); detail.append(node("summary", label), node("pre", version.text)); historyList.append(detail);
-  }
+  const pending = $("ll-note").value.trim();
+  const references = pending ? [...notes, { text: pending, quote: $("ll-note-line").value }] : notes;
+  $("ll-edit-notes").hidden = references.length === 0;
+  renderNotes($("ll-edit-note-list"), references);
+  renderNotes($("ll-notes-list"), notes, isMemo(item));
+  $("ll-notes").hidden = !notes.length;
+  renderHistory(item);
   const audioUrl = normalizedSourceUrl(item.result?.audioUrl);
   $("ll-audio-link").hidden = !audioUrl; $("ll-audio-link").href = audioUrl || "#";
   renderFlow(item); Singing.render(item); renderListeningNote(item); renderProductionContext(); renderProductionPreview(); renderSaved();
 }
-function showWork({ scroll = true } = {}) {
-  $("ll-shelf").hidden = true; $("ll-work").hidden = false;
-  state.activeView = state.editing ? "final" : "read";
-  history.replaceState(null, "", `#work=${encodeURIComponent(state.working.id)}`);
-  if (scroll) window.scrollTo({ top: 0 });
+// 前の形：新しい順。いちばん下が、最初に書いた形。
+function renderHistory(item) {
+  const body = NB.body(item), original = item.result?.original;
+  const forms = (item.result?.revisions || []).map(v => ({ text: v.text, label: dateLabel(v.createdAt) }));
+  if (original?.text && original.text !== body && !forms.some(form => form.text === original.text)) forms.unshift({ text: original.text, label: dateLabel(original.createdAt) });
+  if (forms.length) forms[0].label = ["いちばん最初の形", forms[0].label].filter(Boolean).join("　");
+  const list = $("ll-history-list"); list.replaceChildren();
+  $("ll-history-label").textContent = forms.length ? `${forms.length}つ残っています` : "まだありません";
+  if (!forms.length) list.append(node("p", "まだ直していません。「直す」で書きかえると、前の形がここに並びます。", "ll-help"));
+  forms.reverse().forEach((form, i) => {
+    const detail = node("details"), back = node("button", "この形に戻す");
+    detail.open = i === 0;
+    back.type = "button"; back.onclick = () => restoreForm(form.text);
+    back.hidden = form.text === body;
+    detail.append(node("summary", form.label), back, node("pre", form.text));
+    list.append(detail);
+  });
 }
+
+// 1つの画面には、その場で要る物だけを出す。
+function showView(view) {
+  if (state.view !== view) {
+    state.tops[state.view] = window.scrollY || 0;
+    if (state.view && !(state.statusStays && (unsafe() || state.otherTab))) status("");
+  }
+  state.view = view;
+  $("ll-app").dataset.view = view;
+  const only = (id, ...views) => { $(id).hidden = !views.includes(view); };
+  only("ll-home", "shelf"); only("ll-intro", "shelf");
+  $("ll-back").hidden = view === "shelf";
+  $("ll-back").textContent = view === "sing" || view === "more" ? "← 詩へ" : "← 一覧";
+  only("ll-editor", "shelf", "write"); only("ll-edit-head", "write"); only("ll-edit-more", "write"); only("ll-save-final", "write");
+  only("ll-shelf", "shelf", "listen");
+  only("ll-work", "read", "sing", "more"); only("ll-reading", "read"); only("ll-singing", "sing"); only("ll-more", "more");
+  if (view === "sing") Singing.setMode(state.singMode);
+  else { Singing.pause(); stopFlowPreview(); }
+  showFoot();
+}
+// 親指の届く所には、次に押す物だけを置く。
+function showFoot() {
+  const reading = state.view === "read", memo = Boolean(state.working && isMemo(state.working));
+  $("ll-open-more").hidden = !reading || memo;
+  $("ll-actions").hidden = !reading || memo || state.noteOpen;
+  $("ll-note-form").hidden = !reading || !(memo || state.noteOpen);
+  $("ll-player").hidden = state.view !== "sing" || state.singMode !== "song";
+  $("ll-flow-dock").hidden = state.view !== "sing" || state.singMode !== "beat";
+}
+// top: where to show the page. null keeps the lines that are in front of the reader.
+function showWork(view = state.editing ? "write" : "read", { top = 0 } = {}) {
+  showView(view);
+  address(`#work=${encodeURIComponent(state.working.id)}`, view === "sing" || view === "more" ? 2 : 1, view);
+  if (top !== null) window.scrollTo({ top });
+}
+function openNote() {
+  state.noteOpen = true; showFoot();
+  $("ll-note").focus({ preventScroll: true });
+}
+// 閉じても、打った言葉は書きかけとして残る。
+function closeNote() {
+  state.noteOpen = false; showFoot(); renderSaved();
+  $("ll-open-note").focus({ preventScroll: true });
+}
+function openConnection() {
+  $("ll-cloud-settings-main").open = true;
+  if (state.view === "shelf" && !state.working) $("ll-cloud-settings-main").scrollIntoView({ block: "start" });
+}
+
+// 戻る操作で、詩の中の「歌う」「その他」→ 詩 → 一覧 → 前のページ、と一段ずつ戻る。
+const shelfAddress = hash => !hash.startsWith("#work=") && hash !== "#listen-notes";
+let landing = null; // ブラウザが戻り終わるのを待つ間の、本当の行き先
+function address(hash, depth, view) {
+  if (landing) { landing.to = [hash, depth, view]; return; }
+  const here = Number(history.state?.depth) || 0, set = { depth, view };
+  // 一覧の住所は書きかえない（Band Roomから来た #band-room=… をそのまま残す）。
+  const url = hash === "#shelf" && shelfAddress(location.hash) ? undefined : hash;
+  if (depth < here) {
+    const waiting = landing = { to: [hash, depth, view] };
+    history.go(depth - here);
+    setTimeout(() => {
+      if (landing !== waiting) return;
+      landing = null;
+      history.replaceState(set, "", hash);
+    }, 800);
+    return;
+  }
+  for (let d = here + 1; d < depth; d += 1) history.pushState({ depth: d, view: "read" }, "", hash);
+  if (depth > here) history.pushState(set, "", url); else history.replaceState(set, "", url);
+}
+function followAddress() {
+  if (landing) { const { to } = landing; landing = null; address(...to); return; }
+  const hash = location.hash, view = history.state?.view;
+  if (hash.startsWith("#work=")) {
+    const id = decodeURIComponent(hash.slice(6));
+    if (state.working?.id !== id) { if (!loadDraftFromLibrary(id, view)) openShelf(); }
+    else if (!state.editing && (view || "read") !== state.view) showWork(view || "read", { top: state.tops[view || "read"] || 0 });
+  } else if (hash === "#listen-notes") { if (state.view !== "listen") selectListeningRoute(); }
+  else if (state.view !== "shelf") openShelf();
+}
+function stepBack() {
+  if (state.view === "sing" || state.view === "more") showWork("read", { top: state.tops.read || 0 });
+  else openShelf();
+}
+
 // Leaving a work never asks and never discards: its draft stays under its own name.
 function leaveWork() {
   if (!state.working) return;
+  // 変換の途中なら先に確定させ、その文字まで残してから離れる。
+  document.activeElement?.blur?.();
   stopFlowPreview();
+  const wrote = [$("ll-title"), $("ll-view-final"), $("ll-note"), $("ll-sound-note"), $("ll-audio-url"), $("ll-seed"), $("ll-question"), $("ll-scenery"), $("ll-gesture-line"), $("ll-distill"), $("ll-link-url")];
+  // 何も書かなかった新しい1篇は、書きかけの一覧に出さない。
+  if (!state.library.some(i => i.id === state.working.id) && !wrote.some(el => el.value.trim()) && !state.working.result?.notes?.length) { state.clean = JSON.stringify(fields()); }
   saveDraft();
   state.working = null; state.draft = null;
-  state.dirty = false; state.editing = false; state.otherTab = false;
+  state.dirty = false; state.editing = false; state.otherTab = false; state.noteOpen = false;
 }
 // Show a work with nothing typed into it, and remember which version this is.
-function openItem(item) {
+// typed: 本文の欄にもう文字がある（最初の画面で打ち始めた）。欄には触らない。
+function openItem(item, typed = false) {
   const saved = state.library.some(i => i.id === item.id);
-  state.working = NB.clone(item);
-  state.dirty = false; state.editing = false; state.otherTab = false; state.draft = null;
+  state.working = NB.clone(item); state.wanted = "";
+  state.dirty = false; state.editing = false; state.otherTab = false; state.noteOpen = false; state.draft = null;
   state.openedAt = saved ? versionOf(item) : null;
   state.base = saved && !state.pending[item.id] ? versionOf(item) : state.bases[item.id] ?? null;
-  setFields(state.working);
-  state.clean = cleanFields();
+  setFields(state.working, "", typed);
+  state.clean = typed ? cleanFields("") : cleanFields();
+}
+// A newer version of the open work arrived while nobody was writing in it.
+function refreshItem(item) {
+  const { editing, noteOpen } = state;
+  openItem(item);
+  Object.assign(state, { editing, noteOpen });
+  renderWork(); showFoot();
 }
 function openShelf() {
-  stopFlowPreview();
+  const left = state.working?.id;
   leaveWork();
   Singing.close(); Singing.restore(null);
-  $("ll-shelf").hidden = false; $("ll-work").hidden = true;
-  history.replaceState(null, "", "#shelf"); syncNotebook(); renderLibrary(); window.scrollTo({ top: 0 });
+  state.wanted = "";
+  putText(""); $("ll-title").value = "";
+  syncNotebook(); renderLibrary(); renderSaved(); showView("shelf");
+  address("#shelf", 0, "shelf");
+  window.scrollTo({ top: state.tops.shelf || 0 });
+  const row = left && $("ll-library-main").children.find?.(el => el.dataset.work === left);
+  (row || $("ll-shelf-title")).focus({ preventScroll: true });
 }
-function loadDraftFromLibrary(id) {
+function loadDraftFromLibrary(id, view) {
   syncNotebook();
-  if (!state.library.some(i => i.id === id) && !draftFor(id)) return;
-  leaveWork();
   const unfinished = draftFor(id);
-  if (unfinished) return resumeWorkspace(unfinished.key);
-  const item = state.library.find(i => i.id === id); if (!item) return openShelf();
-  openItem(item); renderWork(); showWork(); $("ll-work-title").focus({ preventScroll: true });
-}
-function startNewDraft() {
+  if (!unfinished && !state.library.some(i => i.id === id)) { state.wanted = id; return false; }
   leaveWork();
-  openItem({ id: uid(), title: "無題", seed: "", sourceUrl: "", settings: { form: "gesture", voice: "personal" }, result: { final: "", draft: "", status: "working" } });
+  const still = draftFor(id);
+  if (still) { resumeWorkspace(still.key, view); return true; }
+  const item = state.library.find(i => i.id === id); if (!item) { openShelf(); return true; }
+  openItem(item); renderWork();
+  showWork(view === "more" && !isMemo(item) || view === "sing" && canSing(item) ? view : "read");
+  $("ll-work-title").focus({ preventScroll: true });
+  return true;
+}
+// 最初の画面の欄に打ち始めた言葉を、そのまま新しい1篇にする。欄は作り直さず、値にも触らない。
+function startNewDraft() {
+  if (state.working) { leaveWork(); putText(""); }
+  openItem({ id: uid(), title: "無題", seed: "", sourceUrl: "", settings: { form: "gesture", voice: "personal" }, result: { final: "", draft: "", status: "working" } }, true);
   state.editing = true;
-  renderWork(); showWork(); $("ll-view-final").focus();
+  renderWork(); showWork("write", { top: null });
 }
 // Without a key, continue the newest draft.
-function resumeWorkspace(key) {
+function resumeWorkspace(key, view) {
   leaveWork();
   const { rows } = DraftStore.list();
   const row = key ? rows.find(r => r.key === key) : rows[0];
@@ -1963,16 +2125,27 @@ function resumeWorkspace(key) {
   Singing.restore(saved.singingDraft);
   setFields({ ...item, sourceUrl: saved.settings?.sourceUrl ?? item.sourceUrl, settings: saved.settings || item.settings }, saved.noteLine || "");
   $("ll-listen-kind").value = NB.listeningKind(saved);
-  for (const [id, val] of Object.entries({ "ll-title": saved.title, "ll-view-final": saved.text, "ll-note": saved.note, "ll-sound-note": saved.sound, "ll-audio-url": saved.audio, "ll-seed": saved.seed })) $(id).value = val || "";
+  for (const [id, val] of Object.entries({ "ll-title": saved.title, "ll-note": saved.note, "ll-sound-note": saved.sound, "ll-audio-url": saved.audio, "ll-seed": saved.seed })) $(id).value = val || "";
+  putText(saved.text || "");
+  state.noteOpen = Boolean(saved.note?.trim());
   state.flowEdits = saved.flowEdits || {}; state.flowAt = Number.isInteger(saved.flowAt) ? saved.flowAt : null;
   state.draft = { key: row.key, raw: row.raw, failed: Boolean(row.failed), body: JSON.stringify(workspace()) };
   saveDraft();
-  renderWork(); showWork();
+  renderWork();
+  showWork(state.editing ? "write" : saved.singingDraft && canSing(item) ? "sing" : view === "sing" && canSing(item) || view === "more" ? view : "read");
 }
 function markDirty() { saveDraft(); renderSaved(); }
-// 書きかけを本人が捨てる、ただ1つの道。保存済みの版へ戻す。
+function textChanged() {
+  const item = state.working; if (!item) return false;
+  return $("ll-title").value !== (item.title === "無題" ? "" : item.title || "") || $("ll-view-final").value !== NB.body(item).replace(/\r\n?/g, "\n");
+}
+function finishEditing() {
+  state.editing = false;
+  saveDraft(); renderWork(); showWork("read", { top: null });
+}
+// 書きかけを本人が捨てる道は2つ。「元に戻す」（題と本文だけ）と、これ（ひとことや設定も全部）。どちらも一度聞く。
 function discardDraft() {
-  if (!state.working || !window.confirm("この書きかけを捨てますか？ 保存済みの本文・追記は残ります。")) return;
+  if (!state.working || !window.confirm("書きかけを捨てますか？　残してある本文とひとことは、そのままです。")) return;
   const id = state.working.id;
   dropDraft();
   Singing.restore(null);
@@ -1980,25 +2153,26 @@ function discardDraft() {
   const item = state.library.find(i => i.id === id);
   state.working = null;
   if (!item) return openShelf();
-  openItem(item); renderWork(); status("書きかけを捨てました");
+  openItem(item); renderWork(); showFoot(); status("書きかけを捨てました");
 }
 // Another page saved something. Update what nobody is writing in.
 function lookAgain() {
   syncNotebook();
   if (!state.working) { renderLibrary(); return; }
   const latest = state.library.find(i => i.id === state.working.id);
-  if (latest && !state.dirty && !state.editing && !state.otherTab && versionOf(latest) !== state.openedAt) { openItem(latest); renderWork(); }
+  if (latest && !state.dirty && !state.editing && !state.otherTab && versionOf(latest) !== state.openedAt) refreshItem(latest);
   else renderSaved();
 }
 // Both pages changed this work. Save neither over the other.
 function keepBoth() {
   saveDraft();
   state.otherTab = true;
-  status(OTHER_TAB); renderSaved();
+  status(OTHER_TAB, true); renderSaved();
   return false;
 }
 // carry: the visible fields and unsent words belong to the work being saved.
-async function commitItem(edited, message, { clearNote = false, carry = state.working?.id === edited.id } = {}) {
+// view: the screen to show afterwards. Saving from 歌う or その他 stays there.
+async function commitItem(edited, message, { clearNote = false, carry = state.working?.id === edited.id, view } = {}) {
   syncNotebook();
   const opened = state.working, same = opened?.id === edited.id;
   const current = state.library.find(i => i.id === edited.id);
@@ -2010,7 +2184,8 @@ async function commitItem(edited, message, { clearNote = false, carry = state.wo
     // The cloud has the newer version. Send the time this writing started from, so it answers 409.
     else if (state.bases[edited.id] === current.updatedAt) state.bases[edited.id] = state.base;
   }
-  const scroll = state.editing || !same;
+  const wasEditing = state.editing, noteOpen = state.noteOpen && !clearNote;
+  const shown = view ?? (wasEditing || !same || !["sing", "more"].includes(state.view) ? "read" : state.view);
   const previous = same && current ? opened : current;
   const remainingNote = !clearNote && carry ? $("ll-note").value : "";
   const remainingLine = remainingNote ? $("ll-note-line").value : "";
@@ -2038,7 +2213,7 @@ async function commitItem(edited, message, { clearNote = false, carry = state.wo
   const openedAt = saved ? versionOf(next) : same ? state.openedAt : null;
   const base = !saved && same ? state.base : state.bases[next.id] ?? null;
   state.working = NB.clone(next); state.result = state.working.result;
-  state.editing = false; state.otherTab = false;
+  state.editing = saved ? shown === "write" : wasEditing; state.otherTab = false; state.noteOpen = noteOpen;
   state.openedAt = openedAt; state.base = base;
   state.draft = same ? finished : null;
   setFields(state.working);
@@ -2052,24 +2227,40 @@ async function commitItem(edited, message, { clearNote = false, carry = state.wo
   if (!saved) {
     if (kept) {
       state.storageFailed = false;
-      status("端末の空きが足りず、保存できませんでした。書きかけとして残しています。バックアップを取ってください。");
+      status("端末の空きが足りず、詩として残せませんでした。書きかけとして残しています。バックアップを取ってください。", true);
     }
     renderWork();
     return false;
   }
   if (!same) DraftStore.drop(finished);
-  renderWork(); renderLibrary(); showWork({ scroll });
-  status(`${message} · この端末に保存済み`);
+  // 読む画面は、直していた所をそのまま見せる。
+  renderWork(); renderLibrary(); showWork(shown, { top: same ? null : 0 });
+  status(message);
   if (syncTokenValue()) await cloudPush();
   return true;
 }
 async function saveFinal() {
-  if (!$("ll-view-final").value.trim()) { status("本文を一行から置いてください。"); return; }
+  const item = NB.clone(state.working), text = $("ll-view-final").value, title = $("ll-title").value.trim();
+  const kept = state.library.some(i => i.id === item.id);
+  saveDraft();
+  if (!text.trim()) {
+    if (!kept && !state.dirty) return openShelf();
+    status(kept ? "本文が空です。一行書くか、「元に戻す」で直す前の形に戻せます。" : "一行書くと、詩として残ります。");
+    return $("ll-view-final").focus();
+  }
+  // 何も変えていなければ、新しい形を増やさない。
+  if (kept && !state.dirty && !state.otherTab) { finishEditing(); return lookAgain(); }
+  item.title = title || "無題";
+  const changed = kept && NB.body(item) !== text;
+  item.result ||= {}; item.result.final = text; item.result.title = item.title;
+  item.result.draft ??= text;
+  await commitItem(item, changed ? "直して残しました。前の形は「その他」にあります" : "残しました");
+}
+// 前の形に戻す。今の形は履歴に入るので、また戻せる。
+async function restoreForm(text) {
   const item = NB.clone(state.working);
-  item.title = $("ll-title").value.trim() || "無題";
-  item.result ||= {}; item.result.final = $("ll-view-final").value; item.result.title = item.title;
-  item.result.draft ??= item.result.final;
-  await commitItem(item, "この版を残しました");
+  item.result ||= {}; item.result.final = text;
+  await commitItem(item, "この形に戻しました。さっきまでの形も残っています", { view: "read" });
 }
 async function addNote(event) {
   event.preventDefault(); const text = $("ll-note").value.trim(); if (!text) return;
@@ -2079,12 +2270,12 @@ async function addNote(event) {
   if (item.result.listeningRoute) note.listeningKind = NB.listeningKind({listeningKind:$("ll-listen-kind").value});
   else if (line) note.quote = line;
   item.result.notes = [...(item.result.notes || []), note];
-  await commitItem(item, "追記を残しました", { clearNote: true });
+  await commitItem(item, item.result.listeningRoute ? "感想を残しました" : "ひとことを残しました（本文の下にあります）", { clearNote: true });
 }
 async function forkDraftToLibrary() {
-  saveDraft(); // 書きかけは元の作品に残る。別案は保存済みの本文から作る。
+  saveDraft(); // 書きかけは元の詩に残る。写しは、残してある本文から作る。
   const copy = NB.fork(state.working, uid(), new Date().toISOString());
-  await commitItem(copy, "本文をそのまま別案にしました");
+  await commitItem(copy, "写しを作りました。こちらを直しても、元の詩は変わりません", { view: "write" });
 }
 function renderProductionPreview() {
   if (!state.working) return;
@@ -2099,25 +2290,27 @@ function generate() {
   const built = buildDraft(parts, { ...controls(), seed });
   state.generated = built; state.generatedForId = state.working.id; $("ll-view-draft").textContent = built.draft;
   if (!built.draft) {
-    status("景色・しぐさ・ネタ断片のどれかを一行書いてください。");
+    status("「書き出しのヒント」の景色・しぐさか、ネタ断片を一行書いてください。");
     return;
   }
   $("ll-view-draft").parentElement.open = true;
-  status("下書きを試しました。保存中の本文はそのままです。");
+  status("下書きを試しました。今の本文はそのままです。");
 }
-async function copyText(text, label = "本文") {
+async function copyText(text, label = "本文", button = null) {
   if (!text) { status("コピーする内容がまだありません。"); return; }
-  try { await navigator.clipboard.writeText(text); status(`${label}をコピーしました`); }
-  catch (error) { status("コピーできませんでした。本文を選択してコピーしてください。"); }
+  try { await navigator.clipboard.writeText(text); status(`${label}をコピーしました`); said(button, "コピーしました"); }
+  catch (error) { status("コピーできませんでした。文字を選んでコピーしてください。"); }
 }
-async function cloudPull() {
+// asked: 本人が押したとき。自動で読むときは、うまくいっても知らせない。
+async function cloudPull(asked = false) {
   if (state.busy) return false;
-  if (!syncTokenValue()) { $("ll-cloud-settings-main").open = true; status(TOKEN_HELP); return false; }
+  if (!syncTokenValue()) { openConnection(); status("同期キーを貼り付けてください"); return false; }
   state.busy = true; renderCloudState();
   try {
     const response = await fetch("api/lyric-drafts?limit=500", { headers: syncHeaders(), cache: "no-store" });
-    if (!response.ok) throw new Error(response.status === 401 ? "キーを確認してください" : "通信できませんでした");
-    const { drafts } = await response.json(); if (!Array.isArray(drafts)) throw new Error("読み込み形式を確認してください");
+    if (response.status === 401) { openConnection(); throw Object.assign(new Error("同期キーが違うようです"), { key: true }); }
+    if (!response.ok) throw new Error("通信できませんでした");
+    const { drafts } = await response.json(); if (!Array.isArray(drafts)) throw new Error("届いた内容を読めませんでした");
     // Another page may have saved while this one was waiting for the cloud.
     syncNotebook();
     // A legacy browser may have saved a newer local revision without syncing it.
@@ -2132,25 +2325,31 @@ async function cloudPull() {
     if (state.dirty) writing.add(state.working.id);
     for (const item of drafts) if (!state.pending[item.id] && !writing.has(item.id)) state.bases[item.id] = item.updatedAt;
     state.cloudLoaded = true; state.cloudStatus = "connected";
-    $("ll-cloud-settings-main").open = false;
+    if (asked) $("ll-cloud-settings-main").open = false;
     const stored = persist();
-    if (!state.working && location.hash.startsWith("#work=")) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6)));
+    if (!state.working && state.wanted) loadDraftFromLibrary(state.wanted);
     // Do not replace an open editor, memo or an offline revision during a pull.
     if (state.working && !state.dirty && !state.pending[state.working.id]) {
-      const fresh = state.library.find(i => i.id === state.working.id), editing = state.editing;
-      if (fresh && versionOf(fresh) !== state.openedAt) { openItem(fresh); state.editing = editing; renderWork(); }
+      const fresh = state.library.find(i => i.id === state.working.id);
+      if (fresh && versionOf(fresh) !== state.openedAt) refreshItem(fresh);
     }
     if (!stored) return false;
-    status(`${drafts.length}篇を読み込みました`);
+    if (asked) status(`${drafts.length}篇を読みました`);
     return true;
-  } catch (error) { state.cloudStatus = "error"; status(`クラウドを読めませんでした。${error.message}。端末の詩は残っています。`); $("ll-cloud-settings-main").open = true; return false; }
+  } catch (error) {
+    // 圏外でも説明の欄は開かない。一覧の1行だけで知らせ、詩はそのまま読める。
+    state.cloudStatus = error.key ? "key" : "error";
+    if (asked || error.key) status(`${error.key ? error.message : "今はつながりません"}。この端末の詩はそのまま読めます。`);
+    return false;
+  }
   finally { state.busy = false; renderLibrary(); }
 }
 async function cloudPush() {
   if (state.busy || !syncTokenValue()) return false;
-  if (state.otherTab) { status(OTHER_TAB); return false; }
+  if (state.otherTab) { status(OTHER_TAB, true); return false; }
   syncNotebook();
   state.busy = true; renderCloudState();
+  let sent = 0;
   try {
     for (const id of Object.keys(state.pending)) {
       const found = state.library.find(i => i.id === id);
@@ -2164,16 +2363,24 @@ async function cloudPush() {
         if (!persist()) return false;
         continue;
       }
-      if (!response.ok) throw new Error(response.status === 413 ? "履歴が保存上限を超えています。バックアップを取り、別作品として分けてください" : response.status === 401 ? "同期キーを確認してください" : "通信できませんでした");
+      if (response.status === 401) { openConnection(); throw Object.assign(new Error("同期キーが違うようです"), { key: true }); }
+      if (!response.ok) throw new Error(response.status === 413 ? "前の形やひとことが多すぎて送れません。バックアップを取り、写しを作って分けてください" : "今はつながりません");
+      sent += 1;
       state.bases[id] = item.updatedAt;
       if (state.library.find(i => i.id === id)?.updatedAt === item.updatedAt) delete state.pending[id];
       if (!persist()) return false;
     }
     state.cloudStatus = "connected";
     const remaining = Object.keys(state.pending).length;
-    status(Object.keys(state.conflicts).length ? "別の端末の新しい版があるため、上書きせず止めました。未同期の作品を開いて確認してください。" : remaining ? `この端末に保存済み · 新しい変更が${remaining}篇あります。「未同期を送る」で同期できます。` : "クラウドにも保存済み · ほかの端末でも読めます");
+    if (Object.keys(state.conflicts).length) status("ほかの端末に新しい形があったので、上書きせずに止めました。その詩を開いて確かめてください。", true);
+    else if (remaining) status(`この端末に残しました。まだ送っていない新しい変更が${remaining}篇あります。`);
+    else if (sent) status("残しました。ほかの端末でも読めます");
     return true;
-  } catch (error) { state.cloudStatus = "error"; status(`クラウドは未同期です。${error.message}。この端末の内容は残っています。`); return false; }
+  } catch (error) {
+    state.cloudStatus = error.key ? "key" : "error";
+    status(`この端末に残しました。ほかの端末にはまだ送っていません（${error instanceof TypeError ? "電波がないようです" : error.message}）。`);
+    return false;
+  }
   finally { state.busy = false; renderLibrary(); renderSaved(); }
 }
 async function resolveConflict() {
@@ -2183,13 +2390,13 @@ async function resolveConflict() {
   const text = $("ll-view-final").value;
   if (state.editing && text.trim()) {
     const edited = NB.clone(copy);
-    edited.title = `${$("ll-title").value.trim() || "無題"}（別案）`;
+    edited.title = `${$("ll-title").value.trim() || "無題"}（写し）`;
     edited.result ||= {}; edited.result.final = text; edited.result.title = edited.title;
     copy = NB.checkpoint(NB.body(copy) ? copy : null, edited, now);
   }
   // First persist the local version under its own id, then refresh the original.
-  // 書きかけの追記などは、別案のほうへ一緒に移る。
-  if (!(await commitItem(copy, "こちらの内容を別案に残しました", { carry: true })) || fromOtherTab) return;
+  // 書きかけのひとことなどは、写しのほうへ一緒に移る。
+  if (!(await commitItem(copy, "こちらを別の詩として残しました", { carry: true, view: "read" })) || fromOtherTab) return;
   syncNotebook();
   delete state.pending[oldId]; delete state.conflicts[oldId];
   persist(); await cloudPull(); await cloudPush();
@@ -2201,7 +2408,9 @@ function exportLibraryJson() {
   const payload = { format: "music-stack-lyric-lab-library", version: 2, exportedAt: new Date().toISOString(), drafts: state.library, workspace: workspaces[0] ?? null, workspaces };
   const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
   const a = node("a"); a.href = url; a.download = `lyric-lab-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-  status("作品・追記・履歴・書きかけをバックアップしました");
+  try { localStorage.setItem(BACKUP_KEY, payload.exportedAt); } catch { /* The file is what matters. */ }
+  status("バックアップを書き出しました"); said($("ll-export-json"), "書き出しました");
+  renderCloudState();
 }
 async function importLibraryJson(file) {
   if (!file) return;
@@ -2222,7 +2431,7 @@ async function importLibraryJson(file) {
     }
     if (!persist()) {
       Object.assign(state, before); state.storageFailed = false;
-      renderLibrary(); status("端末の空きが足りず、バックアップを読み込めませんでした。今ある詩と書きかけはそのままです。");
+      renderLibrary(); status("端末の空きが足りず、バックアップを読み込めませんでした。今ある詩と書きかけはそのままです。", true);
       return;
     }
     for (const saved of workspaces) {
@@ -2235,38 +2444,86 @@ async function importLibraryJson(file) {
         title: sameTitle ? item.title : saved.title, singingDraft: saved.singingDraft ? { ...saved.singingDraft, id: item.id } : null });
     }
     if (unsafe()) storageWarning();
-    else status(`${drafts.length}篇${workspaces.length ? `と書きかけ${workspaces.length}件` : ""}を別作品として読み込みました。クラウドへ残すには「未同期を送る」。${skipped ? `書きかけ${skipped}件は読めませんでした。` : ""}`);
+    else status(`${drafts.length}篇${workspaces.length ? `と書きかけ${workspaces.length}件` : ""}を、別の詩として足しました。${skipped ? `書きかけ${skipped}件は読めませんでした。` : ""}`);
     renderLibrary();
-  } catch (error) { status("バックアップを読み込めませんでした。JSONファイルを確認してください。"); }
+  } catch (error) { status("バックアップを読み込めませんでした。Lyric Labで書き出したファイルを選んでください。"); }
+}
+// 読んでいた行のまま書き始められるように、画面の上のほうに見えている文字の位置を調べる。
+function readingPlace() {
+  try {
+    const poem = $("ll-poem"), box = poem.getBoundingClientRect();
+    if (box.bottom <= window.innerHeight * .8 && box.top >= 0) return null; // 全部見えている
+    const spot = document.caretRangeFromPoint(box.left + box.width / 2, Math.max(box.top + 10, window.innerHeight * .35));
+    return spot && poem.contains(spot.startContainer) ? spot.startOffset : null;
+  } catch { return null; }
 }
 function startEditing() {
+  const place = readingPlace();
   saveDraft();
   syncNotebook();
   const latest = state.library.find(i => i.id === state.working.id);
   if (latest && !state.dirty && versionOf(latest) !== state.openedAt) openItem(latest);
   state.editing = true;
-  state.activeView = "final";
   saveDraft();
-  renderWork();
-  $("ll-view-final").focus();
+  renderWork(); showWork("write", { top: null });
+  const field = $("ll-view-final"), at = place ?? field.value.length;
+  field.focus({ preventScroll: place !== null });
+  field.setSelectionRange?.(at, at);
+}
+function undoEditing() {
+  const item = state.working, kept = state.library.some(i => i.id === item.id);
+  if (textChanged() && !window.confirm(kept ? "直す前の形に戻しますか？　今回直した題と本文は消えます。" : "この書きかけを消しますか？")) return;
+  if (!kept) { dropDraft(); state.working = null; return openShelf(); }
+  $("ll-title").value = item.title === "無題" ? "" : item.title || "";
+  putText(NB.body(item));
+  finishEditing();
+  lookAgain();
+}
+// 打つたびに残す。最初の画面の欄なら、その文字から新しい1篇が始まる。
+function onType({ target }) {
+  if (target === $("ll-view-final")) {
+    growPage();
+    if (!state.working) {
+      if (!target.value.trim()) return;
+      startNewDraft();
+    }
+  }
+  if (state.working && !target.closest("#ll-shelf, #ll-singing, #ll-player")) markDirty();
+}
+// キーボードが出ている間、下の欄と知らせをその上へ持ち上げる。
+function followKeyboard() {
+  const view = window.visualViewport;
+  if (!view) return;
+  const lift = () => {
+    const covered = document.documentElement.clientHeight - view.height - view.offsetTop;
+    $("ll-app").style.setProperty("--kb", (view.scale < 1.05 && covered > 80 ? Math.round(covered) : 0) + "px");
+  };
+  view.addEventListener("resize", lift);
+  view.addEventListener("scroll", lift);
 }
 function bindNotebook() {
   Singing.bind();
-  $("ll-open-flow").onclick = () => { $("ll-flow").open = true; $("ll-flow").scrollIntoView({block:"start"}); $("ll-flow-line").focus({preventScroll:true}); };
+  followKeyboard();
+  $("ll-app").addEventListener("input", onType);
+  $("ll-app").addEventListener("compositionend", onType);
+  $("ll-back").onclick = stepBack;
+  $("ll-open-more").onclick = () => showWork("more");
+  $("ll-open-note").onclick = openNote;
+  $("ll-close-note").onclick = closeNote;
+  $("ll-open-help").onclick = () => $("ll-help").showModal();
+  $("ll-status-close").onclick = () => status("");
   $("ll-flow-line").onchange = () => { state.flowAt=Number($("ll-flow-line").value); selectFlow(); };
   $("ll-flow-reading").oninput = changeFlow;
   $("ll-flow-style").onchange = changeFlow;
   $("ll-flow-breath").onchange = changeFlow;
   $("ll-flow-mode").onchange = stopFlowPreview;
   for (const id of ["ll-bpm", "ll-meter"]) $(id).addEventListener("input", () => {
-    if (state.working && !$("ll-flow").hidden) drawFlow();
+    if (state.working && canSing(state.working)) drawFlow();
   });
   $("ll-flow-play").onclick = () => { Singing.pause(); previewFlow(); };
   $("ll-flow-save").onclick = keepFlow;
   $("ll-flow-midi").onclick = exportFlowMidi;
-  $("ll-flow").ontoggle = () => { if (!$("ll-flow").open) stopFlowPreview(); };
-  document.addEventListener?.("visibilitychange", () => { if (document.hidden) stopFlowPreview(); else lookAgain(); });
-  $("ll-new-draft").onclick = startNewDraft;
+  document.addEventListener?.("visibilitychange", () => { if (document.hidden) { saveDraft(); stopFlowPreview(); } else lookAgain(); });
   $("ll-listen-open").onclick = openListeningNote;
   $("ll-listen-route").onchange = $("ll-listen-view").onchange = refreshListeningChoice;
   $("ll-listen-filter").onchange = renderListeningQueue;
@@ -2279,9 +2536,9 @@ function bindNotebook() {
     if (!field.value) return;
     try {
       await navigator.clipboard.writeText(field.value);
-      status("表示した内容をコピーしました。");
+      status("この内容をコピーしました"); said($("ll-copy-report"), "コピーしました");
     } catch {
-      field.focus(); field.select(); status("選択した部分をコピーしてください。");
+      field.focus(); field.select(); status("選んだ所をコピーしてください。");
     }
   };
   refreshListeningChoice();
@@ -2289,45 +2546,34 @@ function bindNotebook() {
     const item = state.working;
     const link = listeningLink(item.result?.listeningRoute);
     if (!link) return;
-    const notes = item.result.notes.map(note => `${dateLabel(note.createdAt)}　【${NB.listeningKinds[NB.listeningKind(note)]}${note.checkedAt ? " · 確認済み" : ""}】${note.text}`);
+    const notes = item.result.notes.map(note => `${dateLabel(note.createdAt)}　【${NB.listeningKinds[NB.listeningKind(note)]}${note.checkedAt ? " · 確かめた" : ""}】${note.text}`);
     const text = [link.label, link.value, ...notes].join("\n");
     try {
       await navigator.clipboard.writeText(text);
-      status("試聴メモをコピーしました。チャットに貼り付けて渡せます。");
+      status("感想をコピーしました。チャットに貼り付けて渡せます"); said($("ll-copy-listening"), "コピーしました");
     } catch {
       const field = $("ll-listen-copy-fallback");
       field.hidden = false; field.value = text; field.focus(); field.select();
-      status("選択した試聴メモをコピーして、チャットに貼り付けてください。");
+      status("選んだ感想をコピーして、チャットに貼り付けてください。");
     }
   };
-  document.querySelectorAll("[data-open-shelf]").forEach(el => el.onclick = event => { event.preventDefault(); openShelf(); });
   $("ll-edit").onclick = startEditing;
-  $("ll-cancel-edit").onclick = () => {
-    const item = state.working;
-    const storedTitle = item.title === "無題" ? "" : item.title || "";
-    const bodyChanged = $("ll-title").value !== storedTitle || $("ll-view-final").value !== NB.body(item);
-    if (bodyChanged && !window.confirm("今回の題と本文の変更を取り消しますか？")) return;
-    $("ll-title").value = storedTitle;
-    $("ll-view-final").value = NB.body(item);
-    state.editing = false;
-    state.activeView = "read";
-    saveDraft();
-    renderWork();
-    lookAgain();
-  };
+  $("ll-cancel-edit").onclick = undoEditing;
   $("ll-save-final").onclick = saveFinal;
   $("ll-discard-draft").onclick = discardDraft;
   $("ll-note-form").onsubmit = addNote;
   $("ll-fork-draft").onclick = forkDraftToLibrary;
   $("ll-conflict-fork").onclick = resolveConflict;
-  $("ll-copy-view").onclick = () => copyText(NB.body(state.working));
+  $("ll-copy-view").onclick = () => copyText(NB.body(state.working), "本文", $("ll-copy-view"));
   $("ll-save-sound").onclick = async () => {
-    const raw = $("ll-audio-url").value.trim(); if (raw && !normalizedSourceUrl(raw)) { status("リンクは http または https のURLで入力してください。"); return; }
-    const item = NB.clone(state.working); item.result ||= {}; item.result.soundNote = $("ll-sound-note").value; item.result.audioUrl = raw; await commitItem(item, "音のメモを残しました");
+    const raw = $("ll-audio-url").value.trim(); if (raw && !normalizedSourceUrl(raw)) { status("リンクは http か https で始まるものを入れてください。"); return; }
+    const item = NB.clone(state.working); item.result ||= {}; item.result.soundNote = $("ll-sound-note").value; item.result.audioUrl = raw;
+    if (await commitItem(item, "声と音のメモを残しました")) said($("ll-save-sound"), "残しました");
   };
-  $("ll-save-settings").onclick = () => {
+  $("ll-save-settings").onclick = async () => {
     const item = NB.clone(state.working); item.seed = $("ll-seed").value; item.sourceUrl = $("ll-source-url").value;
-    item.settings = { ...item.settings, ...controls() }; return commitItem(item, "素材・設定を残しました");
+    item.settings = { ...item.settings, ...controls() };
+    if (await commitItem(item, "素材・設定を残しました")) said($("ll-save-settings"), "残しました");
   };
   $("ll-build").onclick = generate;
   $("ll-form").onchange = () => { resetDraftPreview(); showPattern(); };
@@ -2338,7 +2584,6 @@ function bindNotebook() {
   $("ll-draw-question").onclick = () => drawHint("question");
   $("ll-draw-scenery").onclick = () => drawHint("scenery");
   $("ll-append-gesture").onclick = appendGesture;
-  $("ll-save-pattern").onclick = $("ll-save-settings").onclick;
   $("ll-use-draft").onclick = async () => {
     if (!state.generated?.draft || state.generatedForId !== state.working.id) return;
     saveDraft();
@@ -2346,33 +2591,50 @@ function bindNotebook() {
     copy.settings = { ...copy.settings, ...controls() };
     copy.seed = $("ll-seed").value;
     copy.result = { ...state.generated, final: state.generated.draft, status: "working" };
-    await commitItem(copy, "試した下書きを別作品にしました");
+    await commitItem(copy, "試した下書きを、別の詩にしました");
   };
-  $("ll-copy-ai-handoff").onclick = () => copyText(buildAiHandoffPacket(), "AIに相談する文");
-  $("ll-copy-gesture").onclick = $("ll-copy-ai-handoff").onclick;
-  $("ll-copy-production").onclick = () => { renderProductionPreview(); copyText($("ll-view-suno").textContent, "制作メモ"); };
-  $("ll-copy-intake-prompt").onclick = () => copyText(INTAKE_PROMPT, "思想質問");
+  for (const id of ["ll-copy-ai-handoff", "ll-copy-gesture"]) $(id).onclick = () => copyText(buildAiHandoffPacket(), "AIに相談する文", $(id));
+  $("ll-copy-production").onclick = () => { renderProductionPreview(); copyText($("ll-view-suno").textContent, "制作メモ", $("ll-copy-production")); };
+  $("ll-copy-intake-prompt").onclick = () => copyText(INTAKE_PROMPT, "思想質問", $("ll-copy-intake-prompt"));
   $("ll-distill-to-seed").onclick = () => { const lines = distillProfile($("ll-distill").value).anchors || []; $("ll-seed").value = [$("ll-seed").value, ...lines].filter(Boolean).join("\n"); markDirty(); };
   $("ll-library-search-main").oninput = e => { state.librarySearch = e.target.value; renderLibrary(); };
-  $("ll-connect").onclick = cloudPull; $("ll-cloud-pull-main").onclick = cloudPull; $("ll-cloud-push-main").onclick = cloudPush;
+  $("ll-connect").onclick = () => cloudPull(true); $("ll-cloud-push-main").onclick = cloudPush;
+  $("ll-keep-copy").onclick = () => { openConnection(); $("ll-export-json").focus({ preventScroll: true }); };
+  // 画面の下のほうで開いた物は、中身が見える所まで送る。本人が押したときだけ。
+  $("ll-app").addEventListener("click", e => {
+    const box = e.target.closest("summary")?.parentElement;
+    if (box) setTimeout(() => {
+      const { top, bottom } = box.getBoundingClientRect(), floor = $("ll-toast").parentElement.getBoundingClientRect().top;
+      if (box.open && bottom > floor && top > window.innerHeight * .35) box.scrollIntoView({ block: "start" });
+    });
+  });
   $("ll-sync-token-main").oninput = () => {
-    try { localStorage.setItem(SYNC_TOKEN_KEY, syncTokenValue()); } catch (error) { status("同期キーを端末に保存できませんでした"); }
+    try { localStorage.setItem(SYNC_TOKEN_KEY, syncTokenValue()); } catch (error) { status("同期キーを端末に残せませんでした", true); }
     state.cloudLoaded = false; state.cloudStatus = "idle"; renderCloudState();
   };
-  $("ll-sync-token-main").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); void cloudPull(); } };
-  $("ll-copy-token").onclick = () => copyText(syncTokenValue(), "同期キー");
+  $("ll-sync-token-main").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); void cloudPull(true); } };
+  $("ll-copy-token").onclick = () => copyText(syncTokenValue(), "同期キー", $("ll-copy-token"));
   $("ll-export-json").onclick = exportLibraryJson;
   $("ll-import-json").onclick = () => $("ll-import-file").click();
   $("ll-import-file").onchange = e => { void importLibraryJson(e.target.files?.[0]); e.target.value = ""; };
-  document.querySelectorAll("#ll-work input, #ll-work textarea, #ll-work select").forEach(el => { if (!el.closest("#ll-flow, #ll-singing")) el.addEventListener("input", markDirty); });
   // Drafts are stored as they are typed; only warn when storage refused them.
   window.addEventListener("beforeunload", e => { if (unsafe()) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("pagehide", () => { saveDraft(); });
   window.addEventListener("storage", e => { if (e.key === null || e.key === NOTEBOOK_KEY || (!state.working && DraftStore.owns(e.key))) lookAgain(); });
   window.addEventListener("online", () => { if (syncTokenValue()) void cloudPush(); });
-  window.addEventListener("hashchange", () => { if (location.hash === "#listen-notes") selectListeningRoute(); else if (location.hash === "#shelf") openShelf(); else if (location.hash.startsWith("#work=")) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6))); });
+  window.addEventListener("popstate", followAddress);
+  window.addEventListener("hashchange", () => { if (!landing) followAddress(); });
 }
-restoreNotebook(); bindNotebook(); renderLibrary(); selectListeningRoute();
-if (location.hash.startsWith("#work=")) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6)));
+function openFromAddress() {
+  if (location.hash === "#listen-notes") return selectListeningRoute();
+  showView("shelf");
+  if (!location.hash.startsWith("#work=")) return;
+  const id = decodeURIComponent(location.hash.slice(6)), view = history.state?.view;
+  // 詩の住所を直接開いたときも、戻る操作で一覧に着くようにする。
+  if (!history.state?.depth) history.replaceState({ depth: 0, view: "shelf" }, "", "#shelf");
+  loadDraftFromLibrary(id, view);
+}
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+restoreNotebook(); bindNotebook(); renderLibrary(); openFromAddress();
 if (syncTokenValue()) void cloudPull();
-else $("ll-cloud-settings-main").open = !state.library.length && location.hash !== "#listen-notes";
 if ("serviceWorker" in navigator) window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });

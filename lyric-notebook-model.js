@@ -29,7 +29,7 @@
   function fork(item, id, now) {
     const copy = clone(item);
     copy.id = id;
-    copy.title = `${item.title || "無題"}（別案）`;
+    copy.title = `${item.title || "無題"}（写し）`;
     copy.createdAt = now;
     copy.updatedAt = now;
     copy.settings = { ...copy.settings, forkedFrom: item.id };
