@@ -8,7 +8,7 @@
   const serviceWorker = navigator.serviceWorker;
   if (!serviceWorker) return;
 
-  let registration = null, bar = null, dismissed = false;
+  let registration = null, bar = null, spoken = null, dismissed = false;
 
   // この画面が指す部品（Band Roomは <template> の中にもある）。
   const pageFiles = () => [document, ...[...document.querySelectorAll("template")].map((node) => node.content)]
@@ -36,12 +36,45 @@
     waiting.postMessage({ type: "SKIP_WAITING" });
   }
 
-  // 画面の下に1行。下に固定された操作部は上へ逃がし、縦に動く面はその分だけ余白を足す。
+  // 案内の高さだけ、画面の下に固定された操作部を上へ逃がす。縦に動く面は、その分だけ余白を足す。
+  // まだ隠れている物（再生中だけ出る停止ボタンなど）も、出た時に重ならないように先に逃がす。
+  const undo = [], moved = [], done = new Set();
+  const set = (node, name, value) => { const before = node.style[name]; undo.push(() => { node.style[name] = before; }); done.add(node); node.style[name] = value; };
+  function makeRoom(roots) {
+    const room = bar.offsetHeight;
+    for (const node of roots.flatMap((root) => [root, ...root.querySelectorAll("*")])) {
+      if (bar.contains(node) || done.has(node)) continue;
+      const style = getComputedStyle(node), fixed = style.position === "fixed";
+      const scrolls = node === document.body || /auto|scroll/.test(style.overflowY);
+      if (!scrolls && !fixed) continue;
+      const box = node.getBoundingClientRect();
+      let pad;
+      if (box.height) {
+        if (node !== document.body && box.bottom <= window.innerHeight - room) continue;
+        pad = scrolls && box.height > window.innerHeight / 2;
+        if (!pad && (!fixed || box.height > window.innerHeight * .8)) continue;
+      } else { // 隠れていて大きさが分からない物は、下からの位置で見分ける。
+        if (!fixed || !(parseFloat(style.bottom) < room)) continue;
+        pad = style.top !== "auto";
+      }
+      if (pad) set(node, "paddingBottom", `calc(${style.paddingBottom} + ${room}px)`);
+      else if (!moved.some((parent) => parent.contains(node))) {
+        moved.push(node);
+        set(node, "translate", `0 -${room}px`);
+      }
+    }
+  }
+  function giveBack() {
+    while (undo.length) undo.pop()();
+    moved.length = 0;
+    done.clear();
+  }
+
+  // 画面の下に1行。
   function showBar() {
     if (bar || dismissed) return;
     bar = document.createElement("div");
     bar.id = "app-update";
-    bar.setAttribute("role", "status");
     bar.innerHTML = `<style>
 #app-update{position:fixed;left:0;right:0;bottom:0;z-index:1190;display:flex;align-items:center;gap:4px;box-sizing:border-box;min-height:calc(48px + env(safe-area-inset-bottom,0px));padding:0 max(4px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(14px,env(safe-area-inset-left,0px));background:#0a1016;border-top:1px solid var(--accent-glass,#7df0d4);color:#e8f2f4;font:14px/1.4 system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;letter-spacing:0;white-space:nowrap}
 #app-update span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -51,26 +84,33 @@
 </style><span>新しい版があります</span><button type="button" class="app-update-go" title="再生や録音を止めて、新しい版で開き直します">音を止めて切り替える</button><button type="button" class="app-update-later" aria-label="あとで">×</button>`;
     document.body.append(bar);
     const [go, later] = bar.querySelectorAll("button");
-    const room = bar.offsetHeight, undo = [], moved = [];
-    const set = (node, name, value) => { const before = node.style[name]; undo.push(() => { node.style[name] = before; }); node.style[name] = value; };
-    for (const node of [document.body, ...document.body.querySelectorAll("*")]) {
-      if (bar.contains(node)) continue;
-      const style = getComputedStyle(node), box = node.getBoundingClientRect();
-      const scrolls = node === document.body || /auto|scroll/.test(style.overflowY);
-      if (!scrolls && style.position !== "fixed") continue;
-      if (!box.height || (node !== document.body && box.bottom <= window.innerHeight - room)) continue;
-      if (scrolls && box.height > window.innerHeight / 2) set(node, "paddingBottom", `calc(${style.paddingBottom} + ${room}px)`);
-      else if (style.position === "fixed" && box.height <= window.innerHeight * .8 && !moved.some((parent) => parent.contains(node))) {
-        moved.push(node);
-        set(node, "translate", `0 -${room}px`);
-      }
-    }
+    makeRoom([document.body]);
+    // 後から足された部品（後で届く演奏の面、音の失敗の知らせなど）と、向きの変更にも合わせる。
+    let width = window.innerWidth, timer = null, added = [];
+    const again = () => {
+      timer = null;
+      if (window.innerWidth !== width) { width = window.innerWidth; giveBack(); added = [document.body]; }
+      makeRoom(added.filter((node) => node.isConnected));
+      added = [];
+    };
+    const refit = () => { timer ??= setTimeout(again, 200); };
+    const watcher = new MutationObserver((records) => {
+      const nodes = records.flatMap((record) => [...record.addedNodes]).filter((node) => node.nodeType === 1);
+      if (nodes.length) { added.push(...nodes); refit(); }
+    });
+    watcher.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", refit);
+    spoken.textContent = "新しい版があります。画面の下のボタンで切り替えられます。";
     go.addEventListener("click", () => reopen(go));
     later.addEventListener("click", () => {
       dismissed = true;
+      watcher.disconnect();
+      window.removeEventListener("resize", refit);
+      clearTimeout(timer);
+      giveBack();
       bar.remove();
       bar = null;
-      for (const back of undo) back();
+      spoken.textContent = "";
     });
   }
 
@@ -112,6 +152,11 @@
   }
 
   window.addEventListener("load", async () => {
+    // 読み上げ用。空の枠を先に置き、案内が出た時に文字を入れる。
+    spoken = document.createElement("p");
+    spoken.setAttribute("role", "status");
+    spoken.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)";
+    document.body.append(spoken);
     try { registration = await serviceWorker.register("sw.js"); }
     catch (error) {
       console.warn("[Music Stack] sw register failed:", error);

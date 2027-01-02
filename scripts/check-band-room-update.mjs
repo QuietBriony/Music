@@ -32,22 +32,31 @@ async function open({ button = true, pageCurrent = true, register = true, failur
   } });
   const serviceWorker = element({ controller: worker, register: async () => { if (!register) throw new Error("blocked"); return registration; } });
   const check = button ? element() : null, status = button ? element() : null;
-  const dock = element({ position: "fixed", getBoundingClientRect: () => ({ height: 120, bottom: 836 }) });
+  const at = (height, bottom) => () => ({ height, bottom });
+  const dock = element({ position: "fixed", getBoundingClientRect: at(120, 836) });
+  // 案内が出た時は隠れていて、後から出てくる物：再生中の停止ボタン、全面の窓、上に出る知らせ。
+  const pause = element({ position: "fixed", bottom: "12px", getBoundingClientRect: at(0, 0) });
+  const sheet = element({ position: "fixed", top: "0px", bottom: "0px", getBoundingClientRect: at(0, 0) });
+  const hint = element({ position: "fixed", top: "8px", getBoundingClientRect: at(0, 0) });
   const shell = element({ position: "fixed", overflowY: "auto", getBoundingClientRect: () => ({ height: 832, bottom: 838 }) });
-  const body = element({ bar: null, getBoundingClientRect: () => ({ height: 3000, bottom: 3000 }), append(node) { this.bar = node; seen.bars++; }, querySelectorAll: () => [shell, dock] });
+  const body = element({ bar: null, spoken: null, isConnected: true, getBoundingClientRect: () => ({ height: 3000, bottom: 3000 }), querySelectorAll: () => [shell, dock, pause, sheet, hint],
+    append(node) { if (node.id === "app-update") { this.bar = node; seen.bars++; } else this.spoken = node; } });
   const document = { body, getElementById: (id) => ({ "br-update-check": check, "br-update-status": status })[id] ?? null,
     baseURI: "https://test/band-room",
     querySelectorAll: (selector) => selector === "template" ? [{ content: { querySelectorAll: () => [link("band-room.js?v=br-1")] } }] : [link("app-update.js?v=1")],
     createElement: () => { const buttons = [element(), element()]; return element({ innerHTML: "", remove() { body.bar = null; }, buttons, querySelectorAll: () => buttons }); } };
-  const window = element({ innerHeight: 844, location: { reload() { seen.reloads++; } } });
+  const watch = { on: false, add: null };
+  class MutationObserver { constructor(fn) { watch.add = (...nodes) => fn([{ addedNodes: nodes }]); } observe(node, options) { watch.on = node === body && options.subtree; } disconnect() { watch.on = false; } }
+  const window = element({ innerHeight: 844, innerWidth: 390, location: { reload() { seen.reloads++; } } });
   class MessageChannel { constructor() { this.port1 = {}; this.port2 = { other: this.port1 }; } }
-  vm.runInNewContext(source, { navigator: { serviceWorker }, document, window, MessageChannel, URL, console: { warn() {} }, clearTimeout,
-    getComputedStyle: (node) => ({ position: node.position || "static", overflowY: node.overflowY || "visible", paddingBottom: "0px" }),
-    setTimeout: (fn, ms) => setTimeout(fn, ms >= 3000 ? 15 : ms) });
+  vm.runInNewContext(source, { navigator: { serviceWorker }, document, window, MessageChannel, MutationObserver, URL, console: { warn() {} }, clearTimeout,
+    getComputedStyle: (node) => ({ position: node.position || "static", overflowY: node.overflowY || "visible", paddingBottom: node.style.paddingBottom || "0px", top: node.top || "auto", bottom: node.bottom || "auto" }),
+    setTimeout: (fn, ms) => setTimeout(fn, ms >= 3000 ? 15 : 1) });
   await window.fire("load");
   await settle();
-  return { seen, check, status, body, dock, shell, serviceWorker, registration };
+  return { seen, check, status, body, dock, shell, pause, sheet, hint, at, watch, window, serviceWorker, registration };
 }
+const wait = () => new Promise((resolve) => setTimeout(resolve, 15));
 const press = async (page) => { await page.check.fire("click"); await settle(); };
 
 for (const file of ["band-room.html", "fm.html", "index.html"]) {
@@ -59,6 +68,7 @@ for (const file of ["band-room.html", "fm.html", "index.html"]) {
 { // もう新しい画面：何も出さず、読み直さない。
   const page = await open();
   assert.equal(page.body.bar, null);
+  assert.equal(page.body.spoken.textContent, "", "案内がなければ読み上げない");
   assert.ok(page.seen.asked[0].includes("https://test/band-room.js?v=br-1"), "画面が指す部品の番号で確かめる（後から読む物も）");
   await page.serviceWorker.fire("controllerchange"); await settle();
   assert.equal(page.body.bar, null, "新しいPWAへ替わっても、画面がもう新しければ案内しない");
@@ -76,12 +86,32 @@ for (const file of ["band-room.html", "fm.html", "index.html"]) {
   assert.equal(page.dock.style.translate, "0 -48px", "下に固定された操作部に重ねない");
   assert.equal(page.shell.style.translate, undefined, "画面いっぱいの土台は動かさない");
   assert.match(page.shell.style.paddingBottom, /48px/, "縦に動く面は、最後まで見えるように余白を足す");
+  assert.equal(page.pause.style.translate, "0 -48px", "再生してから出る停止ボタンも、先に逃がしておく");
+  assert.match(page.sheet.style.paddingBottom, /48px/, "後から開く全面の窓は、下に余白を足す");
+  assert.deepEqual([page.hint.style.translate, page.hint.style.paddingBottom], [undefined, undefined], "上に出る物は動かさない");
+  // 案内の後に足された部品（後で届く演奏の面、音の失敗の知らせ）も逃がす。二重には動かさない。
+  const late = element({ nodeType: 1, isConnected: true, position: "fixed", getBoundingClientRect: page.at(40, 844), querySelectorAll: () => [] });
+  assert.ok(page.watch.on, "画面の途中に足される部品も見る");
+  page.watch.add(late, { nodeType: 3 });
+  page.watch.add(late, Object.assign(page.shell, { nodeType: 1, isConnected: true, querySelectorAll: () => [] }));
+  await wait();
+  assert.equal(late.style.translate, "0 -48px", "後から足された部品にも重ねない");
+  assert.equal(page.shell.style.paddingBottom, "calc(0px + 48px)", "同じ物に二重に足さない");
+  // 向きが変わったら計算し直す。下に来なくなった物は元へ戻す。
+  page.dock.getBoundingClientRect = page.at(120, 300); page.window.innerWidth = 844;
+  await page.window.fire("resize"); await wait();
+  assert.deepEqual([page.dock.style.translate, page.pause.style.translate], [undefined, "0 -48px"], "向きが変わったら計算し直す");
+  page.dock.getBoundingClientRect = page.at(120, 836); page.window.innerWidth = 390;
+  await page.window.fire("resize"); await wait();
+  assert.equal(page.dock.style.translate, "0 -48px");
+  assert.match(page.body.spoken.textContent, /新しい版/, "読み上げの枠は先に置き、案内が出た時に文字を入れる");
   await page.serviceWorker.fire("controllerchange"); await settle();
   assert.equal(page.seen.bars, 1, "案内は1つだけ");
   assert.equal(page.seen.reloads, 0, "勝手に読み直さない（再生・録音を守る）");
   await page.body.bar.buttons[1].fire("click");
   assert.equal(page.body.bar, null);
-  assert.deepEqual([page.dock.style.translate, page.shell.style.paddingBottom], [undefined, undefined], "閉じたら操作部と余白を元へ戻す");
+  for (const node of [page.dock, page.shell, page.pause, page.sheet]) assert.deepEqual([node.style.translate, node.style.paddingBottom], [undefined, undefined], "閉じたら操作部と余白を元へ戻す");
+  assert.deepEqual([page.watch.on, page.body.spoken.textContent], [false, ""], "閉じたら見張りも終える");
   await press(page);
   assert.match(page.status.textContent, /再生・録音は止まります/);
   await page.body.bar.buttons[0].fire("click");

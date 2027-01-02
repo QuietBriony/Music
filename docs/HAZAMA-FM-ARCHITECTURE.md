@@ -823,7 +823,7 @@ sw.js                        ← 共通 Service Worker
   ├ HTML: network-first       約2.5秒で保存済みへ。届いたHTMLは保存しない（古い版に新しいHTMLを混ぜない）
   ├ same-origin static/docs: cache-first
   └ 圏外で保存がない画面: 「← 音を選ぶ」「もう一度試す」
-app-update.js                ← 登録と更新の案内（3画面共通）。画面が古い時だけ、下に1行。押した時だけ開き直す
+app-update.js                ← 登録と更新の案内（3画面共通）。画面が古い時だけ、下に1行。後から出る操作部も上へ逃がす。押した時だけ開き直す
 scripts/check-sw-update.mjs  ← 今の利用者の版から新しい版への更新を、切断・503・遅い返事・圏外で確かめる
 icons/icon-*.png             ← Hazama FM (mint 同心円リング)
 icons/mixer-*.png            ← Music Core Rig (orange 9-fader 放射状)
