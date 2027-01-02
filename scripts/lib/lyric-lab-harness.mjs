@@ -34,8 +34,10 @@ function browserHistory(location, listeners) {
   };
 }
 
-export function harness(storage = new Map(), hash = "#shelf", search = "") {
+// early: what is already in the writing box when the page starts.
+export function harness(storage = new Map(), hash = "#shelf", search = "", early = "") {
   const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
+  elements["ll-view-final"].value = early;
   const route = elements["ll-listen-route"];
   route.options = route.children;
   route.append = (o) => {

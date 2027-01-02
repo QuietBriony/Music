@@ -214,6 +214,12 @@ function fullStorage(t, allow = () => false) {
     assert.equal(t.elements["ll-view-final"].value, "一行目\n二行目");
     assert.equal(entries(storage).length, 1);
   }
+  // 画面に開いている書きかけの置き場所は、ほかの物に使わない。
+  {
+    const [storage, t] = start();
+    t.rows()[0].onclick(); late(storage, words(a, "一行目\n二行目")); t.run("persist()");
+    assert.deepEqual(entries(storage).map(d => d.text).sort(), ["一行目", "一行目\n二行目"]);
+  }
   // こちらでも書いていたら、両方残る。
   for (const text of ["一行目\n二行目", "書きかえた"]) {
     const [storage, t] = start();
@@ -1025,6 +1031,15 @@ assert.match(html, /音が出ないときは、iPhoneの消音スイッチを確
   assert.equal(t.run("state.view"), "read");
   assert.equal(stored(storage).library[0].result.revisions.length, 0);
   assert.equal(tab(storage).run("state.library[0].settings.bpm"), "92");
+}
+
+// 始まる前に欄へ入っていた文字も、1篇の書きかけとして残る。
+{
+  const storage = device([poem("a", "あ")]), t = harness(storage, "#shelf", "", "まちきれない一行");
+  assert.deepEqual(entries(storage).map(d => d.text), ["まちきれない一行"]);
+  assert.equal(t.run("state.view"), "write");
+  assert.equal(t.elements["ll-view-final"].value, "まちきれない一行");
+  assert.equal(harness(device([poem("a", "あ")])).run("state.working"), null);
 }
 
 // 一覧の1行：見出しを飛ばした最初の言葉。横には日付と、1つだけの印。
