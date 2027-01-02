@@ -124,6 +124,10 @@ assert.deepEqual(readFirstSong(null), { guitar: { step: 0 }, sanshin: { step: 0 
 assert.deepEqual(readFirstSong({ guitar: { step: 3 }, sanshin: { step: -1 }, injected: true }), { guitar: { step: 3 }, sanshin: { step: 0 } });
 assert.equal(readFirstSong({ guitar: { step: '3' } }).guitar.step, 0);
 assert.equal(FIRST_SONGS.guitar.song, 'twinkle'); assert.equal(FIRST_SONGS.sanshin.song, 'tinsagu');
+// Asked for by name, the first-song card takes the top of a phone; otherwise the
+// button would only scroll to a card that waits far below the tuner.
+assert.match(readFileSync('practice/first-song.mjs', 'utf8'), /toggle\('first-song-picked'/);
+assert.match(readFileSync('practice/play-view.css', 'utf8'), /first-song-picked[^{]*#first-song\{order:0\}/);
 console.log('Practice updates: coherent snapshot, staged activation, old tabs, safe cleanup, stale HTML rejection and independent first-song progress PASS');
 
 // A usable offline worker must not wait for WebKit's network registration.
