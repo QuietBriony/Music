@@ -2,7 +2,7 @@
 
 9 フェーダー直接操作の **生成型音楽 mixer**。リアルタイムに音色を作りながら聴く・録る用。
 
-公開 URL: https://quietbriony.github.io/Music/
+公開 URL: https://music-stack.pages.dev/
 
 全体像: [Music Stack System Manual](MUSIC-STACK-SYSTEM-MANUAL.md)
 3 app 整合: [CROSS-APP-INTEGRITY.md](./CROSS-APP-INTEGRITY.md)
@@ -28,7 +28,7 @@
 |---|---|---|
 | 用途 | 流しっぱなし作業 BGM | 音作り・特定の質感探し |
 | 操作量 | START 1 タップで完結 | 9 フェーダー + AUTO MIX + CULTURE 等で詳細制御 |
-| UI | 単純 (pill 7 個) | 全コントロール可視 |
+| UI | 1画面に5つだけ | つまみとパッドが先、ほかは引き出し |
 | 録音 | REC（M4A / WebM、ブラウザ対応による） | 同じrecorderでM4A / WebM保存 |
 
 両方とも **engine は同じ** (engine.js)。違いは UI の見せ方だけ。
@@ -46,7 +46,7 @@
 
 ### iPhone (Safari)
 
-1. https://quietbriony.github.io/Music/ を Safari で開く
+1. https://music-stack.pages.dev/ を Safari で開く
 2. 共有ボタン → **「ホーム画面に追加」**
 3. 名前は「Music Core Rig」のまま「追加」
 4. ホーム画面に **オレンジ色の 9-fader 放射状アイコン** が現れる
@@ -61,22 +61,16 @@ URL 欄のインストールアイコンから「アプリとしてインスト�
 
 ## 画面の構造
 
-```
-┌───────────────────────────────────────────┐
-│ MUSIC CORE RIG     Mode: LOFI/TAPE/IDM    │
-│                    BPM 90  OUT 75  SYNC   │
-│ AIR / GLASS / GRIT / FRACTURE             │
-│                              📻 HAZAMA FM →│
-├───────────────────────────────────────────┤
-│ ENERGY    観 8 fader            AUTO MIX  │
-│ (静⇄動)  上段4 + 下段4         (右側 panel)│
-├───────────────────────────────────────────┤
-│        DRIFT  REPEAT  PUNCH  VOID         │
-│        AIR / SRC                          │
-│        REC  MIC  SYNC                     │
-│        START  STOP                        │
-└───────────────────────────────────────────┘
-```
+上から、次の順に並びます。下の START / STOP / REC は、いつも同じ所に1段だけ出ます。
+
+1. ← 音を選ぶ（聴く物を選ぶ画面へ戻る）
+2. いまの状態と BPM
+3. **ENERGY** と、いまの音の種類（ambient / lofi / techno）
+4. **パッド** DRIFT / REPEAT / PUNCH / VOID
+5. 8つのつまみ（PCでは縦に並ぶ）
+6. AUTO、一周の長さ、音量
+7. 引き出し：音色と場面／渡す・録る・マイク／使い方
+8. ほかのアプリへの入口
 
 ---
 
@@ -92,14 +86,18 @@ engine がこれら 9 つの値を読んで音色を組み立てます。
 
 迷ったらまず ENERGY だけ動かす。
 
-### 観 8 (左上 4 + 左下 4)
+34 と 68 を境に、音の種類そのものが ambient → lofi → techno と替わります。鳴っている間は
+曲の区切り（16小節ごと。長いと1分ほど）まで待ってから替わり、それまでは行き先の名前が点滅します。
+止まっている間に動かした ENERGY は、鳴り始めから効きます。
+
+### 8つのつまみ
 
 | fader | 静側 (低) | 動側 (高) | 効くもの |
 |---|---|---|---|
 | **WAVE** (波観) | Soft | Wild | 波形の形・ノイズの量 |
 | **THOUGHT** (思観) | Simple | Complex | 旋律の組み立て密度 |
 | **CREATION** (創観) | Plain | Crazy | 即興・実験度 (ハイは破綻寄り) |
-| **VOID** (Void) | Empty | Full | 空間と密度のバランス。逆方向: ハイで空間多め |
+| **VOID** | 満ちる (Full) | 空ける (Empty) | 空間と密度のバランス。上げるほど空間が多い |
 | **CIRCLE** (円観) | Edge | Smooth | 角の取り方、トーンの丸さ |
 | **BODY** (体観) | Light | Heavy | 低域の重み、ベース感 |
 | **VALUE** (財観) | Sparse | Dense | テクスチャの粒子密度 |
@@ -113,23 +111,25 @@ engine がこれら 9 つの値を読んで音色を組み立てます。
 
 ---
 
-## AUTO MIX パネル (右側)
+## AUTO と「音色と場面」
 
 9 フェーダーを engine が自動で揺らすモード。
 **自分で動かすか、engine に任せるか**を切替。
 
-### 観サイクル (1–10 min)
+### 一周（1〜10分）
 
 シーン (haze / stir / tangle / body / open) を巡回する周期。
 3 分推奨。短いほど目まぐるしく、長いほどじっくり進む。
 
-### ARC
+### AUTOの流れ（ARC）
+
+画面では「場面を巡る」が LIVE、「長い一曲のように進む」が ARC.36 です。
 
 - **LIVE**: シーンサイクルだけ。50 分アークなし。
 - **ARC.36**: 50 分超のロングアーク (submerge → sprout → ferment → exhale 等)。
   長時間流したい時。
 
-### CULT (Culture grammar)
+### 作風（CULT / Culture grammar）
 
 7 つのカルチャーから音色の文法を選択:
 
@@ -144,24 +144,26 @@ engine がこれら 9 つの値を読んで音色を組み立てます。
 | CHROME | chrome_hymn | クローム・金属シマー |
 | EARTH | earth_reed | 自然・有機・生音感 |
 
-### IDEA (Odd Logic)
+### 思いつき（IDEA / Odd Logic）
 
-engine に「異論」を投げる仕組み。AUTO で自動投入、ASK ボタンで手動投入。
-**WANT.GLASS** などのラベルが出ます (engine が今欲しがってる方向)。
+engine に「異論」を投げる仕組み。AUTO で自動投入、「いま1つ」（ASK）で手動投入。
 
-### OUTPUT (出力レベル)
+### 音量（OUTPUT）
 
 マスター音量 (0–100)。50 で gain ~1.0、80 で ~1.85、88 で ~2.17、100 で ~2.65。
 v154 以降の default は 88。90 以上は engine の limiter に当たりやすいので、音割れや pumping が出たら少し下げます。
 
-### AUDIO (System / BT)
+### 音の出口（AUDIO）
 
 出力デバイス選択。Bluetooth ヘッドフォン繋ぐと出てくるはず。
 
-### BG (Background) / KEEP / ACID
+### 画面を点けておく・アシッドの音
 
-- **KEEP**: WakeLock を立ててバックグラウンド再生を維持
-- **ACID**: ACID culture を強制ロック (CULT に依らず acid テイスト)
+- 鳴らしている間は、設定なしで画面が点いたままになり、止めると元へ戻ります。
+- **画面を点けておく**（以前の KEEP）：止めている間も点けておきたい時の切替。「渡す・録る・マイク」の中
+- **アシッドの音**（以前の ACID）：作風に関わらず acid の音を足す切替。「音色と場面」の中
+
+どちらも「使う」を押すと「使っています」に替わり、もう一度押すと戻ります。
 
 ---
 
@@ -176,7 +178,10 @@ v154 以降の default は 88。90 以上は engine の limiter に当たりや�
 | **PUNCH** (打撃) | 強い 1 撃 (kick / body 系) |
 | **VOID** (空白) | 一瞬の空白を入れる |
 
-押した瞬間 0.5–1 秒で発動して消える。気持ちのアクセントに。
+押している間だけ効き、離すと元へ戻ります。キーボードでは Enter / Space で一打。
+
+止まっている時に触ると、指を離した所で始まり、一打目もそのまま鳴ります
+（指を外へ滑らせて離せば始まりません）。
 
 ---
 
@@ -185,50 +190,31 @@ v154 以降の default は 88。90 以上は engine の limiter に当たりや�
 ### REC (録音)
 
 START中にRECを押すとengine出力を録音開始。ブラウザ対応により**M4A / WebM**で保存します。
-もう一度押すと停止 + ダウンロードリンクが出る。
+最長30秒。もう一度押すと止まり、同じ段に「保存」が出ます。
 
-### MIC (Mic Follow)
+### マイク (Mic Follow)
 
-マイク入力を engine に追従させる。歌うとそのピッチに engine が反応。
-※ 録音はしない、解析のみ。
+「渡す・録る・マイク」の中の「使う」を押します。歌や手拍子の強さと間に、拍が反応します。録音はせず、強さなどの値だけを使います。
 
 ### SYNC
 
-sister repo (chill / drum-floor / namima) に**現在状態を packet 送信**する仕組み。
-chill の Quiet Piano Trio session 等が SYNC を受けて自分側のステイトを合わせる。
+「渡す・録る・マイク」の中にあります。押すとすぐ下に「次は○○（理由1行）→ 開く」と
+「Deskでくわしく」が出ます。chill・namima・Drum Floor へは音の種類・勢い・テンポを、
+Desk へは今のSYNCの中身を、URLに付けて渡します。音・録音・歌詞は入りません。
+開いた先でも、本人が押すまで鳴りません。
 
 ---
 
 ## START / STOP
 
-下端の START / STOP ボタンで engine を起動/停止。
+下端の START / STOP ボタンで engine を起動/停止。電話などで音が途切れると止まり、
+START でまた始まります。勝手には鳴り直しません。
+
+- 「準備中」の間に STOP を押すと、その START は取り消され、後から鳴り出しません。
+- 電話の最中などで約8秒たっても始められない時は「始められませんでした。もう一度押してください」と出ます。
+
 クリックすると Tone.js の AudioContext が立ち上がり、engine.js が
 Tone.Transport を回し始める。
-
----
-
-## 観察パネル (上部 ヘッダー)
-
-### Mode 表示
-
-`LOFI / TAPE / IDM DRIFT / dust memory` のような複合表記。
-今 engine が出してる音の **タグセット**:
-- 1 番目: ジャンル軸 (LOFI / IDM / TECHNO 等)
-- 2 番目: culture (TAPE / HAZE 等)
-- 3 番目: 副ジャンル
-- 4 番目: micro mode (dust / haze / scar 等)
-
-### BPM
-
-現在のテンポ。engine が自動調整 (60–150 BPM 帯)。
-
-### OUT
-
-OUTPUT fader の現在値。
-
-### SYNC
-
-`LIVE` / `ARC` / `LOCK` 等。SYNC packet 送信状況。
 
 ---
 
@@ -236,7 +222,7 @@ OUTPUT fader の現在値。
 
 ### 例 1: 1 時間集中作業
 
-1. AUTO MIX `ON` + 観サイクル 5 min + ARC `ARC.36` + CULT `AUTO` + IDEA `AUTO`
+1. AUTO を入れ、一周 5分、AUTOの流れ「長い一曲のように進む」、作風と思いつきは「おまかせ」
 2. ENERGY 30 (静寄り)、VOID 70 (空間多め)
 3. START
 
@@ -244,16 +230,16 @@ OUTPUT fader の現在値。
 
 ### 例 2: 特定のテクノ感を探す
 
-1. AUTO MIX `OFF` (自分で動かす)
-2. CULT `ACID` 固定、IDEA `OFF`
+1. AUTO は切る (自分で動かす)
+2. 作風「アシッド」、思いつき「出さない」
 3. ENERGY 80、BODY 80、CIRCLE 30 (Edge 寄り)、VOID 10
 4. START → 細かく fader 動かして調整
 5. 気に入ったら REC で録音
 
 ### 例 3: 歌に合わせて伴奏 (MIC follow)
 
-1. CULT `EARTH` (生音感)、CREATION 60、THOUGHT 60
-2. MIC ボタン ON (マイク許可)
+1. 作風「土と葦笛」(生音感)、CREATION 60、THOUGHT 60
+2. 「渡す・録る・マイク」の中のマイクを「使う」にする (マイク許可)
 3. START → 歌うと engine が応答してくる
 
 ---
@@ -262,19 +248,19 @@ OUTPUT fader の現在値。
 
 ### 音が出ない (PC / iPhone 共通)
 
-- まず AUDIO デバイス選択を確認
-- OUTPUT fader が 0 になってないか
-- iPhone はサイレントスイッチ off + メディア音量を上げる
+- まず 音の出口を確認
+- 音量が 0 になってないか
+- 音が出ないときは、iPhoneの消音スイッチを確かめてください。メディア音量も上げる
 
 ### CPU 負荷が高い (古い PC / iPhone)
 
 - VALUE / THOUGHT を下げる (粒子・旋律密度を抑制)
-- IDEA を OFF にする
-- 観サイクルを長く (10 min) して切替頻度を下げる
+- 思いつきを「出さない」にする
+- 一周を長く (10 min) して切替頻度を下げる
 
 ### 録音ファイルが無音
 
-- OUTPUT fader が 0 だった可能性
+- 音量が 0 だった可能性
 - START 押した後 REC ON が正しい順序
 
 ### Hazama FM と並べて使うとき

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const fmHtml = readFileSync("fm.html", "utf8");
+const coreHtml = readFileSync("index.html", "utf8");
 const bandRoomHtml = readFileSync("band-room.html", "utf8");
 const sw = readFileSync("sw.js", "utf8");
 const checklist = readFileSync("docs/runtime-browser-listening-checklist.md", "utf8");
@@ -19,7 +20,7 @@ function scriptOrLinkMarker(html, path) {
 
 const markers = {
   swVersion: mustMatch(sw, /const VERSION = "(hazama-fm-v\d+)";/, "sw.js should expose a cache version"),
-  style: scriptOrLinkMarker(fmHtml, "style.css"),
+  style: scriptOrLinkMarker(coreHtml, "style.css"),
   fmCss: scriptOrLinkMarker(fmHtml, "fm.css"),
   fmJs: scriptOrLinkMarker(fmHtml, "fm.js"),
   engine: scriptOrLinkMarker(fmHtml, "engine.js"),

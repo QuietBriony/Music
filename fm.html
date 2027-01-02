@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Hazama FM — music for thinking and building</title>
-  <meta name="description" content="Hazama FM — generative focus radio powered by the UCM Mandala Engine. Press start and listen for hours." />
+  <title>Hazama FM — 考える時、つくる時の音</title>
+  <meta name="description" content="Hazama FM — 押したら鳴り続ける、作業と考えごとのためのラジオ。曲ではなく、その場で生まれ続ける音です。" />
 
-    <link rel="stylesheet" href="style.css?v=fm-28" />
-  <link rel="stylesheet" href="fm.css?v=fm-55" />
+  <link rel="preconnect" href="https://unpkg.com" />
+  <link rel="stylesheet" href="fm.css?v=fm-56" />
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest" />
@@ -20,8 +20,10 @@
   <meta name="apple-mobile-web-app-title" content="Hazama FM" />
   <meta name="mobile-web-app-capable" content="yes" />
 
-  <script src="https://unpkg.com/tone@14.8.49/build/Tone.js"></script>
-  <script>
+  <!-- 画面を先に出し、音の部品（Tone.js）は後から読む。次の module も defer と同じ
+       順番で動くので、必ず Tone.js の後、楽器を作るスクリプトの前に時計を整えられる。 -->
+  <script src="https://unpkg.com/tone@14.8.49/build/Tone.js" defer></script>
+  <script type="module">
     // Tone 14.8.49 binds Tone.context and Tone.Transport when the bundle loads.
     // Replacing the context afterwards splits instruments, clock and stream taps
     // between two graphs. Keep FM's lookahead on the original clock.
@@ -44,198 +46,202 @@
   <script src="audio/namima-audio-adapter.js?v=fm-66" defer></script>
   <script src="audio/human-groove-governor.js" defer></script>
   <script src="presets/loader.js?v=fm-18" defer></script>
-  <script src="audio/genre-flavor.js?v=fm-81" defer></script>
+  <script src="audio/genre-flavor.js?v=fm-82" defer></script>
   <!-- fm-71: Magenta DrumsRNN AI fill module. The module itself is small;
        the heavy CDN scripts + checkpoint (~5 MB) are fetched lazily on
        first click of #fm-ai-fill so page load stays light. -->
   <script src="audio/ai-fills.js?v=fm-71" defer></script>
-  <script src="audio/music-stack-routing.js?v=fm-120" defer></script>
-  <script src="audio/music-focus-modulation.js?v=fm-120" defer></script>
-  <script src="audio/music-recorder.js?v=fm-120" defer></script>
-  <script src="audio/music-packet.js?v=fm-120" defer></script>
-  <script src="audio/music-hazama-feedback.js?v=fm-120" defer></script>
-  <script src="engine.js?v=fm-120" defer></script>
-  <script src="fm.js?v=fm-72" defer></script>
-  <style>
-    .share-link-button{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:1200;min-height:30px;border:1px solid rgba(210,235,255,.28);border-radius:999px;background:rgba(4,14,24,.46);color:rgba(230,245,255,.78);font:11px/1 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.08em;padding:0 9px;cursor:pointer;opacity:.66;backdrop-filter:blur(8px)}
-    .share-link-button:hover,.share-link-button:focus-visible{opacity:1}
-    .share-link-status{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:1200;max-width:min(320px,calc(100vw - 20px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid rgba(210,235,255,.18);border-radius:999px;background:rgba(4,14,24,.62);color:rgba(230,245,255,.72);font:10px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;padding:7px 9px;backdrop-filter:blur(8px)}
-  </style>
+  <script src="audio/music-stack-routing.js?v=fm-121" defer></script>
+  <script src="audio/music-focus-modulation.js?v=fm-121" defer></script>
+  <script src="audio/music-recorder.js?v=fm-121" defer></script>
+  <script src="audio/music-packet.js?v=fm-121" defer></script>
+  <script src="audio/music-hazama-feedback.js?v=fm-121" defer></script>
+  <script src="engine.js?v=fm-121" defer></script>
+  <script src="audio/engine-start.js?v=fm-1" defer></script>
+  <script src="audio/playback-guard.js?v=fm-1" defer></script>
+  <script src="audio/sync-handoff.js?v=fm-1" defer></script>
+  <script src="fm.js?v=fm-73" defer></script>
 </head>
 
 <body data-page="fm">
-  <button class="share-link-button" type="button" data-share-link aria-label="Share or copy this page URL">URL</button>
-  <span class="share-link-status" data-share-link-status hidden></span>
-
-  <!-- v198: install-as-PWA hint. PWA install reduces browser background
-       throttling (steadier background playback, fewer pitch wobbles on
-       sample-based stems). Hidden when already running standalone or after
-       the user dismisses it (localStorage flag). -->
-  <div id="install-hint" class="install-hint" hidden>
-    <button id="install-hint-toggle" class="install-hint__toggle" type="button" aria-expanded="false">📲 PWA推奨：バックグラウンド再生が安定</button>
-    <button id="install-hint-action" class="install-hint__action" type="button" hidden>インストール</button>
-    <button id="install-hint-dismiss" class="install-hint__dismiss" type="button" aria-label="閉じる">×</button>
-    <div id="install-hint-details" class="install-hint__details" hidden>
-      <p><b>iOS Safari</b> ＝ 共有 → ホーム画面に追加</p>
-      <p><b>Android Chrome</b> ＝ 右上 ⋮ → アプリをインストール</p>
-      <p><b>PC Chrome / Edge</b> ＝ アドレスバー右の「インストール」アイコン</p>
-    </div>
-  </div>
-
-  <!-- Mandala visual (engine.js mountMandalaLayers fills #mandala-layers automatically) -->
-  <div id="mandala-container">
-    <img src="assets/background.svg" id="mandala-bg" alt="" />
-    <div id="mandala-layers"></div>
-  </div>
-
-  <!-- Visible FM UI -->
-  <main id="fm-shell" aria-label="Hazama FM player">
-    <h1>Hazama FM</h1>
-    <p class="fm-tagline">music for thinking and building</p>
-
-    <nav id="fm-system-map" aria-label="Music Stack overview">
-      <a href="listen.html">
-        <strong>Listen</strong>
-        <span>stack audition</span>
-      </a>
-      <a href="docs/MUSIC-STACK-SYSTEM-MANUAL.md">
-        <strong>Manual</strong>
-        <span>全体像</span>
-      </a>
-      <a href="docs/music-stack-sync-manual.md">
-        <strong>SYNC</strong>
-        <span>音ではなく地図</span>
-      </a>
-      <a href="docs/music-stack-human-review-queue.html">
-        <strong>Review</strong>
-        <span>人間確認</span>
-      </a>
-      <a href="https://quietbriony.github.io/openclaw/" target="_blank" rel="noopener" title="OpenClaw Desk repo hubを開く">
-        <strong>Desk</strong>
-        <span>openclaw repo hub</span>
-      </a>
-    </nav>
-
-    <button id="fm_play" type="button" aria-label="Start playback" data-state="idle">START</button>
-
-    <div id="fm-now" aria-live="polite">—</div>
-    <div id="fm-progress" aria-hidden="true"><span></span></div>
-    <div id="fm-next">up next: —</div>
-    <div id="fm-section" aria-live="polite">section · —</div>
-    <div id="fm-resume" hidden></div>
-
-    <div id="fm-energy" role="group" aria-label="Energy">
-      <button type="button" data-energy="low" aria-pressed="false">low</button>
-      <button type="button" data-energy="mid" aria-pressed="true">mid</button>
-      <button type="button" data-energy="high" aria-pressed="false">high</button>
-    </div>
-
-    <div id="fm-genre" role="group" aria-label="Genre">
-      <button type="button" data-genre="any" aria-pressed="true">any</button>
-      <button type="button" data-genre="ambient" aria-pressed="false">ambient</button>
-      <button type="button" data-genre="techno" aria-pressed="false">techno</button>
-      <button type="button" data-genre="lofi" aria-pressed="false">lofi</button>
-      <button type="button" data-genre="jazz" aria-pressed="false">jazz</button>
-      <button type="button" data-genre="funk" aria-pressed="false">funk</button>
-      <button type="button" data-genre="piano" aria-pressed="false">piano</button>
-    </div>
-
-    <div id="fm-dj-set" role="group" aria-label="DJ set — 30 min cross-genre arcs">
-      <button type="button" data-djset="focus-30" aria-pressed="false" title="piano → lofi → jazz → ambient">FOCUS 30</button>
-      <button type="button" data-djset="drive-30" aria-pressed="false" title="lofi → jazz → funk → techno → ambient">DRIVE 30</button>
-      <button type="button" data-djset="night-30" aria-pressed="false" title="jazz → lofi → piano → ambient">NIGHT 30</button>
-      <button type="button" data-djset="stop" title="stop DJ set">stop</button>
-      <span id="fm-dj-status" aria-live="polite">manual</span>
-    </div>
-
-    <div id="fm-focus-group" role="group" aria-label="Focus modulation">
-      <button id="fm-focus-mode" type="button" aria-pressed="false" title="40 Hz focus modulation">40HZ</button>
-      <span id="fm-focus-status" aria-live="polite">off</span>
-    </div>
-
-    <!-- fm-72 (BL-028): audio runtime weight. auto = 端末を自動判定 (弱い端末は常時FXを
-         軽量化)。light/full は手動上書き。?aiLight URL フラグはこれより優先。 -->
-    <div id="fm-runtime-group" role="group" aria-label="Audio runtime weight">
-      <button id="fm-runtime-mode" type="button" aria-pressed="false" title="重い端末向けに常時FXを軽くする。auto=端末を自動判定 / light=常に軽量 / full=常にフル">⚙ auto</button>
-      <span id="fm-runtime-status" aria-live="polite">auto</span>
-    </div>
-
-    <!-- fm-71: Magenta DrumsRNN AI fill — fires a 4-bar burst of AI-generated
-         drum variations on top of the current mode's pattern. The model
-         + checkpoint (~5 MB) is fetched lazily on first click. -->
-    <div id="fm-ai-fill-group" role="group" aria-label="AI fill (Magenta DrumsRNN)">
-      <button id="fm-ai-fill" type="button" title="Magenta AI で次の 4 小節をフィルアップ">🎲 AI fill</button>
-      <span id="fm-ai-fill-status" aria-live="polite">ready</span>
-    </div>
-
-    <div id="fm-audition" role="group" aria-label="Audition">
-      <button id="fm_shuffle" type="button" aria-pressed="false">shuffle</button>
-      <span id="fm-shuffle-status" aria-live="polite">manual</span>
-    </div>
-
-    <!-- fm-70: mic follow drum-floor (ported from band-room v137).
-         Engine.js MicFollowState writes #mic_follow_label/bar via
-         updateMicFollowReadout(); FM-side adds amount slider + on/off pair. -->
-    <div id="mic_follow_panel" role="group" aria-label="Mic follow groove">
-      <div class="fm-mic-follow-row">
-        <button id="fm-mic-follow-enable" type="button" title="マイクを開いてドラムが演奏の強さに追従">⚡ mic</button>
-        <button id="fm-mic-follow-disable" type="button" disabled title="マイク追従を停止">stop</button>
-        <span id="mic_follow_label" aria-live="polite">MIC off</span>
-      </div>
-      <div id="mic_follow_meter"><div id="mic_follow_bar"></div></div>
-      <label class="fm-mic-follow-amount" title="演奏強度のスケール幅 (最大±30%)">
-        <span>follow</span>
-        <input type="range" id="fm-mic-follow-amount" min="0" max="100" value="50" />
-        <span id="fm-mic-follow-amount-readout">50%</span>
-      </label>
-      <p id="mic_follow_detail" class="fm-mic-follow-help">任意: grooveだけ曲げる / local features only</p>
-    </div>
-
-    <button id="fm-route" type="button" data-route="off" aria-label="Audio route" aria-expanded="false" aria-controls="fm-route-panel">
-      <span class="fm-route-dot" aria-hidden="true"></span>
-      <span id="fm-route-status" aria-live="polite">off</span>
-    </button>
-    <aside id="fm-route-panel" hidden aria-label="Audio route diagnostics">
-      <div class="fm-route-panel-head">
-        <strong>route</strong>
-        <button id="fm-route-close" type="button" title="close">x</button>
-      </div>
-      <dl class="fm-route-grid">
-        <dt>route</dt><dd id="fm-route-diag-route">off</dd>
-        <dt>bridge</dt><dd id="fm-route-diag-bridge">idle</dd>
-        <dt>event</dt><dd id="fm-route-diag-event">init</dd>
-        <dt>output</dt><dd id="fm-route-diag-output">SYSTEM / BT</dd>
-        <dt>context</dt><dd id="fm-route-diag-context">idle</dd>
-      </dl>
-      <div class="fm-route-actions">
-        <button id="fm-route-rearm" type="button">rearm</button>
-        <span id="fm-route-rearm-status" aria-live="polite"></span>
-      </div>
-    </aside>
-
-    <div id="fm-review" aria-label="Review">
-      <button id="fm_sync" type="button" title="今のFM文脈をmetadata-onlyで保存">SYNC</button>
-      <div class="fm-sync-caption">音声ではなく、今の文脈と次の聴感タスクを保存</div>
-      <div id="fm-sync-status" aria-live="polite"></div>
-    </div>
-
-    <nav class="fm-app-links" aria-label="Related music apps">
-      <a class="fm-app-link" href="index.html">full mixer →</a>
-      <a class="fm-app-link" id="fm-band-room-link" href="band-room.html?from=fm">band room →</a>
-      <a class="fm-app-link" id="fm-drum-floor-link" href="https://quietbriony.github.io/drum-floor/?from=fm">drum floor →</a>
-      <a class="fm-app-link" href="https://music-stack.pages.dev/lyric-lab.html?tool=hazama-fm#listen-notes" target="_blank" rel="noopener noreferrer">試聴メモ ↗</a>
-    </nav>
-  </main>
-
-  <!-- Listening trace debug overlay (off by default, opened from #fm-trace-btn) -->
-  <button id="fm-trace-btn" type="button" aria-label="show listening trace" aria-expanded="false">📊</button>
-  <aside id="fm-trace-panel" hidden aria-labelledby="fm-trace-title">
-    <header>
-      <h2 id="fm-trace-title">listening trace</h2>
-      <button id="fm-trace-close" type="button" aria-label="close trace">×</button>
+  <main id="fm-shell">
+    <header class="fm-top">
+      <a class="back-link" href="listen.html">← 音を選ぶ</a>
+      <h1>Hazama FM</h1>
+      <button class="share-link-button" type="button" data-share-link>共有</button>
+      <span class="share-link-status" role="status" data-share-link-status hidden></span>
     </header>
-    <pre id="fm-trace-body">—</pre>
-  </aside>
+
+    <!-- ホーム画面へ置く案内。置いてある時と、一度閉じた時は出さない。 -->
+    <div id="install-hint" class="install-hint" hidden>
+      <button id="install-hint-toggle" class="install-hint__toggle" type="button" aria-expanded="false" aria-controls="install-hint-details">ホーム画面に置くと、アプリとして開けます</button>
+      <button id="install-hint-action" class="install-hint__action" type="button" hidden>置く</button>
+      <button id="install-hint-dismiss" class="install-hint__dismiss" type="button" aria-label="この案内を閉じる">×</button>
+      <div id="install-hint-details" class="install-hint__details" hidden>
+        <p>iPhone：共有ボタン →「ホーム画面に追加」</p>
+        <p>Android：右上の ⋮ →「アプリをインストール」</p>
+        <p>パソコン：アドレス欄の右にあるインストールの印</p>
+      </div>
+    </div>
+
+    <section class="fm-air" aria-label="再生">
+      <div class="fm-eye">
+        <!-- engine.js の mountMandalaLayers が #mandala-layers を埋める。再生中だけ回る。 -->
+        <div id="mandala-container" aria-hidden="true">
+          <img src="assets/background.svg" id="mandala-bg" alt="" />
+          <div id="mandala-layers"></div>
+        </div>
+        <button id="fm_play" type="button" aria-label="音の準備をしています" data-state="loading" disabled>準備中</button>
+      </div>
+      <p id="fm-notice" role="status" hidden></p>
+      <div id="fm-now" aria-live="polite">考える時、つくる時の音</div>
+      <div id="fm-progress" aria-hidden="true"><span></span></div>
+      <div class="fm-scene"><div id="fm-section"></div><div id="fm-next"></div><div id="fm-resume" hidden></div></div>
+    </section>
+
+    <section class="fm-tune" aria-label="音の選び方">
+      <div class="fm-energy-row">
+        <span id="fm-energy-label" class="fm-label">エナジー</span>
+        <div id="fm-energy" role="group" aria-labelledby="fm-energy-label">
+          <button type="button" data-energy="low" aria-pressed="false">静か</button>
+          <button type="button" data-energy="mid" aria-pressed="true">ふつう</button>
+          <button type="button" data-energy="high" aria-pressed="false">にぎやか</button>
+        </div>
+      </div>
+
+      <div id="fm-genre" role="group" aria-label="ジャンル">
+        <button type="button" data-genre="any" aria-pressed="true">おまかせ</button>
+        <button type="button" data-genre="ambient" aria-pressed="false">ambient</button>
+        <button type="button" data-genre="techno" aria-pressed="false">techno</button>
+        <button type="button" data-genre="lofi" aria-pressed="false">lofi</button>
+        <button type="button" data-genre="jazz" aria-pressed="false">jazz</button>
+        <button type="button" data-genre="funk" aria-pressed="false">funk</button>
+        <button type="button" data-genre="piano" aria-pressed="false">piano</button>
+      </div>
+
+      <div class="fm-sets">
+        <p class="fm-label">30分セット <span id="fm-dj-status" aria-live="off">押すと、順に流れます</span></p>
+        <div id="fm-dj-set" role="group" aria-label="30分セット">
+          <button type="button" data-djset="focus-30" aria-pressed="false">集中<small>piano → ambient</small></button>
+          <button type="button" data-djset="drive-30" aria-pressed="false">上げる<small>lofi → techno</small></button>
+          <button type="button" data-djset="night-30" aria-pressed="false">夜<small>jazz → ambient</small></button>
+        </div>
+      </div>
+    </section>
+
+    <details id="fm-more">
+      <summary>その他<span>SYNC・マイク・記録・使い方</span></summary>
+
+      <div class="fm-rows">
+        <section class="fm-row" id="fm-review">
+          <div><h2>いまの音を次へ渡す</h2><p>音は送りません。設定の値だけを渡します。</p></div>
+          <button id="fm_sync" type="button">SYNC</button>
+          <div id="fm-sync-status" class="fm-row-note" role="status"></div>
+          <div id="fm-sync-next" class="sync-next" hidden>
+            <p><strong data-sync-title></strong><span data-sync-reason></span></p>
+            <a data-sync-open target="_blank" rel="noopener">開く</a>
+            <a data-sync-desk target="_blank" rel="noopener">Deskでくわしく</a>
+          </div>
+        </section>
+
+        <section class="fm-row" id="fm-audition">
+          <div><h2>ジャンルを巡る</h2><p>約40秒ごとに、別の音へ移ります。</p></div>
+          <button id="fm_shuffle" type="button" aria-pressed="false">巡る</button>
+          <span id="fm-shuffle-status" class="fm-row-note"></span>
+        </section>
+
+        <!-- engine.js の MicFollowState が label / bar / detail を書き、panel のクラスで状態を伝える。 -->
+        <div class="fm-row" id="mic_follow_panel">
+          <div><h2>マイクで太鼓が反応する</h2><p>歌や手拍子に合わせます。録音はしません。</p></div>
+          <button id="fm-mic-follow-enable" type="button">マイクを使う</button>
+          <button id="fm-mic-follow-disable" type="button" disabled>マイクを切る</button>
+          <div class="fm-mic-live">
+            <span class="mic-state"></span>
+            <div id="mic_follow_meter" aria-hidden="true"><div id="mic_follow_bar"></div></div>
+            <label class="fm-mic-amount">効き
+              <input type="range" id="fm-mic-follow-amount" min="0" max="100" value="50" />
+              <span id="fm-mic-follow-amount-readout">50%</span>
+            </label>
+          </div>
+          <span id="mic_follow_label" hidden>MIC off</span>
+          <p id="mic_follow_detail" hidden></p>
+        </div>
+
+        <!-- Magenta DrumsRNN。CDNの部品と学習済みデータは、初めて押した時だけ読む。 -->
+        <section class="fm-row" id="fm-ai-fill-group">
+          <div><h2>AIの太鼓を4小節はさむ</h2><p>初めて押す時だけ、約5MBを読み込みます。</p></div>
+          <button id="fm-ai-fill" type="button">はさむ</button>
+          <span id="fm-ai-fill-status" class="fm-row-note" role="status"></span>
+        </section>
+
+        <section class="fm-row" id="fm-focus-group">
+          <div><h2>40Hzのゆらぎ</h2><p>音全体を、気づかないほど細かく揺らします。</p></div>
+          <button id="fm-focus-mode" type="button" aria-pressed="false">使う</button>
+          <span id="fm-focus-status" class="fm-row-note"></span>
+        </section>
+
+        <!-- BL-028。?aiLight の指定はこれより優先される。 -->
+        <section class="fm-row" id="fm-runtime-group">
+          <div><h2>端末に合わせた軽さ</h2><p>音が途切れる時は「軽い」にします。</p></div>
+          <button id="fm-runtime-mode" type="button" aria-pressed="false">自動</button>
+          <span id="fm-runtime-status" class="fm-row-note"></span>
+        </section>
+
+        <section class="fm-row">
+          <div><h2>音の出口</h2><p>鳴らない時は、ここからつなぎ直せます。</p></div>
+          <button id="fm-route" type="button" data-route="off" aria-expanded="false" aria-controls="fm-route-panel">
+            <span class="fm-route-dot" aria-hidden="true"></span>
+            <span id="fm-route-status">停止中</span>
+          </button>
+          <aside id="fm-route-panel" hidden aria-label="音の出口の詳しい状態">
+            <dl class="fm-route-grid">
+              <dt>出口</dt><dd id="fm-route-diag-route">停止中</dd>
+              <dt>つなぎ</dt><dd id="fm-route-diag-bridge">-</dd>
+              <dt>直前の動き</dt><dd id="fm-route-diag-event">-</dd>
+              <dt>出力先</dt><dd id="fm-route-diag-output">-</dd>
+              <dt>音の状態</dt><dd id="fm-route-diag-context">-</dd>
+            </dl>
+            <div class="fm-route-actions">
+              <button id="fm-route-rearm" type="button">つなぎ直す</button>
+              <span id="fm-route-rearm-status" role="status"></span>
+              <button id="fm-route-close" type="button">閉じる</button>
+            </div>
+          </aside>
+        </section>
+
+        <section class="fm-row">
+          <div><h2 id="fm-trace-title">聴いた記録</h2><p>どのジャンルをどれだけ聴いたか。</p></div>
+          <button id="fm-trace-btn" type="button" aria-expanded="false" aria-controls="fm-trace-panel">見る</button>
+          <aside id="fm-trace-panel" hidden aria-labelledby="fm-trace-title">
+            <pre id="fm-trace-body">—</pre>
+            <details class="fm-trace-more"><summary>音作りの値</summary><pre id="fm-trace-detail">—</pre></details>
+            <button id="fm-trace-close" type="button">閉じる</button>
+          </aside>
+        </section>
+      </div>
+
+      <details class="fm-guide">
+        <summary>使い方</summary>
+        <ul>
+          <li>STARTを押すと鳴り続けます。止める所は、同じ丸いボタンだけです。</li>
+          <li>エナジーとジャンルは、鳴らしたまま替えられます。「おまかせ」は時間帯に合わせて移ります。</li>
+          <li>30分セットは、止まっている時に押せばそのまま始まります。もう一度押すと、音はそのままでセットだけ外れます。</li>
+          <li>90分流し続けると、30分かけて音が小さくなります。ジャンルかエナジーを押すと、元の大きさへ戻ります。</li>
+          <li>電話などで音が途切れたら止まります。STARTでまた始まります。</li>
+          <li>音が出ないときは、iPhoneの消音スイッチを確かめてください。</li>
+        </ul>
+      </details>
+
+      <nav class="fm-links" aria-label="ほかのアプリ">
+        <a href="index.html">Core Rig<span>つまみとパッドで音を作る</span></a>
+        <a id="fm-band-room-link" href="band-room.html?from=fm">Band Room<span>歌と楽器の練習</span></a>
+        <a id="fm-drum-floor-link" href="https://quietbriony.github.io/drum-floor/?from=fm">Drum Floor<span>いまのテンポで太鼓を鳴らす</span></a>
+        <a href="https://music-stack.pages.dev/lyric-lab.html?tool=hazama-fm#listen-notes" target="_blank" rel="noopener noreferrer">試聴メモ ↗<span>聴いて気づいた事を書く</span></a>
+        <a href="docs/music-stack-human-review-queue.html">比較の記録<span>聴き比べの一覧</span></a>
+        <a href="https://quietbriony.github.io/openclaw/" target="_blank" rel="noopener">Desk ↗<span>制作の予定と判断</span></a>
+      </nav>
+    </details>
+  </main>
 
   <!--
     Engine DOM shim.
@@ -298,13 +304,10 @@
       const button = document.querySelector("[data-share-link]");
       const status = document.querySelector("[data-share-link-status]");
       if (!button) return;
-      const label = button.textContent;
-      const showUrl = (url) => {
-        button.title = url;
-        if (status) {
-          status.hidden = false;
-          status.textContent = url;
-        }
+      const say = (text) => {
+        if (!status) return;
+        status.hidden = !text;
+        status.textContent = text;
       };
       const copyUrl = async (url) => {
         if (navigator.clipboard?.writeText) {
@@ -315,19 +318,15 @@
       };
       button.addEventListener("click", async () => {
         const url = window.location.href;
-        showUrl(url);
         try {
           if (navigator.share) await navigator.share({ title: document.title || "Hazama FM", url });
-          else if (!(await copyUrl(url))) window.prompt("Copy URL", url);
-          button.textContent = "copied";
+          else if (await copyUrl(url)) say("このページのURLをコピーしました");
+          else window.prompt("このページのURL", url);
         } catch (error) {
-          if (error?.name !== "AbortError") window.prompt("Copy URL", url);
+          if (error?.name !== "AbortError") window.prompt("このページのURL", url);
         }
         window.clearTimeout(button._shareLinkTimer);
-        button._shareLinkTimer = window.setTimeout(() => {
-          button.textContent = label;
-          if (status) status.hidden = true;
-        }, 4200);
+        button._shareLinkTimer = window.setTimeout(() => say(""), 4200);
       });
     })();
   </script>

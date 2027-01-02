@@ -150,6 +150,15 @@ node scripts/check-band-room-logic.mjs
 node scripts/check-fm-route-badge.mjs
 ```
 
+Hazama FM・Music Core Rig・SYNC・PWAを触った時は、次も通す。
+
+```bash
+node scripts/check-fm-playback.mjs
+node scripts/check-core-rig.mjs
+node scripts/check-sync-handoff.mjs
+node scripts/check-sw-update.mjs
+```
+
 通常経路では `0 BAD, 0 WARN` の状態でのみ commit する。BAD があれば commit せず原因解決。下記限定経路に該当しなければ、この条件は変わらない。
 
 これが claude code / codex どちらでも回るので、**両 agent が同じ整合性ゲートを共有**できる。
