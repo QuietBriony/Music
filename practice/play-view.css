@@ -141,6 +141,7 @@ body[data-view=tuner] .session-heading{position:static}
  body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-load-area{order:22;padding:8px 0 0}
  body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-source-links{order:23}
 }
+@media(max-width:374px){body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-target-row .sing-next{grid-template-columns:minmax(0,1fr) 60px;grid-template-areas:'label label' 'name diagram' 'count count'}}
 
 /* Readable floor: on a music stand nothing in daily use is smaller than 12px,
    and anything pressed is at least 44px high. Larger sizes stay as they are. */
