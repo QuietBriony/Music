@@ -7,7 +7,7 @@ import { webcrypto } from "node:crypto";
 
 const html = readFileSync("lyric-lab.html", "utf8");
 const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
-const scripts = [...html.matchAll(/<script src="([^"?]+)[^"]*"><\/script>/g)].map(m => m[1]);
+export const scripts = [...html.matchAll(/<script src="([^"?]+)[^"]*"><\/script>/g)].map(m => m[1]);
 const source = scripts.map(name => readFileSync(name, "utf8")).join("\n");
 
 class Element {

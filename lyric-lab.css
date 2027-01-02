@@ -116,6 +116,15 @@ input[type="checkbox"] { width: 22px; min-height: 22px; flex: none; margin: 1px 
 .ll-page::after { content: attr(data-text) "\A"; visibility: hidden; padding-inline: 4px; }
 .ll-page > textarea { width: 100%; background: transparent; border-radius: 0; resize: none; overflow: hidden; caret-color: var(--green); }
 .ll-page > textarea:focus-visible { outline: none; }
+/* 始まるまで、欄の上に重ねる。すぐ始まるときは何も出さない */
+.ll-loading { grid-area: 1 / 1; z-index: 1; color: var(--muted); font-size: .9375rem; line-height: 1.75; }
+.ll-loading p { visibility: hidden; background: var(--panel); animation: ll-appear 0s .8s forwards; }
+.ll-loading p:first-child { min-height: 2.6rem; padding-top: .35rem; }
+.ll-loading p + p { animation-delay: 9s; }
+.ll-loading[data-failed] { background: var(--panel); }
+.ll-loading[data-failed] p { visibility: visible; animation: none; }
+.ll-loading button { margin-top: 12px; }
+@keyframes ll-appear { to { visibility: visible; } }
 [data-view="shelf"] .ll-page { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); cursor: text; }
 [data-view="shelf"] .ll-page:focus-within { box-shadow: inset 0 0 0 2px #6a8358; }
 /* 書く画面へは広がり、一覧へ戻るときはすぐ畳む（一覧の位置をずらさない） */

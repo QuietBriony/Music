@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { harness } from "./lib/lyric-lab-harness.mjs";
+import { harness, scripts } from "./lib/lyric-lab-harness.mjs";
 
 const html = readFileSync("lyric-lab.html", "utf8");
 const css = readFileSync("lyric-lab.css", "utf8");
@@ -701,6 +701,23 @@ const on = (t, id) => { t.elements[id].onclick(); return settle(); };
   assert.deepEqual(shown(many, "ll-start", "ll-search"), ["ll-search"], "Searching appears once there is something to search");
 }
 
+// 始まる前に打てる欄を見せない。打てても残らないため。部品が届かなければ、そう伝える。
+{
+  const field = /<textarea id="ll-view-final"[^>]*\sreadonly>/;
+  assert.match(html, field, "The page must not take words before it can keep them");
+  const t = tab(new Map());
+  assert.equal(t.elements["ll-view-final"].readOnly, false);
+  assert.equal(t.elements["ll-app"].dataset.ready, "1");
+  assert.equal(t.elements["ll-loading"].hidden, true);
+  const last = html.lastIndexOf("<script>");
+  assert.ok(last > html.lastIndexOf("<script src="), "The note about missing files comes after every file");
+  assert.match(html.slice(last), /dataset\.ready !== "1"[\s\S]*開き直してください/);
+}
+
+// iPhoneの消音スイッチに従う。消音中に鳴らす指定は、どの部品にも入れない（2027-01-02 本人の決定）。
+for (const name of scripts) assert.doesNotMatch(readFileSync(name, "utf8"), /audioSession/, name);
+assert.match(html, /音が出ないときは、iPhoneの消音スイッチを確かめてください/);
+
 // 一覧で打ち始めた欄に、そのまま書き続けられる。欄の値には触らない（変換中の文字を切らない）。
 {
   const storage = device([poem("a", "あ")]), t = tab(storage), field = t.elements["ll-view-final"];
@@ -742,6 +759,21 @@ const on = (t, id) => { t.elements[id].onclick(); return settle(); };
   t.context.window.confirm = () => true; await on(t, "ll-cancel-edit");
   assert.equal(t.elements["ll-poem"].textContent, "はじめ");
   assert.equal(entries(storage)[0].note, "途中のひとこと");
+}
+
+// 前の版で「原文」として読めた言葉は、記録の形が古くても「前の形」で読める。
+{
+  const at = day(1), old = (id, result) => ({ id, title: id, seed: "", settings: {}, createdAt: at, updatedAt: at, result });
+  const t = tab(device([old("a", { draft: "最初の下書き", final: "仕上げ" }), old("b", { draft: "三の下書き", final: "三のいま", revisions: [{ text: "三の途中", createdAt: at }] }),
+    old("c", { final: "いま", revisions: [{ text: "途中", createdAt: at }] }), old("d", { draft: "同じ", final: "同じ" })]));
+  const forms = id => { t.open(id); return t.elements["ll-history-list"].children.map(el => el.words); };
+  assert.match(forms("a").join("|"), /^いちばん最初の形.*最初の下書き$/);
+  const [middle, first] = forms("b");
+  assert.match(middle, /三の途中/); assert.doesNotMatch(middle, /いちばん最初/);
+  assert.match(first, /いちばん最初の形.*三の下書き/);
+  assert.doesNotMatch(forms("c").join("|"), /いちばん最初/, "A form between two others is not called the first one");
+  assert.equal(t.elements["ll-history-label"].textContent, "1つ残っています");
+  forms("d"); assert.equal(t.elements["ll-history-label"].textContent, "まだありません");
 }
 
 // 歌う・その他 → 詩 → 一覧 → 前のページ。ボタンでも端末の戻る操作でも、一段ずつ。

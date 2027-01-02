@@ -1954,10 +1954,12 @@ function renderWork() {
 }
 // 前の形：新しい順。いちばん下が、最初に書いた形。
 function renderHistory(item) {
-  const body = NB.body(item), original = item.result?.original;
+  const body = NB.body(item);
+  // 一度も直していない古い詩には original の記録がない。そのときは、残っている下書きが最初の形。
+  const original = item.result?.original ?? { text: item.result?.draft, createdAt: item.createdAt };
   const forms = (item.result?.revisions || []).map(v => ({ text: v.text, label: dateLabel(v.createdAt) }));
-  if (original?.text && original.text !== body && !forms.some(form => form.text === original.text)) forms.unshift({ text: original.text, label: dateLabel(original.createdAt) });
-  if (forms.length) forms[0].label = ["いちばん最初の形", forms[0].label].filter(Boolean).join("　");
+  if (original.text && original.text !== body && !forms.some(form => form.text === original.text)) forms.unshift({ text: original.text, label: dateLabel(original.createdAt) });
+  if (forms[0]?.text === original.text && forms.length) forms[0].label = ["いちばん最初の形", forms[0].label].filter(Boolean).join("　");
   const list = $("ll-history-list"); list.replaceChildren();
   $("ll-history-label").textContent = forms.length ? `${forms.length}つ残っています` : "まだありません";
   if (!forms.length) list.append(node("p", "まだ直していません。「直す」で書きかえると、前の形がここに並びます。", "ll-help"));
@@ -2705,7 +2707,22 @@ function openFromAddress() {
   if (!history.state?.depth) history.replaceState({ depth: 0, view: "shelf" }, "", "#shelf");
   loadDraftFromLibrary(id, view);
 }
+// 書く欄を開ける。ここまで来れば、打った言葉は残る。
+function ready() {
+  const field = $("ll-view-final");
+  $("ll-app").dataset.ready = "1";
+  $("ll-loading").hidden = true;
+  field.readOnly = false;
+  // 待つ間に欄を押していたら、もう一度押したときにキーボードが出るようにする。
+  if (document.activeElement === field && window.matchMedia?.("(pointer: coarse)").matches) field.blur();
+}
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-restoreNotebook(); bindNotebook(); renderLibrary(); openFromAddress();
+// 届いていない部品があれば、ここで止まる（画面の最後の script が、そう伝える）。
+void [DraftStore, flowLines, Singing];
+const early = $("ll-view-final").value;
+restoreNotebook(); bindNotebook(); ready(); renderLibrary();
+// 始まる前に欄へ入っていた文字も、1篇として残す。
+if (early.trim()) { showView("shelf"); onType({ target: $("ll-view-final") }); }
+else openFromAddress();
 if (syncTokenValue()) void cloudPull();
 if ("serviceWorker" in navigator) window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
