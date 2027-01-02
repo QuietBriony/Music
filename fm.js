@@ -721,52 +721,15 @@
     if (slider) dispatchInput(slider);
   }
 
-  // engine.js の切替は「前の層を約5秒後に止める」予約を時計に残す。ページを開いた
-  // 時や前回の再生の予約が残ると、次に選んだ層まで止まる。FMでは予約を自分で持ち、
-  // 次の切替で必ず片づける。無音の間の切替は、その場で終わらせる。
-  const pendingLayerStops = [];
-  function ownModeLayerStops() {
-    const original = window.crossfadeOutOtherModes;
-    if (typeof original !== "function" || typeof MODE_LAYERS === "undefined") return;
-    window.crossfadeOutOtherModes = (keepMode, transitionSec) => {
-      pendingLayerStops.splice(0).forEach(({ id, mode }) => {
-        try { Tone.Transport.clear(id); } catch (e) {}
-        if (mode !== keepMode) { try { MODE_LAYERS[mode].stop(); } catch (e) {} }
-      });
-      if (!(transitionSec > 0) || typeof isPlaying === "undefined" || !isPlaying) {
-        original(keepMode, 0);
-        return;
-      }
-      Object.entries(MODE_LAYERS).forEach(([mode, layer]) => {
-        if (mode === keepMode) return;
-        layer.samplers().forEach((sampler) => {
-          try { sampler?.volume?.rampTo(-60, transitionSec); } catch (e) {}
-        });
-        const id = Tone.Transport.scheduleOnce(() => {
-          try { layer.stop(); } catch (e) {}
-        }, `+${transitionSec + 0.3}`);
-        pendingLayerStops.push({ id, mode });
-      });
-    };
-  }
-
   // START の時、まだ音が出ていない間に、選んだジャンルの値とモードを決めておく。
   // つまみは applyGenreProfile が先に書いている。ここは engine の中の値を揃える。
   // これをしないと、静かな音を選んでも最初の十数秒は engine の初期値（lofi の拍）が鳴る。
   function prepareEngineMode(genre) {
     try {
-      if (typeof UCM_CUR === "undefined" || typeof UCM_TARGET === "undefined" || typeof EngineParams === "undefined") return;
-      if (typeof resolveMode !== "function" || typeof applyModeChangeHooks !== "function") return;
       const faders = genreFaders(genre);
       if (wantsAutoMix(genre)) faders.energy = ANY_START_ENERGY;
-      Object.entries(faders).forEach(([key, value]) => {
-        UCM_CUR[key] = value;
-        UCM_TARGET[key] = value;
-      });
       setEnergyFader(faders.energy);
-      EngineParams.mode = resolveMode();
-      if (typeof BarCounter !== "undefined") BarCounter.pendingMode = null;
-      applyModeChangeHooks(false, 0);
+      window.MusicEngineStart.settle(faders);
       const bpm = GENRE_PROFILES[genre].bpm;
       if (bpm && !isDjSetActive()) Tone.Transport.bpm.value = bpm;
     } catch (err) {
@@ -2323,7 +2286,7 @@
     }
     window.MusicPlaybackGuard?.watch({ context: audioContext, onInterrupted: onPlaybackInterrupted });
     window.MusicPlaybackGuard?.followMic(() => MicFollowState.enabled || MicFollowState.pending);
-    ownModeLayerStops();
+    window.MusicEngineStart.ownLayerStops();
 
     bindEnergyPill();
     bindGenrePill();

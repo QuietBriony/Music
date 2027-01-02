@@ -350,7 +350,7 @@ Run this when a PR touches `sw.js`, `fm.html`, or installed-app cache busting.
   `band-room.html`, and `sw.js`. Current repo markers include
   `engine.js?v=fm-121`, `fm.css?v=fm-56`, `fm.js?v=fm-73`,
   `audio/genre-flavor.js?v=fm-82`, `audio/ai-fills.js?v=fm-71`,
-  `style.css?v=fm-28`, `band-room.css?v=br-96`,
+  `style.css?v=fm-29`, `band-room.css?v=br-96`,
   `band-room.js?v=br-251`, `audio/audio-safety.js?v=br-68`,
   `manifest-band-room.webmanifest?v=br-icon-1`, and `hazama-fm-v418`.
 - For v395 Tabasco inventory retirement, update an existing installed PWA and confirm the

@@ -172,7 +172,7 @@
     };
 
     let destination = "chill";
-    let reason = "落ち着いた音なので、chillのピアノとベースに合う。";
+    let reason = "落ち着いた音。chillのピアノに合う。";
     let action = "chillを開いてSTART。太鼓は要る時だけ足す。";
 
     if (review.lowEndRisk > 0.72 || review.densityRisk > 0.78 || review.brightnessRisk > 0.8) {
@@ -185,15 +185,15 @@
       action = "VOIDかDRIFTで間を作り、もう一度SYNCする。";
     } else if (activePads.includes("void") || kits.spaceKit > 0.54 || scores.namima > Math.max(scores.chill, scores.drum_floor) + 0.05) {
       destination = "namima";
-      reason = "広がる静かな音なので、namimaの水の音に合う。";
+      reason = "静かに広がる音。namimaの水の音に合う。";
       action = "namimaを開いて画面を押す。勝手には鳴らない。";
     } else if (scores.drum_floor > 0.48 && density > 0.3 && pressure < 0.72 && parts.voidness < 0.58) {
       destination = "drum_floor";
-      reason = "拍がはっきりしているので、Drum Floorの太鼓に合う。";
+      reason = "拍がはっきりしている。Drum Floorの太鼓に合う。";
       action = "Drum Floorを開いて再生を押す。";
     } else if (scores.openclaw > 0.48 && review.referenceFit < 0.38) {
       destination = "openclaw";
-      reason = "方向がまだ定まっていないので、Deskで見比べる。";
+      reason = "方向がまだ定まっていない。Deskで見比べる。";
       action = "Deskを開き、次に進める案を選ぶ。";
     }
     if (fmCue && fmCue.confidence >= 0.46) {
