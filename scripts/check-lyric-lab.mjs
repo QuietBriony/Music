@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { harness } from "./lib/lyric-lab-harness.mjs";
 
 const html = readFileSync("lyric-lab.html", "utf8");
 const css = readFileSync("lyric-lab.css", "utf8");
@@ -49,4 +50,494 @@ assert.match(api, /X-Lyric-Lab-Token/i, "Cloud API should require the Lyric Lab 
 assert.match(api, /request\.method === "DELETE"/, "Cloud API should synchronize shelf deletion");
 assert.doesNotMatch(client, /LYRIC_LAB_TOKEN\s*=/, "Client must not contain a server sync token");
 
-console.log("Lyric Lab check passed");
+// ---- 書きかけを守る：動きの検査（試験の詩はダミー文だけ） ----
+const NOTEBOOK = "music-stack.lyric-lab.notebook.v2";
+const DRAFT = "music-stack.lyric-lab.draft.v1:";
+const BEFORE = "music-stack.lyric-lab.workspace-before-drafts.v1";
+const UNREADABLE = NOTEBOOK + ".unreadable";
+const quote = JSON.stringify;
+const day = n => `2027-01-0${n}T00:00:00.000Z`;
+const poem = (id, text, at = day(1)) => ({ id, title: "題" + id, seed: "", sourceUrl: "", createdAt: at, updatedAt: at,
+  settings: { form: "gesture", voice: "personal" }, result: { final: text, draft: text, status: "working", notes: [], original: { text, createdAt: at }, revisions: [] } });
+const notebook = (library, extra = {}) => JSON.stringify({ library, pending: {}, bases: Object.fromEntries(library.map(i => [i.id, i.updatedAt])), conflicts: {}, workspace: null, ...extra });
+const device = (library = [], extra) => new Map(library.length || extra ? [[NOTEBOOK, notebook(library, extra)]] : []);
+const stored = storage => JSON.parse(storage.get(NOTEBOOK));
+const entries = storage => [...storage].filter(([key]) => key.startsWith(DRAFT)).map(([key, raw]) => ({ key, ...JSON.parse(raw) }));
+function tab(storage, hash) {
+  const t = harness(storage, hash);
+  t.context.window.confirm = text => { throw new Error("確認を出さない: " + text); };
+  t.type = (id, value) => { t.elements[id].value = value; t.run("markDirty()"); };
+  t.open = id => t.run(`loadDraftFromLibrary(${quote(id)})`);
+  t.edit = (id, text) => { t.open(id); t.elements["ll-edit"].onclick(); t.type("ll-view-final", text); };
+  t.rows = () => t.elements["ll-library-main"].children.filter(el => el.className === "ll-resume");
+  t.hears = key => t.listeners.storage({ key });
+  return t;
+}
+const resumed = (storage, id, field = "ll-view-final") => { const t = tab(new Map(storage)); t.open(id); return t.elements[field].value; };
+async function backup(t) {
+  let text;
+  const Real = t.context.Blob;
+  t.context.Blob = class extends Real { constructor(parts, options) { super(parts, options); text = parts[0]; } };
+  t.run("exportLibraryJson()");
+  t.context.Blob = Real;
+  return text;
+}
+const restore = (t, text) => { t.context.backupFile = { text: async () => text }; return t.run("importLibraryJson(backupFile)"); };
+function fullStorage(t, allow = () => false) {
+  const real = t.context.localStorage.setItem;
+  t.context.localStorage.setItem = (key, value) => { if (!allow(key, value)) throw new Error("quota"); real(key, value); };
+  return () => { t.context.localStorage.setItem = real; };
+}
+
+// LL-01：いくつ書きかけても、別の詩を開いても、新しく書き始めても、聞かれず、消えない。
+{
+  const storage = device([poem("a", "あ"), poem("b", "い"), poem("c", "う")]);
+  const t = tab(storage);
+  t.edit("a", "あ\n途中の一");
+  t.edit("b", "い\n途中の二");
+  t.run("startNewDraft()");
+  t.type("ll-view-final", "途中の三\nつづき");
+  t.open("c");
+  t.type("ll-note", "途中の四");
+  t.run("openShelf()");
+  assert.equal(t.rows().length, 4, "Every draft should be offered on the shelf");
+  assert.match(t.rows().map(el => el.textContent).join("\n"), /「途中の三」の書きかけを続ける/, "An untitled draft is named by its first line");
+  assert.match(t.rows().at(-1).children[0].textContent, /途中の一|あ/);
+  assert.equal(stored(storage).library.length, 3, "A draft is not a saved poem");
+  assert.equal(entries(storage).length, 4);
+  for (const [id, text] of [["a", "あ\n途中の一"], ["b", "い\n途中の二"]]) assert.equal(resumed(storage, id), text);
+  assert.equal(resumed(storage, "c", "ll-note"), "途中の四");
+  const cards = t.elements["ll-library-main"].children.filter(el => el.className === "ll-card");
+  assert.equal(cards.filter(el => /書きかけあり/.test(el.children.at(-1).textContent)).length, 3);
+  // The row opens exactly that draft, including one that was never saved.
+  t.rows().find(el => /途中の三/.test(el.textContent)).onclick();
+  assert.equal(t.elements["ll-view-final"].value, "途中の三\nつづき");
+  assert.equal(t.run("state.editing"), true);
+  const unsavedId = t.run("state.working.id");
+  assert.equal(tab(new Map(storage), "#work=" + unsavedId).elements["ll-view-final"].value, "途中の三\nつづき", "Reloading the page continues the same draft");
+  await t.run("saveFinal()");
+  assert.equal(entries(storage).length, 3, "Saving one poem finishes only its own draft");
+  assert.equal(stored(storage).library.find(i => i.id === unsavedId).result.final, "途中の三\nつづき");
+  // 打って元に戻しただけなら、書きかけとして残さない。
+  t.edit("c", "う");
+  t.type("ll-note", "");
+  t.run("openShelf()");
+  assert.deepEqual(entries(storage).map(d => d.item.id).sort(), ["a", "b"]);
+}
+
+// 捨てる道は1つ。聞いてから、その書きかけだけを捨てる。
+{
+  const storage = device([poem("a", "あ"), poem("b", "い")]);
+  const t = tab(storage);
+  t.edit("a", "残す書きかけ");
+  t.open("b");
+  assert.equal(t.elements["ll-discard-draft"].hidden, true);
+  t.type("ll-note", "捨てる書きかけ");
+  assert.equal(t.elements["ll-discard-draft"].hidden, false);
+  let asked = 0;
+  t.context.window.confirm = () => { asked += 1; return false; };
+  t.elements["ll-discard-draft"].onclick();
+  assert.equal(entries(storage).length, 2, "Answering no keeps the draft");
+  t.context.window.confirm = () => { asked += 1; return true; };
+  t.elements["ll-discard-draft"].onclick();
+  assert.equal(asked, 2);
+  assert.equal(t.elements["ll-note"].value, "");
+  assert.deepEqual(entries(storage).map(d => d.text), ["残す書きかけ"]);
+}
+
+// 今ある書きかけ1件（v485の workspace）の引き継ぎ。移す前の写しを残し、保存済みの棚は変えない。
+{
+  const a = poem("a", "あ"), b = poem("b", "い");
+  const workspace = { item: a, editing: true, dirty: true, title: "題a", readingDirty: false, flowEdits: {}, flowAt: null, text: "v485で書いた途中", note: "送っていない一言", noteLine: "", sound: "", listeningKind: "note", audio: "", seed: "", settings: a.settings, singingDraft: null };
+  const storage = device([{ ...a, updatedAt: day(3), result: { ...a.result, final: "別の端末の版" } }, b], { bases: { a: day(1), b: day(1) }, workspace });
+  const original = storage.get(NOTEBOOK);
+  const t = tab(storage);
+  assert.equal(t.rows().length, 1);
+  assert.match(t.rows()[0].textContent, /題a/);
+  assert.equal(JSON.parse(storage.get(BEFORE)).source, quote(workspace), "The moved draft also stays as an exact copy");
+  assert.equal(storage.get(NOTEBOOK), original, "Opening the page rewrites nothing that is already saved");
+  const [moved] = entries(storage);
+  assert.equal(moved.key, DRAFT + "a");
+  assert.deepEqual([moved.openedAt, moved.base], [day(1), day(1)], "The draft remembers which version it started from");
+  assert.equal(entries((tab(storage), storage)).length, 1, "A second visit must not duplicate it");
+  t.open("b"); t.type("ll-note", "ひとこと");
+  await t.run("addNote({preventDefault(){}})");
+  assert.equal(stored(storage).workspace, null);
+  t.run("resumeWorkspace()");
+  assert.equal(t.elements["ll-view-final"].value, "v485で書いた途中");
+  assert.equal(t.elements["ll-note"].value, "送っていない一言");
+  t.context.window.confirm = () => true;
+  t.elements["ll-cancel-edit"].onclick();
+  t.elements["ll-discard-draft"].onclick();
+  assert.equal(tab(storage).rows().length, 0, "A discarded draft must not come back from the old place");
+  // 前の版へ戻し、そこで別の書きかけを作り、また新しい版へ来たとき。両方残る。
+  const back = device([a, b], { workspace });
+  tab(back).edit("a", "新しい版での続き");
+  const rolled = stored(back); rolled.workspace = { ...workspace, text: "戻した版での続き" };
+  back.set(NOTEBOOK, quote(rolled));
+  assert.equal(tab(back).rows().length, 2);
+  assert.deepEqual(entries(back).map(d => d.text).sort(), ["戻した版での続き", "新しい版での続き"].sort());
+  // さらに古い v1 の保存。
+  const old = new Map([["music-stack.lyric-lab.v1", quote({ title: "", seed: "むかしの一行" })], ["music-stack.lyric-lab.library.v1", quote([b])]]);
+  assert.equal(tab(old).rows().length, 1);
+  assert.equal(tab(old).rows().length, 1, "Older data is moved once");
+  const legacy = tab(old);
+  legacy.run("resumeWorkspace()");
+  assert.equal(legacy.elements["ll-view-final"].value, "むかしの一行");
+  legacy.run("openShelf()");
+  assert.equal(legacy.rows().length, 1, "Reading an old unsaved draft must not remove it");
+}
+
+// 前の版（v485）へ戻しても読めるよう、保存済みの形は変えない。
+{
+  const storage = device([poem("a", "あ")]);
+  const t = tab(storage);
+  t.edit("a", "新しい本文");
+  await t.run("saveFinal()");
+  t.edit("a", "まだ途中");
+  const saved = stored(storage);
+  assert.deepEqual(Object.keys(saved), ["library", "pending", "bases", "conflicts", "workspace"]);
+  assert.equal(saved.workspace, null);
+  assert.equal(saved.library[0].result.final, "新しい本文");
+  assert.equal(saved.library[0].result.revisions[0].text, "あ");
+  assert.equal("openedAt" in saved.library[0], false);
+}
+
+// 別の端末の更新と同期。書きかけは何件でも元の版の時刻を守り、黙って上書きしない。
+{
+  const storage = device([poem("a", "あ"), poem("b", "い"), poem("c", "う")]);
+  const t = tab(storage);
+  t.edit("a", "こちらのa");
+  t.edit("b", "こちらのb");
+  t.run("openShelf()");
+  const cloud = new Map(["a", "b", "c"].map(id => [id, poem(id, "よその" + id, day(5))]));
+  const sent = [];
+  t.context.fetch = async (_url, init) => {
+    if (init.method !== "POST") return { ok: true, json: async () => ({ drafts: [...cloud.values()].map(i => JSON.parse(quote(i))) }) };
+    const [draft] = JSON.parse(init.body).drafts;
+    sent.push([draft.id, draft.baseUpdatedAt]);
+    if (cloud.has(draft.id) && cloud.get(draft.id).updatedAt !== draft.baseUpdatedAt) return { ok: false, status: 409 };
+    cloud.set(draft.id, draft);
+    return { ok: true, status: 200 };
+  };
+  t.elements["ll-sync-token-main"].value = "fixture-token";
+  await t.run("cloudPull()");
+  assert.deepEqual(stored(storage).bases, { a: day(1), b: day(1), c: day(5) });
+  for (const id of ["a", "b"]) {
+    t.open(id);
+    assert.equal(t.elements["ll-view-final"].value, "こちらの" + id);
+    await t.run("saveFinal()");
+    assert.deepEqual(sent.at(-1), [id, day(1)], "The cloud must see the version this draft started from");
+    assert.equal(stored(storage).conflicts[id], true);
+    assert.equal(cloud.get(id).result.final, "よその" + id);
+    assert.match(t.elements["ll-conflict-text"].textContent, /別の端末/);
+    await t.elements["ll-conflict-fork"].onclick();
+    const library = stored(storage).library;
+    assert.equal(library.find(i => i.id === id).result.final, "よその" + id);
+    assert.ok(library.some(i => i.id !== id && i.result.final === "こちらの" + id), "Both versions remain");
+    assert.equal(stored(storage).conflicts[id], undefined);
+  }
+  assert.deepEqual(stored(storage).pending, {});
+  // ほかの画面や前の版が元の時刻を進めてしまっても、書きかけ自身の記録で気づく。
+  t.edit("c", "こちらのc");
+  t.run("openShelf()");
+  cloud.set("c", poem("c", "さらに新しいc", day(7)));
+  const moved = stored(storage);
+  moved.library = moved.library.map(i => i.id === "c" ? cloud.get("c") : i); moved.bases.c = day(7);
+  storage.set(NOTEBOOK, quote(moved));
+  t.open("c");
+  await t.run("saveFinal()");
+  assert.deepEqual(sent.at(-1), ["c", day(5)]);
+  assert.equal(cloud.get("c").result.final, "さらに新しいc");
+  // 捨てたあとは、読んだ新しい版が元になる。偽の競合を出さない。
+  const d = device([poem("a", "あ")]), u = tab(d);
+  u.edit("a", "捨てる"); u.run("openShelf()");
+  u.context.fetch = async () => ({ ok: true, json: async () => ({ drafts: [poem("a", "新しいa", day(5))] }) });
+  u.elements["ll-sync-token-main"].value = "fixture-token";
+  await u.run("cloudPull()");
+  u.open("a"); u.context.window.confirm = () => true;
+  u.elements["ll-cancel-edit"].onclick();
+  u.run("openShelf()");
+  let base;
+  u.context.fetch = async (_url, init) => { base = JSON.parse(init.body).drafts[0].baseUpdatedAt; return { ok: true, status: 200 }; };
+  u.edit("a", "新しいaの続き");
+  await u.run("saveFinal()");
+  assert.equal(base, day(5));
+}
+
+// LL-02：詩を書いている画面と、試聴メモを残す画面。互いの邪魔をしない。
+{
+  const storage = device([poem("a", "あ"), poem("b", "い")]);
+  const write = tab(storage), memo = harness(storage, "#listen-notes", "?tool=hazama-fm");
+  memo.context.window.confirm = () => { throw new Error("The memo must not ask about a poem"); };
+  write.run("startNewDraft()");
+  write.type("ll-view-final", "途中の行");
+  memo.run("openListeningNote()");
+  memo.elements["ll-note"].value = "低音がいい";
+  await memo.run("addNote({preventDefault(){}})");
+  write.hears(NOTEBOOK);
+  write.type("ll-view-final", "途中の行\nその続き");
+  await write.run("saveFinal()");
+  assert.match(write.elements["ll-status"].textContent, /残しました/);
+  const texts = quote(stored(storage).library);
+  for (const text of ["低音がいい", "途中の行\nその続き"]) assert.ok(texts.includes(quote(text).slice(1, -1)), text);
+  // 別々の詩の保存は、どちらの順でも両方残る。知らせが届く前でも。
+  const x = tab(storage), y = tab(storage);
+  x.edit("a", "xのa"); y.edit("b", "yのb");
+  await x.run("saveFinal()");
+  await y.run("saveFinal()");
+  assert.deepEqual(["a", "b"].map(id => stored(storage).library.find(i => i.id === id).result.final), ["xのa", "yのb"]);
+  assert.equal(entries(storage).length, 0);
+}
+
+// 同じ詩を2つの画面で書いたとき。書きかけも保存も、片方がもう片方を消さない。
+{
+  const storage = device([poem("a", "あ")]);
+  const x = tab(storage), y = tab(storage);
+  x.edit("a", "xの途中");
+  y.open("a");
+  assert.equal(y.elements["ll-view-final"].value, "xの途中", "The second page continues the stored draft");
+  y.type("ll-view-final", "yの途中");
+  x.type("ll-view-final", "xの途中、続き");
+  assert.match(x.elements["ll-status"].textContent, /別の書きかけとして/);
+  assert.deepEqual(entries(storage).map(d => d.text).sort(), ["xの途中、続き", "yの途中"]);
+  assert.equal(tab(storage).rows().length, 2);
+  await y.run("saveFinal()");
+  await x.run("saveFinal()");
+  assert.equal(stored(storage).library.find(i => i.id === "a").result.final, "yの途中", "The later page must not overwrite silently");
+  assert.match(x.elements["ll-saved-state"].textContent, /別の画面/);
+  assert.equal(x.elements["ll-conflict"].hidden, false);
+  assert.equal(x.elements["ll-view-final"].value, "xの途中、続き");
+  await x.elements["ll-conflict-fork"].onclick();
+  assert.deepEqual(stored(storage).library.map(i => i.result.final).sort(), ["xの途中、続き", "yの途中"]);
+  assert.equal(x.run("NB.body(state.working)"), "xの途中、続き");
+  assert.equal(entries(storage).length, 0);
+  assert.equal(x.elements["ll-conflict"].hidden, true);
+  // 読んでいるだけの画面は新しい版に替わり、そのまま一言を足せる。
+  const reading = tab(storage), other = tab(storage);
+  reading.open("a");
+  other.edit("a", "三つ目の版");
+  await other.run("saveFinal()");
+  reading.hears(NOTEBOOK);
+  assert.equal(reading.elements["ll-poem"].textContent, "三つ目の版");
+  reading.type("ll-note", "一言");
+  await reading.run("addNote({preventDefault(){}})");
+  const both = stored(storage).library.find(i => i.id === "a");
+  assert.equal(both.result.final, "三つ目の版");
+  assert.equal(both.result.notes[0].text, "一言");
+  // 片方が捨てても、もう片方の書きかけは消えない。
+  const p = tab(storage), q = tab(storage);
+  p.edit("a", "pの途中"); q.open("a"); q.type("ll-view-final", "qの途中");
+  p.context.window.confirm = () => true;
+  p.elements["ll-cancel-edit"].onclick();
+  assert.deepEqual(entries(storage).map(d => d.text), ["qの途中"]);
+}
+
+// 同期の返事を待つあいだに、別の画面で保存したとき。
+{
+  const storage = device([poem("a", "あ"), poem("b", "い")]);
+  const x = tab(storage), y = tab(storage);
+  x.elements["ll-sync-token-main"].value = "fixture-token";
+  x.context.fetch = async () => {
+    y.edit("b", "待つ間に保存");
+    await y.run("saveFinal()");
+    y.edit("a", "待つ間の書きかけ");
+    return { ok: true, json: async () => ({ drafts: [poem("a", "よそのa", day(5)), poem("b", "よそのb", day(5))] }) };
+  };
+  await x.run("cloudPull()");
+  const after = stored(storage);
+  assert.equal(after.library.find(i => i.id === "b").result.final, "待つ間に保存");
+  assert.equal(after.pending.b, true);
+  assert.equal(after.library.find(i => i.id === "a").result.final, "よそのa");
+  assert.equal(after.bases.a, day(1), "A draft in the other page also keeps its base");
+  x.context.fetch = async (_url, init) => {
+    const [draft] = JSON.parse(init.body).drafts;
+    x.sent = draft.updatedAt;
+    y.open("b"); y.elements["ll-edit"].onclick(); y.type("ll-view-final", "送る間に保存");
+    await y.run("saveFinal()");
+    return { ok: true, status: 200 };
+  };
+  await x.run("cloudPush()");
+  assert.equal(stored(storage).library.find(i => i.id === "b").result.final, "送る間に保存");
+  assert.equal(stored(storage).pending.b, true, "The version written during the upload still has to be sent");
+  assert.equal(stored(storage).bases.b, x.sent, "and it follows the version the cloud has just accepted");
+}
+
+// バックアップ：書きかけを全部入れて、全部戻す。前のバックアップも読む。
+{
+  const t = tab(device([poem("a", "あ"), poem("b", "い")]));
+  t.edit("a", "aの途中");
+  t.open("b"); t.type("ll-note", "bの一言");
+  t.run("startNewDraft()"); t.type("ll-view-final", "名のない途中");
+  const text = await backup(t), data = JSON.parse(text);
+  assert.equal(data.version, 2);
+  assert.equal(data.drafts.length, 2);
+  assert.equal(data.workspaces.length, 3, "The open draft and the parked ones are all in the backup");
+  assert.equal(data.workspace.text, "名のない途中", "v485 still reads one draft from the same place");
+  assert.equal(data.workspace.dirty, true);
+  const fresh = tab(new Map());
+  await restore(fresh, text);
+  assert.match(fresh.elements["ll-status"].textContent, /2篇と書きかけ3件/);
+  assert.equal(fresh.rows().length, 3);
+  const again = tab(fresh.storage);
+  const saved = entries(fresh.storage);
+  assert.deepEqual(saved.map(d => d.text + "|" + d.note).sort(), ["aの途中|", "い|bの一言", "名のない途中|"].sort());
+  const copyOfA = stored(fresh.storage).library.find(i => i.title === "題a（読込）");
+  assert.equal(saved.find(d => d.text === "aの途中").item.id, copyOfA.id, "A draft stays with the poem it belongs to");
+  again.open(copyOfA.id);
+  await again.run("saveFinal()");
+  const finished = stored(fresh.storage).library.find(i => i.id === copyOfA.id);
+  assert.deepEqual([finished.result.final, finished.title], ["aの途中", "題a（読込）"]);
+  assert.equal(finished.result.revisions.at(-1).text, "あ");
+  // 今この端末にある詩と書きかけは、読み込みで変わらない。
+  const busy = tab(device([poem("a", "この端末のa")]));
+  busy.edit("a", "この端末の途中"); busy.run("openShelf()");
+  await restore(busy, text);
+  assert.equal(stored(busy.storage).library.find(i => i.id === "a").result.final, "この端末のa");
+  assert.equal(entries(busy.storage).find(d => d.item.id === "a").text, "この端末の途中");
+  assert.equal(busy.rows().length, 4);
+  // v485までの形：書きかけは workspace に1件だけ。
+  const a = poem("a", "あ");
+  const before = { format: "music-stack-lyric-lab-library", version: 2, drafts: [a], workspace: { item: a, editing: true, dirty: true, title: "題a", text: "前のバックアップの途中", note: "", settings: a.settings } };
+  const older = tab(new Map());
+  await restore(older, quote(before));
+  assert.equal(older.rows().length, 1);
+  older.run("resumeWorkspace()");
+  assert.equal(older.elements["ll-view-final"].value, "前のバックアップの途中");
+  await restore(older, quote([a]));
+  assert.equal(stored(older.storage).library.length, 2);
+  const broken = tab(new Map());
+  await restore(broken, quote({ drafts: [a], workspaces: [{ dirty: true, item: {} }, before.workspace] }));
+  assert.match(broken.elements["ll-status"].textContent, /書きかけ1件は読めませんでした/);
+  assert.equal(broken.rows().length, 1);
+}
+
+// 容量いっぱい：画面の言葉を失わず、知らせ、空いたら残す。
+{
+  const storage = device([poem("a", "あ"), poem("b", "い")]);
+  const t = tab(storage);
+  const before = storage.get(NOTEBOOK);
+  let free = fullStorage(t);
+  t.edit("a", "入らない途中");
+  assert.match(t.elements["ll-saved-state"].textContent, /保存に失敗/);
+  assert.match(t.elements["ll-status"].textContent, /バックアップ/);
+  let warned = 0;
+  t.listeners.beforeunload({ preventDefault() { warned += 1; } });
+  assert.equal(warned, 1, "Closing the page would lose these words, so the browser asks");
+  t.open("b");
+  t.run("openShelf()");
+  assert.equal(t.rows().length, 1, "The words stay within reach while this page is open");
+  assert.equal(JSON.parse(await backup(t)).workspaces[0].text, "入らない途中");
+  t.open("a");
+  assert.equal(t.elements["ll-view-final"].value, "入らない途中");
+  await t.run("saveFinal()");
+  assert.equal(storage.get(NOTEBOOK), before, "A failed save leaves the saved poems as they were");
+  assert.equal(t.run("NB.body(state.working)"), "入らない途中");
+  assert.equal(JSON.parse(await backup(t)).workspaces[0].text, "入らない途中");
+  free();
+  t.run("openShelf()");
+  assert.deepEqual(entries(storage).map(d => d.text), ["入らない途中"]);
+  const visit = tab(storage);
+  visit.open("a"); visit.run("openShelf()");
+  assert.equal(visit.rows().length, 1, "Looking at words that were never saved must not finish them");
+  t.open("a"); t.elements["ll-edit"].onclick();
+  await t.run("saveFinal()");
+  const saved = stored(storage).library.find(i => i.id === "a");
+  assert.equal(saved.result.final, "入らない途中");
+  assert.deepEqual(saved.result.revisions.map(r => r.text), ["あ"]);
+  assert.equal(entries(storage).length, 0);
+  t.listeners.beforeunload({ preventDefault() { throw new Error("Stored drafts need no warning"); } });
+  // 棚には入らず、書きかけだけ入るとき。言葉は書きかけとして残り、そう伝える。
+  const narrow = device([poem("a", "あ")]), n = tab(narrow), shelfBefore = narrow.get(NOTEBOOK);
+  n.edit("a", "棚に入らない版");
+  const widen = fullStorage(n, key => key.startsWith(DRAFT));
+  await n.run("saveFinal()");
+  assert.match(n.elements["ll-status"].textContent, /書きかけとして残しています/);
+  assert.match(n.elements["ll-saved-state"].textContent, /書きかけを端末に保持/);
+  assert.equal(narrow.get(NOTEBOOK), shelfBefore);
+  assert.equal(resumed(narrow, "a"), "棚に入らない版");
+  await restore(n, quote({ drafts: [poem("z", "入らない")] }));
+  assert.match(n.elements["ll-status"].textContent, /読み込めませんでした/);
+  assert.equal(narrow.get(NOTEBOOK), shelfBefore);
+  assert.equal(n.run("state.library.length"), 1);
+  widen();
+  n.open("a"); n.elements["ll-edit"].onclick(); await n.run("saveFinal()");
+  assert.deepEqual(stored(narrow).library.map(i => i.result.final), ["棚に入らない版"]);
+  // 書きかけの分を空ければ入るときは、保存できる。
+  t.edit("b", "ぎりぎりの版");
+  const size = () => [...storage].reduce((n, [key, value]) => n + key.length + value.length, 0);
+  const limit = size() + 60;
+  free = fullStorage(t, (key, value) => size() - (storage.get(key)?.length || 0) + value.length + (storage.has(key) ? 0 : key.length) <= limit);
+  await t.run("saveFinal()");
+  free();
+  assert.equal(stored(storage).library.find(i => i.id === "b").result.final, "ぎりぎりの版");
+  assert.equal(entries(storage).length, 0);
+  // 引き継ぎの途中で入らないとき：元の場所に残し、続きは書ける。
+  const a = poem("a", "あ"), workspace = { item: a, editing: true, dirty: true, title: "題a", text: "前の版の途中", note: "", settings: a.settings };
+  const tight = device([a], { workspace }), raw = tight.get(NOTEBOOK);
+  const probe = harness(new Map()); // the quota must already be in force while the page starts
+  const set = probe.context.localStorage.setItem;
+  Object.assign(probe.context.localStorage, { getItem: key => tight.get(key) ?? null, setItem() { throw new Error("quota"); }, removeItem: key => { tight.delete(key); } });
+  probe.run("restoreNotebook(); renderLibrary()");
+  assert.equal(probe.elements["ll-library-main"].children.filter(el => el.className === "ll-resume").length, 1);
+  assert.equal(tight.get(NOTEBOOK), raw);
+  probe.run("resumeWorkspace()");
+  assert.equal(probe.elements["ll-view-final"].value, "前の版の途中");
+  probe.elements["ll-view-final"].value = "前の版の途中、続き";
+  probe.context.localStorage.setItem = (key, value) => { tight.set(key, value); };
+  probe.run("markDirty()");
+  assert.deepEqual(entries(tight).map(d => d.text), ["前の版の途中、続き"]);
+  assert.equal(JSON.parse(tight.get(BEFORE)).source, quote(workspace));
+  assert.equal(stored(tight).workspace, null);
+  assert.equal(tab(tight).rows().length, 1);
+  assert.ok(set);
+}
+
+// 壊れた保存データ：画面は開き、読める物は読め、元のデータは別名で残る。
+{
+  const draftOf = (id, text) => quote({ item: poem(id, "あ"), openedAt: day(1), base: day(1), dirty: true, editing: true, title: "", text, note: "", settings: {}, flowEdits: {}, savedAt: day(2) });
+  for (const raw of ["{こわれた", "[]", quote({ library: "文字" })]) {
+    const storage = new Map([[NOTEBOOK, raw], [DRAFT + "a", draftOf("a", "無事な途中")], [DRAFT + "b", "{こわれた"]]);
+    const t = tab(storage);
+    assert.match(t.elements["ll-status"].textContent, /読み込め/);
+    assert.equal(storage.get(NOTEBOOK), raw, "Reading must not replace data it cannot understand");
+    assert.equal(t.rows().length, 1);
+    t.run("resumeWorkspace()");
+    await t.run("saveFinal()");
+    assert.equal(storage.get(UNREADABLE), raw);
+    assert.equal(stored(storage).library[0].result.final, "無事な途中");
+    assert.equal(storage.get(DRAFT + "b"), "{こわれた");
+    t.run("startNewDraft()"); t.run("state.working.id = 'b'");
+    t.type("ll-view-final", "同じ名前の新しい途中");
+    assert.equal(storage.get(DRAFT + "b"), "{こわれた", "An unreadable draft is never written over");
+    assert.equal(tab(storage).rows().length, 1);
+  }
+  const partly = JSON.parse(notebook([poem("a", "あ")])); partly.library.push(null, { title: "idがない" });
+  const storage = new Map([[NOTEBOOK, quote(partly)]]), t = tab(storage);
+  t.edit("a", "直した"); await t.run("saveFinal()");
+  assert.equal(stored(storage).library.length, 1);
+  assert.equal(storage.get(UNREADABLE), quote(partly));
+  // 読めない workspace も、置き場所ごとそのまま残す。
+  const odd = device([poem("a", "あ")], { workspace: { dirty: true, item: null, text: "読めない" } }), o = tab(odd);
+  o.edit("a", "直した"); await o.run("saveFinal()");
+  assert.equal(stored(odd).workspace.text, "読めない");
+}
+
+// LL-09：一文字ごとに書くのは、その1篇の書きかけだけ。
+{
+  const storage = device(Array.from({ length: 40 }, (_, i) => poem("p" + i, ("行" + i + "\n").repeat(20))));
+  const t = tab(storage);
+  t.open("p0"); t.elements["ll-edit"].onclick();
+  const touched = [];
+  const { getItem, setItem } = t.context.localStorage;
+  t.context.localStorage.getItem = key => { touched.push(key); return getItem(key); };
+  t.context.localStorage.setItem = (key, value) => { touched.push(key); setItem(key, value); };
+  for (const text of ["一", "一文", "一文字"]) {
+    t.type("ll-view-final", text);
+    assert.equal(JSON.parse(storage.get(DRAFT + "p0")).text, text, "Each keystroke is stored at once");
+  }
+  assert.deepEqual([...new Set(touched)], [DRAFT + "p0"]);
+  assert.ok(storage.get(DRAFT + "p0").length * 10 < storage.get(NOTEBOOK).length);
+}
+
+console.log("Lyric Lab check passed: many drafts, move from v485, versions, two pages, sync, backup, full and damaged storage");

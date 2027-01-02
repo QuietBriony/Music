@@ -1,41 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import vm from "node:vm";
-import { webcrypto } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { harness } from "./lib/lyric-lab-harness.mjs";
 
-const html = readFileSync("lyric-lab.html", "utf8");
-const client = readFileSync("lyric-lab.js", "utf8");
-const model = readFileSync("lyric-notebook-model.js", "utf8");
-const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
-class Element {
-  style = {setProperty() {}}; value = ""; textContent = ""; children = []; hidden = false; dataset = {}; parentElement = {};
-  append(...els) { this.children.push(...els); }
-  replaceChildren(...els) { this.children = els; }
-  addEventListener() {} focus() {} click() {} scrollIntoView() {} removeAttribute() {} setAttribute() {}
-}
-function harness(storage = new Map(), hash = "#shelf", search = "") {
-  const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
-  const route = elements["ll-listen-route"];
-  route.options = route.children;
-  route.append = (o) => {
-    Object.defineProperty(o,"selected",{set:() => {route.selectedOptions=[o];}});
-    route.options.push(o);
-    if (!route.selectedOptions) o.selected=true;
-  };
-  for (const [,url,path,tool,label] of html.matchAll(/<option value="([^"]+)" data-path="([^"]*)" data-tool="([^"]+)">([^<]+)/g)) {
-    route.append({value:url.replaceAll("&amp;","&"),dataset:{path,tool},textContent:label});
-  }
-  const localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) };
-  const listeners = {};
-  const context = vm.createContext({ console, crypto: webcrypto, Date, Intl, URL, URLSearchParams, Blob, setTimeout,
-    navigator: {}, localStorage, location: { hash, search }, history: { replaceState() {} },
-    window: { addEventListener(name,fn) { listeners[name]=fn; }, scrollTo() {}, confirm: () => true },
-    document: { getElementById: id => { assert.ok(elements[id], `missing #${id}`); return elements[id]; }, createElement: () => new Element(), querySelectorAll: () => [] }
-  });
-  vm.runInContext([model, readFileSync("lyric-flow.js","utf8"), readFileSync("lyric-flow-panel.js","utf8"), readFileSync("lyric-singing.js","utf8"), client].join("\n"), context);
-  return { elements, context, storage, listeners, run: code => vm.runInContext(code, context) };
-}
 // The same notebook is used from every app. Fresh links select a bookmark
 // without saving, opening a draft, or feeding device state into its URL.
 const memo = (search,storage) => harness(storage,"#listen-notes",search);
@@ -131,9 +98,10 @@ assert.equal(reopenedGarden.run("listeningReport()"),"");
 await reopenedGarden.run("markListeningCheck(state.working.result.notes[2].id)");
 assert.match(reopenedGarden.run("listeningReport()"),/返事は遠く/);
 const otherScene=memo("?listen=water&scene=soft_sleep",new Map(garden.storage));
-otherScene.context.window.confirm=()=>false;
+otherScene.context.window.confirm=()=>{throw Error("Another scene opens without asking about a draft");};
 otherScene.run("openListeningNote()");
-assert.equal(otherScene.run("state.resume.note"),"未送信の書きかけ");
+assert.match(otherScene.elements["ll-work-title"].textContent,/月あかり/);
+assert.equal(otherScene.run("DraftStore.list().rows[0].draft.note"),"未送信の書きかけ");
 const band=memo("?tool=band-room&band=tabasco&song=hey&mode=stems&t=59.3&cue=1&token=private&loopStart=7");
 band.run("openListeningNote()");
 assert.equal(band.elements["ll-listen-replay"].href,"https://music-stack.pages.dev/band-room.html?band=tabasco&song=hey&mode=stems&t=59.3&cue=1");
@@ -466,7 +434,7 @@ h.run("state.working.result.notes[0].text = 'changed on copy'");
 assert.equal(h.run(`state.library.find(i => i.id === ${JSON.stringify(id)}).result.notes[0].text`), "personal note", "no result aliases");
 set("ll-view-final", "unsaved revision"); h.run("state.editing = true; markDirty()");
 const reopened = harness(h.storage);
-assert.ok(reopened.run("state.resume"));
+assert.equal(reopened.run("DraftStore.list().rows.length"), 1);
 reopened.run("persist(); resumeWorkspace()");
 assert.equal(reopened.elements["ll-view-final"].value, "unsaved revision");
 // A cloud pull must preserve the base revision of an open dirty editor.

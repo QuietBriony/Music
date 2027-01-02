@@ -204,28 +204,23 @@ const Singing = (() => {
   function cancelDraft() {
     if (!state.working) return;
     draft = null; fill(state.working); message("");
-    const w = workspace();
-    // Do not discard another edit on the same page.
-    const item = state.working;
-    state.dirty = Boolean(w.note || w.noteLine || state.editing || Object.keys(state.flowEdits).length ||
-      w.sound !== (item.result?.soundNote || "") || w.audio !== (item.result?.audioUrl || "") ||
-      w.seed !== (item.seed || "") || Object.keys(w.settings).some(k => {
-        if (k === "title") return false;
-        const base = k === "sourceUrl" ? item.sourceUrl : (item.settings?.[k] ?? defaults[k]);
-        return String(w.settings[k] ?? "") !== String(base ?? "");
-      }));
-    persist(); renderSaved();
+    // Another edit on the same page stays in the draft.
+    markDirty();
   }
   async function saveLink(event) {
     event.preventDefault();
     if (!state.working || state.editing || state.busy) { message("同期が終わったら、もう一度押してください。"); return; }
     formChanged();
     try {
-      const next = add(state.working, draft);
+      const next = add(state.working, draft), entered = draft;
       draft = null;
       const saved = await commitItem(next, "今の歌詞に音源をつなぎました");
       if (state.working?.id !== next.id) return;
-      if (saved && !editing(next.id)) { $("ll-link-take").open = false; message("この歌詞にリンクを残しました。"); }
+      if (!saved && state.otherTab) {
+        draft = entered; fill(state.working); markDirty();
+        message("別の画面に新しい版があります。画面の上の「こちらを別案として残す」で、入力ごと残せます。");
+      }
+      else if (saved && !editing(next.id)) { $("ll-link-take").open = false; message("この歌詞にリンクを残しました。"); }
       else if (saved) message("リンクを残しました。次の入力は書きかけです。");
       else message("端末に保存できませんでした。画面を閉じずにバックアップを取ってください。");
     } catch (error) { message(error.message); }

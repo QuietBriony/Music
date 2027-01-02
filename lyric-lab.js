@@ -1345,11 +1345,16 @@ function buildAiHandoffPacket() {
 }
 
 const NOTEBOOK_KEY = "music-stack.lyric-lab.notebook.v2";
-let lastNotebook, otherDraft = null;
+const UNREADABLE_KEY = NOTEBOOK_KEY + ".unreadable";
+let lastNotebook;
 const NB = LyricNotebook;
 state.flowEdits = {};
 state.flowAt = null;
-Object.assign(state, { pending: {}, bases: {}, conflicts: {}, working: null, dirty: false, editing: false, busy: false, storageFailed: false });
+Object.assign(state, { pending: {}, bases: {}, conflicts: {}, working: null, dirty: false, editing: false, busy: false, storageFailed: false, otherTab: false,
+  // The open work: where its unfinished writing is stored, and which version it started from.
+  draft: null, clean: "", openedAt: null, base: null,
+  // v485's single draft while it cannot be moved, and a notebook that could not be read in full.
+  slot: null, slotKey: "", rescue: null });
 const fieldNames = { productionSource: "production-source", productionTarget: "production-target", gestureLine: "gesture-line" };
 const defaults = { productionSource: "notes", productionTarget: "ace-step", meter: "4/4", direction: "hitotobi", taste: "era-rap", dialect: "none", worldview: "gap", form: "full", voice: "collective", heat: "58", weird: "64" };
 const uid = () => `draft-${crypto.randomUUID()}`;
@@ -1359,96 +1364,145 @@ function nowFor(item) {
 function status(message) { $("ll-status").textContent = message; }
 function syncTokenValue() { return $("ll-sync-token-main").value.trim(); }
 function syncHeaders() { return { "Content-Type": "application/json", "X-Lyric-Lab-Token": syncTokenValue() }; }
+// 書きかけは DraftStore が作品ごとに持つ。ここでは開いている1篇の「いまの入力」をまとめる。
+function fields() {
+  return { title: $("ll-title").value, text: $("ll-view-final").value, note: $("ll-note").value, noteLine: $("ll-note-line").value,
+    sound: $("ll-sound-note").value, listeningKind: $("ll-listen-kind").value, audio: $("ll-audio-url").value, seed: $("ll-seed").value,
+    settings: controls(), flowEdits: state.flowEdits, singingDraft: Singing.editing(state.working.id) };
+}
+function cleanFields() { return JSON.stringify({ ...fields(), flowEdits: {}, singingDraft: null }); }
 function workspace() {
-  if (!state.working) return state.resume || null;
-  return { item: state.working, editing: state.editing, dirty: state.dirty, title: $("ll-title").value,
-    readingDirty: state.readingDirty, flowEdits: state.flowEdits, flowAt: state.flowAt, text: $("ll-view-final").value, note: $("ll-note").value, noteLine: $("ll-note-line").value, sound: $("ll-sound-note").value,
-    listeningKind: $("ll-listen-kind").value,
-    audio: $("ll-audio-url").value, seed: $("ll-seed").value, settings: controls(),
-    singingDraft: Singing.editing(state.working.id) };
+  return { item: state.working, openedAt: state.openedAt, base: state.base, dirty: true, editing: state.editing, flowAt: state.flowAt, ...fields() };
 }
-// Listen links may leave several tabs open. A hidden shelf can refresh,
-// but it must never replace a newer item, a draft or pending cloud edits.
-function staleNotebook() {
-  state.storageFailed = true;
-  state.otherTab = true;
-  status("別の画面で変更がありました。入力中の内容をコピーしてから、この画面を開き直してください。");
-  renderSaved();
-  return false;
+const versionOf = item => item?.updatedAt ?? null;
+function unsafe() { return state.storageFailed || DraftStore.unsaved > 0; }
+function storageWarning() { status("この端末に保存できませんでした。画面を閉じず、バックアップを取ってください。"); }
+const OTHER_TAB = "別の画面に、この作品の新しい版があります。「こちらを別案として残す」で両方残せます。";
+
+// Typing stores only this work's own entry; the notebook is not read or rewritten.
+function saveDraft() {
+  if (!state.working) return true;
+  state.dirty = JSON.stringify(fields()) !== state.clean;
+  if (!state.dirty) { dropDraft(); return true; }
+  const draft = workspace(), body = JSON.stringify(draft);
+  if (state.draft?.body === body && !state.draft.failed) return true;
+  const last = state.draft;
+  const written = DraftStore.put(draft, last);
+  state.draft = { ...written, body };
+  if (written.failed) { storageWarning(); return false; }
+  if (written.key !== (last?.key ?? DraftStore.PREFIX + state.working.id)) status("別の画面でも同じ作品を書いています。こちらは別の書きかけとして残しています。");
+  releaseSlot(last?.key);
+  return true;
 }
-function refreshNotebook() {
+function dropDraft() {
+  const last = state.draft;
+  state.draft = null;
+  DraftStore.drop(last);
+  releaseSlot(last?.key);
+}
+function draftFor(id) { return DraftStore.list().rows.find(row => row.draft.item.id === id); }
+
+// v485 and earlier kept one draft inside the notebook. Move it out, keeping a copy.
+function moveWorkspace() {
+  if (!DraftStore.valid(state.slot)) return;
+  const id = state.slot.item.id;
+  const moved = DraftStore.moveIn(JSON.stringify(state.slot),
+    { ...state.slot, dirty: true, openedAt: versionOf(state.slot.item), base: state.bases[id] ?? null }, state.slotKey);
+  state.slotKey = moved.key;
+  if (moved.moved) state.slot = null;
+}
+function releaseSlot(key) {
+  if (!state.slot || !key || key !== state.slotKey) return;
+  try { DraftStore.keepBefore(JSON.stringify(state.slot)); } catch { /* The newer draft is already stored. */ }
+  state.slot = null;
+  persist();
+}
+
+function readNotebook(raw) {
+  let saved = null, broken = false;
+  try { saved = JSON.parse(raw); } catch { broken = true; }
+  const table = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const rows = Array.isArray(saved?.library) ? saved.library : [];
+  const library = rows.filter(item => item && typeof item === "object" && typeof item.id === "string");
+  return { library, pending: table(saved?.pending), bases: table(saved?.bases), conflicts: table(saved?.conflicts),
+    slot: saved?.workspace?.dirty ? saved.workspace : null,
+    rescue: broken || !Array.isArray(saved?.library) || library.length !== rows.length ? raw : null };
+}
+// Another page may have saved since this one last looked. Take its notebook before changing ours.
+// Words this page could not store are kept as drafts, never only in the notebook's copy in memory.
+function syncNotebook() {
   try {
     const raw = localStorage.getItem(NOTEBOOK_KEY);
     if (raw === lastNotebook) return true;
-    if (!raw || state.busy || state.dirty || state.storageFailed) return false;
-    const saved = JSON.parse(raw);
-    if (!Array.isArray(saved?.library)) return false;
-    const id = state.working?.id;
-    const oldItem = state.library.find(i => i.id === id);
-    const nextItem = saved.library.find(i => i.id === id);
-    // Don't change an open work while someone is reading or editing it.
-    if (id && JSON.stringify(oldItem) !== JSON.stringify(nextItem)) return false;
-    state.library = saved.library;
-    state.pending = saved.pending || {};
-    state.bases = saved.bases || {};
-    state.conflicts = saved.conflicts || {};
-    const draft = saved.workspace?.dirty ? saved.workspace : null;
-    otherDraft = id ? draft : null;
-    if (!id) state.resume = draft;
     lastNotebook = raw;
-    renderLibrary();
+    if (raw === null) return true;
+    const saved = readNotebook(raw);
+    if (saved.rescue === null) Object.assign(state, saved);
+    else state.rescue = raw;
     return true;
   } catch { return false; }
 }
 function persist() {
   try {
-    if (localStorage.getItem(NOTEBOOK_KEY) !== lastNotebook || (otherDraft && state.dirty)) return staleNotebook();
-    const data = JSON.stringify({ library: state.library, pending: state.pending, bases: state.bases, conflicts: state.conflicts,
-      workspace: otherDraft || (state.working ? (state.dirty ? workspace() : null) : state.resume || null) });
+    syncNotebook();
+    if (state.rescue !== null) {
+      // 読めない部分があるデータは、書きかえる前に別名で残す。
+      const kept = localStorage.getItem(UNREADABLE_KEY);
+      if (kept !== state.rescue) localStorage.setItem(kept === null ? UNREADABLE_KEY : `${UNREADABLE_KEY}.${Date.now()}`, state.rescue);
+      state.rescue = null;
+    }
+    if (state.slot && state.draft?.key !== state.slotKey) moveWorkspace();
+    const data = JSON.stringify({ library: state.library, pending: state.pending, bases: state.bases, conflicts: state.conflicts, workspace: state.slot });
     if (data !== lastNotebook) localStorage.setItem(NOTEBOOK_KEY, data);
     lastNotebook = data;
-    state.otherTab = false;
     state.storageFailed = false;
+    DraftStore.retry(state.draft?.key, state.slotKey);
     return true;
   } catch (error) {
     state.storageFailed = true;
-    status("この端末に保存できませんでした。画面を閉じず、バックアップを取ってください。");
+    storageWarning();
     renderSaved();
     return false;
   }
 }
 function restoreNotebook() {
+  const unreadable = "端末の保存データを読み込めません。元のデータは消さずに残しています。バックアップからの読み込みを確認してください。";
   try {
     $("ll-sync-token-main").value = localStorage.getItem(SYNC_TOKEN_KEY) || "";
     const raw = localStorage.getItem(NOTEBOOK_KEY);
-    const saved = JSON.parse(raw || "null");
     lastNotebook = raw;
-    if (saved) {
-      state.library = Array.isArray(saved.library) ? saved.library : [];
-      state.pending = saved.pending || {};
-      state.bases = saved.bases || {};
-      state.conflicts = saved.conflicts || {};
-      state.resume = saved.workspace?.dirty ? saved.workspace : null;
+    if (raw !== null) {
+      Object.assign(state, readNotebook(raw));
+      if (state.rescue !== null) status(unreadable);
+      if (state.slot) moveWorkspace();
     } else {
-      state.library = JSON.parse(localStorage.getItem(LIBRARY_KEY) || "[]");
+      const legacy = JSON.parse(localStorage.getItem(LIBRARY_KEY) || "[]");
+      state.library = Array.isArray(legacy) ? legacy.filter(item => item && typeof item.id === "string") : [];
       // A legacy library is an unverified local copy, never a bulk upload queue.
       for (const item of state.library) state.bases[item.id] = item.updatedAt;
-      const old = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      const source = localStorage.getItem(STORAGE_KEY);
+      const old = JSON.parse(source || "null");
       if (old && (old.seed || old.result) && !old.currentId) {
         const item = { id: uid(), title: old.title || "無題", seed: old.seed || "", settings: old, result: old.result || { final: old.seed || "" } };
-        state.resume = { item, editing: true, dirty: true, title: item.title, text: NB.body(item), seed: item.seed, settings: old };
+        DraftStore.moveIn(source, { item, openedAt: null, base: null, editing: true, dirty: true, title: old.title || "", text: NB.body(item), seed: item.seed, settings: old });
       }
     }
-  } catch (error) { status("端末の保存データを読み込めません。バックアップからの読み込みを確認してください。"); }
+  } catch (error) { status(unreadable); }
+  const lost = DraftStore.list().unreadable;
+  if (lost) status(`読み込めない書きかけが${lost}件あります。消さずに残しています。`);
 }
 function renderSaved() {
+  const id = state.working?.id;
   let label = "";
-  if (state.otherTab) label = "別の画面に新しい内容があります。入力をコピーして開き直してください";
-  else if (state.storageFailed) label = "端末保存に失敗・画面を閉じないでください";
+  if (state.otherTab) label = "別の画面に新しい版があります・書いた内容は残っています";
+  else if (unsafe()) label = "端末保存に失敗・画面を閉じないでください";
   else if (state.dirty) label = "書きかけを端末に保持・保存はまだです";
-  else if (state.working) label = !state.library.some(i => i.id === state.working.id) ? "まだ保存していません" : state.pending[state.working.id] ? "この端末に保存済み・クラウド未同期" : state.bases[state.working.id] ? "保存済み" : "この端末に保存済み";
+  else if (state.working) label = !state.library.some(i => i.id === id) ? "まだ保存していません" : state.pending[id] ? "この端末に保存済み・クラウド未同期" : state.bases[id] ? "保存済み" : "この端末に保存済み";
   $("ll-saved-state").textContent = label;
-  $("ll-conflict").hidden = !state.conflicts[state.working?.id];
+  $("ll-conflict").hidden = !state.otherTab && !state.conflicts[id];
+  $("ll-conflict-text").textContent = (state.otherTab ? "別の画面で、この作品の新しい版が保存されています。" : "別の端末で新しい版が保存されています。")
+    + "ここで書いた内容は端末に残っています。別案にすると、両方を残せます。";
+  $("ll-discard-draft").hidden = state.editing || !state.dirty;
 }
 function dateLabel(value) {
   const date = new Date(value);
@@ -1460,14 +1514,22 @@ function node(tag, text, className) {
   if (className) el.className = className;
   return el;
 }
+function draftButton({ key, draft }) {
+  const first = text => String(text || "").split(/\r?\n/).find(line => line.trim())?.trim().slice(0, 60) || "";
+  const { scenery, gestureLine, question } = draft.settings || {};
+  const words = [draft.note, draft.text, scenery, gestureLine, question, draft.sound, draft.seed].map(first).filter(Boolean);
+  const title = first(draft.title) || words[0] || "無題";
+  const button = node("button", `「${title}」の書きかけを続ける`, "ll-resume");
+  button.type = "button"; button.onclick = () => resumeWorkspace(key);
+  const hint = [words.find(text => text !== title), dateLabel(draft.savedAt)].filter(Boolean).join(" · ");
+  if (hint) button.append(node("small", hint));
+  return button;
+}
 function renderLibrary() {
   if (state.working) showPattern();
   const root = $("ll-library-main"); root.replaceChildren();
-  if (state.resume) {
-    const title = state.resume.title || state.resume.item?.title || "無題";
-    const resume = node("button", `「${title}」の書きかけを続ける`, "ll-resume");
-    resume.type = "button"; resume.onclick = resumeWorkspace; root.append(resume);
-  }
+  const drafts = DraftStore.list().rows;
+  for (const row of drafts) root.append(draftButton(row));
   const q = state.librarySearch.toLowerCase();
   const items = Singing.filterShelf(state.library.filter(item => [item.title, NB.body(item), item.seed,
     ...Singing.songs(item).map(row => row.name), ...(item.result?.notes || []).flatMap(n => [n.quote, n.text])].join("\n").toLowerCase().includes(q)));
@@ -1480,7 +1542,7 @@ function renderLibrary() {
     const lastListeningNote = item.result?.listeningRoute && item.result.notes?.at(-1)?.text;
     card.append(node("span", (lastListeningNote || NB.body(item)).slice(0, 160) || "本文のないメモ", "ll-card-preview"));
     const notes = item.result?.notes?.length || 0;
-    card.append(node("span", `${dateLabel(item.updatedAt)}${notes ? ` · 追記 ${notes}` : ""}${state.pending[item.id] ? " · 未同期" : ""}`, "ll-card-date"));
+    card.append(node("span", `${dateLabel(item.updatedAt)}${notes ? ` · 追記 ${notes}` : ""}${state.pending[item.id] ? " · 未同期" : ""}${drafts.some(row => row.draft.item.id === item.id) ? " · 書きかけあり" : ""}`, "ll-card-date"));
     card.onclick = () => loadDraftFromLibrary(item.id); root.append(card);
   }
   renderListeningQueue();
@@ -1510,7 +1572,6 @@ function drawHint(field) {
   out.textContent = hints.length ? hints[(hints.indexOf(out.textContent) + 1) % hints.length] : "";
   showHintChoice();
   if ($("ll-keep-hints").checked) {
-    if (state.editing) state.readingDirty = true;
     markDirty();
   }
 }
@@ -1763,18 +1824,17 @@ function renderListeningNote(item) {
   }
 }
 function openListeningNote() {
-  if (!refreshNotebook()) return staleNotebook();
+  syncNotebook();
   const link = chosenListeningLink();
   if (!link || state.busy) return;
   const route = link.value;
-  if (state.resume?.item?.result?.listeningRoute === route) return resumeWorkspace();
   const existing = state.library.find(item => item.result?.listeningRoute === route);
   if (existing) return loadDraftFromLibrary(existing.id);
-  if (!canLeave()) return;
-  const title = link.label;
-  state.working = { id: uid(), title, seed: "", sourceUrl: route, settings: {}, result: { listeningRoute: route, notes: [] } };
-  state.editing = false; state.readingDirty = false; state.dirty = false; state.resume = null;
-  setFields(state.working); renderWork(); showWork(); persist();
+  const unfinished = DraftStore.list().rows.find(row => row.draft.item.result?.listeningRoute === route);
+  if (unfinished) return resumeWorkspace(unfinished.key);
+  leaveWork();
+  openItem({ id: uid(), title: link.label, seed: "", sourceUrl: route, settings: {}, result: { listeningRoute: route, notes: [] } });
+  renderWork(); showWork();
   $("ll-note").focus({ preventScroll: true });
 }
 function selectListeningRoute() {
@@ -1847,60 +1907,119 @@ function showWork({ scroll = true } = {}) {
   history.replaceState(null, "", `#work=${encodeURIComponent(state.working.id)}`);
   if (scroll) window.scrollTo({ top: 0 });
 }
-function canLeave() {
-  return !(state.dirty || state.resume) || window.confirm("書きかけの変更があります。変更を取り消して移動しますか？ 保存済みの本文・追記は残ります。");
+// Leaving a work never asks and never discards: its draft stays under its own name.
+function leaveWork() {
+  if (!state.working) return;
+  stopFlowPreview();
+  saveDraft();
+  state.working = null; state.draft = null;
+  state.dirty = false; state.editing = false; state.otherTab = false;
+}
+// Show a work with nothing typed into it, and remember which version this is.
+function openItem(item) {
+  const saved = state.library.some(i => i.id === item.id);
+  state.working = NB.clone(item);
+  state.dirty = false; state.editing = false; state.otherTab = false; state.draft = null;
+  state.openedAt = saved ? versionOf(item) : null;
+  state.base = saved && !state.pending[item.id] ? versionOf(item) : state.bases[item.id] ?? null;
+  setFields(state.working);
+  state.clean = cleanFields();
 }
 function openShelf() {
   stopFlowPreview();
-  if (state.working) {
-    if (state.dirty && !persist()) return;
-    state.resume = state.dirty ? workspace() : otherDraft;
-    otherDraft = null;
-    state.working = null;
-    state.dirty = false;
-    state.editing = false;
-  }
+  leaveWork();
   Singing.close(); Singing.restore(null);
   $("ll-shelf").hidden = false; $("ll-work").hidden = true;
-  history.replaceState(null, "", "#shelf"); persist(); renderLibrary(); window.scrollTo({ top: 0 });
+  history.replaceState(null, "", "#shelf"); syncNotebook(); renderLibrary(); window.scrollTo({ top: 0 });
 }
 function loadDraftFromLibrary(id) {
-  if (!state.working && state.resume?.item?.id === id) return resumeWorkspace();
-  if (!canLeave()) return;
-  const item = state.library.find(i => i.id === id); if (!item) return;
-  state.working = NB.clone(item); state.dirty = false; state.editing = false; state.resume = null;
-  setFields(state.working); renderWork(); showWork(); persist(); $("ll-work-title").focus({ preventScroll: true });
+  syncNotebook();
+  if (!state.library.some(i => i.id === id) && !draftFor(id)) return;
+  leaveWork();
+  const unfinished = draftFor(id);
+  if (unfinished) return resumeWorkspace(unfinished.key);
+  const item = state.library.find(i => i.id === id); if (!item) return openShelf();
+  openItem(item); renderWork(); showWork(); $("ll-work-title").focus({ preventScroll: true });
 }
 function startNewDraft() {
-  if (!canLeave()) return;
-  state.working = { id: uid(), title: "無題", seed: "", sourceUrl: "", settings: { form: "gesture", voice: "personal" }, result: { final: "", draft: "", status: "working" } };
-  state.editing = true; state.dirty = false; state.resume = null;
-  state.readingDirty = false;
-  setFields(state.working); renderWork(); showWork(); persist(); $("ll-view-final").focus();
+  leaveWork();
+  openItem({ id: uid(), title: "無題", seed: "", sourceUrl: "", settings: { form: "gesture", voice: "personal" }, result: { final: "", draft: "", status: "working" } });
+  state.editing = true;
+  renderWork(); showWork(); $("ll-view-final").focus();
 }
-function resumeWorkspace() {
-  const saved = state.resume; if (!saved) return;
-  state.working = NB.clone(saved.item); state.editing = saved.editing; state.dirty = true;
+// Without a key, continue the newest draft.
+function resumeWorkspace(key) {
+  leaveWork();
+  const { rows } = DraftStore.list();
+  const row = key ? rows.find(r => r.key === key) : rows[0];
+  if (!row) return openShelf();
+  const saved = NB.clone(row.draft), item = saved.item;
+  openItem(item);
+  state.openedAt = saved.openedAt ?? null; state.base = saved.base ?? null;
+  // A work that never reached the notebook exists only in this draft. It is unfinished even if nothing else was typed.
+  const savedOnce = state.openedAt !== null && state.openedAt === versionOf(item);
+  if (!savedOnce && (NB.body(item).trim() || item.result?.notes?.length)) state.clean = "";
+  state.editing = Boolean(saved.editing);
   Singing.restore(saved.singingDraft);
-  state.resume = null;
-  state.readingDirty = saved.readingDirty ?? Boolean(saved.note || saved.noteLine);
-  setFields({ ...saved.item, sourceUrl: saved.settings?.sourceUrl ?? saved.item.sourceUrl, settings: saved.settings || saved.item.settings }, saved.noteLine || "");
+  setFields({ ...item, sourceUrl: saved.settings?.sourceUrl ?? item.sourceUrl, settings: saved.settings || item.settings }, saved.noteLine || "");
   $("ll-listen-kind").value = NB.listeningKind(saved);
   for (const [id, val] of Object.entries({ "ll-title": saved.title, "ll-view-final": saved.text, "ll-note": saved.note, "ll-sound-note": saved.sound, "ll-audio-url": saved.audio, "ll-seed": saved.seed })) $(id).value = val || "";
   state.flowEdits = saved.flowEdits || {}; state.flowAt = Number.isInteger(saved.flowAt) ? saved.flowAt : null;
-  renderWork(); showWork(); persist();
+  state.draft = { key: row.key, raw: row.raw, failed: Boolean(row.failed), body: JSON.stringify(workspace()) };
+  saveDraft();
+  renderWork(); showWork();
 }
-function markDirty() { refreshNotebook(); state.dirty = true; persist(); renderSaved(); }
-async function commitItem(edited, message, { clearNote = false } = {}) {
-  if (!refreshNotebook() || (otherDraft && (state.dirty || otherDraft.item?.id === edited.id))) return staleNotebook();
-  const scroll = state.editing || edited.id !== state.working?.id;
-  const previous = state.working?.id === edited.id && state.library.some(i => i.id === edited.id) ? state.working : state.library.find(i => i.id === edited.id);
-  const remainingNote = !clearNote && state.working?.id === edited.id ? $("ll-note").value : "";
+function markDirty() { saveDraft(); renderSaved(); }
+// 書きかけを本人が捨てる、ただ1つの道。保存済みの版へ戻す。
+function discardDraft() {
+  if (!state.working || !window.confirm("この書きかけを捨てますか？ 保存済みの本文・追記は残ります。")) return;
+  const id = state.working.id;
+  dropDraft();
+  Singing.restore(null);
+  syncNotebook();
+  const item = state.library.find(i => i.id === id);
+  state.working = null;
+  if (!item) return openShelf();
+  openItem(item); renderWork(); status("書きかけを捨てました");
+}
+// Another page saved something. Update what nobody is writing in.
+function lookAgain() {
+  syncNotebook();
+  if (!state.working) { renderLibrary(); return; }
+  const latest = state.library.find(i => i.id === state.working.id);
+  if (latest && !state.dirty && !state.editing && !state.otherTab && versionOf(latest) !== state.openedAt) { openItem(latest); renderWork(); }
+  else renderSaved();
+}
+// Both pages changed this work. Save neither over the other.
+function keepBoth() {
+  saveDraft();
+  state.otherTab = true;
+  status(OTHER_TAB); renderSaved();
+  return false;
+}
+// carry: the visible fields and unsent words belong to the work being saved.
+async function commitItem(edited, message, { clearNote = false, carry = state.working?.id === edited.id } = {}) {
+  syncNotebook();
+  const opened = state.working, same = opened?.id === edited.id;
+  const current = state.library.find(i => i.id === edited.id);
+  const before = { library: state.library, pending: { ...state.pending }, bases: { ...state.bases }, slot: state.slot };
+  if (same && current) {
+    const cloudHasIt = !state.pending[edited.id];
+    if (versionOf(current) === state.openedAt) { if (cloudHasIt) state.bases[edited.id] = current.updatedAt; }
+    else if (!cloudHasIt || !syncTokenValue()) return keepBoth();
+    // The cloud has the newer version. Send the time this writing started from, so it answers 409.
+    else if (state.bases[edited.id] === current.updatedAt) state.bases[edited.id] = state.base;
+  }
+  const scroll = state.editing || !same;
+  const previous = same && current ? opened : current;
+  const remainingNote = !clearNote && carry ? $("ll-note").value : "";
   const remainingLine = remainingNote ? $("ll-note-line").value : "";
   const remainingKind = remainingNote ? $("ll-listen-kind").value : "note";
+  const flowEdits = carry ? state.flowEdits : {}, flowAt = carry ? state.flowAt : null;
+  const singing = carry && !same ? Singing.editing(opened.id) : null;
   // Save other visible notebook fields too; saving a note must never erase an
   // unfinished sound annotation or source setting elsewhere on the same page.
-  if (state.working?.id === edited.id) {
+  if (carry) {
     edited.result ||= {};
     edited.result.soundNote = $("ll-sound-note").value;
     edited.result.audioUrl = $("ll-audio-url").value;
@@ -1911,17 +2030,34 @@ async function commitItem(edited, message, { clearNote = false } = {}) {
   const next = NB.checkpoint(previous, edited, nowFor(previous));
   state.library = [next, ...state.library.filter(i => i.id !== next.id)];
   state.pending[next.id] = true;
+  const finished = carry ? state.draft : null;
+  if (finished && finished.key === state.slotKey) state.slot = null;
+  const saved = persist() || DraftStore.without(finished, persist);
+  // Not stored: the notebook stays as it was, and these words stay as a draft.
+  if (!saved) Object.assign(state, before);
+  const openedAt = saved ? versionOf(next) : same ? state.openedAt : null;
+  const base = !saved && same ? state.base : state.bases[next.id] ?? null;
   state.working = NB.clone(next); state.result = state.working.result;
-  state.dirty = false; state.editing = false; state.resume = null;
-  const keepFlowDraft = previous?.id === edited.id;
-  const flowEdits = keepFlowDraft ? state.flowEdits : {};
-  const flowAt = keepFlowDraft ? state.flowAt : null;
-  setFields(state.working, remainingLine);
+  state.editing = false; state.otherTab = false;
+  state.openedAt = openedAt; state.base = base;
+  state.draft = same ? finished : null;
+  setFields(state.working);
+  state.clean = saved ? cleanFields() : "";
+  setNoteLines(NB.body(state.working), remainingLine);
   state.flowEdits = flowEdits; state.flowAt = flowAt;
   $("ll-note").value = remainingNote;
   $("ll-listen-kind").value = remainingKind;
-  state.dirty = Boolean(remainingNote || Object.keys(state.flowEdits).length || Singing.editing(next.id));
-  if (!persist()) { renderWork(); return false; }
+  if (singing) Singing.restore({ ...singing, id: next.id });
+  const kept = saveDraft();
+  if (!saved) {
+    if (kept) {
+      state.storageFailed = false;
+      status("端末の空きが足りず、保存できませんでした。書きかけとして残しています。バックアップを取ってください。");
+    }
+    renderWork();
+    return false;
+  }
+  if (!same) DraftStore.drop(finished);
   renderWork(); renderLibrary(); showWork({ scroll });
   status(`${message} · この端末に保存済み`);
   if (syncTokenValue()) await cloudPush();
@@ -1946,7 +2082,7 @@ async function addNote(event) {
   await commitItem(item, "追記を残しました", { clearNote: true });
 }
 async function forkDraftToLibrary() {
-  if (!canLeave()) return;
+  saveDraft(); // 書きかけは元の作品に残る。別案は保存済みの本文から作る。
   const copy = NB.fork(state.working, uid(), new Date().toISOString());
   await commitItem(copy, "本文をそのまま別案にしました");
 }
@@ -1976,13 +2112,14 @@ async function copyText(text, label = "本文") {
 }
 async function cloudPull() {
   if (state.busy) return false;
-  if (!refreshNotebook()) return staleNotebook();
   if (!syncTokenValue()) { $("ll-cloud-settings-main").open = true; status(TOKEN_HELP); return false; }
   state.busy = true; renderCloudState();
   try {
     const response = await fetch("api/lyric-drafts?limit=500", { headers: syncHeaders(), cache: "no-store" });
     if (!response.ok) throw new Error(response.status === 401 ? "キーを確認してください" : "通信できませんでした");
     const { drafts } = await response.json(); if (!Array.isArray(drafts)) throw new Error("読み込み形式を確認してください");
+    // Another page may have saved while this one was waiting for the cloud.
+    syncNotebook();
     // A legacy browser may have saved a newer local revision without syncing it.
     // Keep it pending instead of replacing it with an older cloud record.
     for (const local of state.library) {
@@ -1990,16 +2127,20 @@ async function cloudPull() {
       if (remote && Date.parse(local.updatedAt) > Date.parse(remote.updatedAt)) state.pending[local.id] = true;
     }
     state.library = NB.mergeCloud(state.library, drafts, state.pending);
-    for (const item of drafts) if (!state.pending[item.id] && !(state.working?.id === item.id && state.dirty) && !(state.resume?.item?.id === item.id)) state.bases[item.id] = item.updatedAt;
+    // Every work with unfinished writing, here or in another page, keeps the base it started from.
+    const writing = new Set(DraftStore.list().rows.map(row => row.draft.item.id));
+    if (state.dirty) writing.add(state.working.id);
+    for (const item of drafts) if (!state.pending[item.id] && !writing.has(item.id)) state.bases[item.id] = item.updatedAt;
     state.cloudLoaded = true; state.cloudStatus = "connected";
     $("ll-cloud-settings-main").open = false;
-    if (!state.working && !state.resume && location.hash.startsWith("#work=")) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6)));
+    const stored = persist();
+    if (!state.working && location.hash.startsWith("#work=")) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6)));
     // Do not replace an open editor, memo or an offline revision during a pull.
     if (state.working && !state.dirty && !state.pending[state.working.id]) {
-      const fresh = state.library.find(i => i.id === state.working.id);
-      if (fresh) { state.working = NB.clone(fresh); setFields(state.working); renderWork(); }
+      const fresh = state.library.find(i => i.id === state.working.id), editing = state.editing;
+      if (fresh && versionOf(fresh) !== state.openedAt) { openItem(fresh); state.editing = editing; renderWork(); }
     }
-    if (!persist()) return false;
+    if (!stored) return false;
     status(`${drafts.length}篇を読み込みました`);
     return true;
   } catch (error) { state.cloudStatus = "error"; status(`クラウドを読めませんでした。${error.message}。端末の詩は残っています。`); $("ll-cloud-settings-main").open = true; return false; }
@@ -2007,14 +2148,22 @@ async function cloudPull() {
 }
 async function cloudPush() {
   if (state.busy || !syncTokenValue()) return false;
-  if (!refreshNotebook()) return staleNotebook();
+  if (state.otherTab) { status(OTHER_TAB); return false; }
+  syncNotebook();
   state.busy = true; renderCloudState();
   try {
     for (const id of Object.keys(state.pending)) {
-      if (state.conflicts[id]) continue;
-      const item = NB.clone(state.library.find(i => i.id === id)); if (!item) continue;
+      const found = state.library.find(i => i.id === id);
+      if (state.conflicts[id] || !state.pending[id] || !found) continue;
+      const item = NB.clone(found);
       const response = await fetch("api/lyric-drafts", { method: "POST", headers: syncHeaders(), body: JSON.stringify({ drafts: [{ ...item, baseUpdatedAt: state.bases[id] ?? null }] }) });
-      if (response.status === 409) { state.conflicts[id] = true; if (!persist()) return false; continue; }
+      syncNotebook();
+      if (response.status === 409) {
+        // Another page on this device may already have sent this very version.
+        if (state.bases[id] !== item.updatedAt) state.conflicts[id] = true;
+        if (!persist()) return false;
+        continue;
+      }
       if (!response.ok) throw new Error(response.status === 413 ? "履歴が保存上限を超えています。バックアップを取り、別作品として分けてください" : response.status === 401 ? "同期キーを確認してください" : "通信できませんでした");
       state.bases[id] = item.updatedAt;
       if (state.library.find(i => i.id === id)?.updatedAt === item.updatedAt) delete state.pending[id];
@@ -2028,44 +2177,77 @@ async function cloudPush() {
   finally { state.busy = false; renderLibrary(); renderSaved(); }
 }
 async function resolveConflict() {
-  if (!canLeave()) return;
-  const oldId = state.working.id;
-  const copy = NB.fork(state.working, uid(), new Date().toISOString());
+  const opened = state.working, oldId = opened.id, fromOtherTab = state.otherTab;
+  const now = new Date().toISOString();
+  let copy = NB.fork(opened, uid(), now);
+  const text = $("ll-view-final").value;
+  if (state.editing && text.trim()) {
+    const edited = NB.clone(copy);
+    edited.title = `${$("ll-title").value.trim() || "無題"}（別案）`;
+    edited.result ||= {}; edited.result.final = text; edited.result.title = edited.title;
+    copy = NB.checkpoint(NB.body(copy) ? copy : null, edited, now);
+  }
   // First persist the local version under its own id, then refresh the original.
-  await commitItem(copy, "こちらの内容を別案に残しました");
-  if (state.storageFailed) return;
+  // 書きかけの追記などは、別案のほうへ一緒に移る。
+  if (!(await commitItem(copy, "こちらの内容を別案に残しました", { carry: true })) || fromOtherTab) return;
+  syncNotebook();
   delete state.pending[oldId]; delete state.conflicts[oldId];
   persist(); await cloudPull(); await cloudPush();
 }
 function exportLibraryJson() {
-  const payload = { format: "music-stack-lyric-lab-library", version: 2, exportedAt: new Date().toISOString(), drafts: state.library, workspace: workspace() || state.resume };
+  syncNotebook(); saveDraft();
+  const workspaces = DraftStore.list().rows.map(row => row.draft);
+  // workspace は、書きかけを1件だけ読む以前の版のために残す。
+  const payload = { format: "music-stack-lyric-lab-library", version: 2, exportedAt: new Date().toISOString(), drafts: state.library, workspace: workspaces[0] ?? null, workspaces };
   const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
   const a = node("a"); a.href = url; a.download = `lyric-lab-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-  status("作品・追記・履歴をバックアップしました");
+  status("作品・追記・履歴・書きかけをバックアップしました");
 }
 async function importLibraryJson(file) {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text()); const drafts = Array.isArray(data) ? data : data.drafts;
-    if (!Array.isArray(drafts) || !drafts.every(i => i && typeof i === "object" && typeof i.id === "string"
-      && (!i.result || (typeof i.result === "object" && !Array.isArray(i.result)
-        && [i.result.notes, i.result.revisions].every(list => list == null || (Array.isArray(list) && list.every(n => n && typeof n.text === "string"))))))) throw new Error("format");
+    if (!Array.isArray(drafts) || !drafts.every(NB.validItem)) throw new Error("format");
+    const written = (Array.isArray(data.workspaces) ? data.workspaces : [data.workspace]).filter(w => w?.dirty);
+    const workspaces = written.filter(w => DraftStore.valid(w) && NB.validItem(w.item)), skipped = written.length - workspaces.length;
+    syncNotebook();
+    const before = { library: state.library, pending: { ...state.pending } };
     // Import as separate copies: never overwrite an existing/cloud version.
+    const copies = new Map(), now = new Date().toISOString();
     for (const draft of drafts) {
-      const item = NB.fork(draft, uid(), new Date().toISOString());
-      item.title = `${draft.title || "無題"}（読込）`; state.library.unshift(item); state.pending[item.id] = true;
+      const item = NB.fork(draft, uid(), now);
+      item.title = `${draft.title || "無題"}（読込）`;
+      copies.set(draft.id, { item, draft });
+      state.library = [item, ...state.library]; state.pending[item.id] = true;
     }
-    if (data.workspace?.dirty && !state.resume) state.resume = data.workspace;
-    if (persist()) status(`${drafts.length}篇を別作品として読み込みました。クラウドへ残すには「未同期を送る」。`);
+    if (!persist()) {
+      Object.assign(state, before); state.storageFailed = false;
+      renderLibrary(); status("端末の空きが足りず、バックアップを読み込めませんでした。今ある詩と書きかけはそのままです。");
+      return;
+    }
+    for (const saved of workspaces) {
+      // Attach a draft to the copy it was written on. One with its own words in the work stays separate.
+      const copy = copies.get(saved.item.id);
+      const attached = copy && versionOf(copy.draft) === versionOf(saved.item);
+      const item = attached ? NB.clone(copy.item) : { ...NB.clone(saved.item), id: uid() };
+      const sameTitle = attached && (saved.title || "無題") === (copy.draft.title || "無題");
+      DraftStore.put({ ...NB.clone(saved), item, openedAt: attached ? versionOf(item) : null, base: null,
+        title: sameTitle ? item.title : saved.title, singingDraft: saved.singingDraft ? { ...saved.singingDraft, id: item.id } : null });
+    }
+    if (unsafe()) storageWarning();
+    else status(`${drafts.length}篇${workspaces.length ? `と書きかけ${workspaces.length}件` : ""}を別作品として読み込みました。クラウドへ残すには「未同期を送る」。${skipped ? `書きかけ${skipped}件は読めませんでした。` : ""}`);
     renderLibrary();
   } catch (error) { status("バックアップを読み込めませんでした。JSONファイルを確認してください。"); }
 }
 function startEditing() {
-  state.readingDirty = state.dirty;
+  saveDraft();
+  syncNotebook();
+  const latest = state.library.find(i => i.id === state.working.id);
+  if (latest && !state.dirty && versionOf(latest) !== state.openedAt) openItem(latest);
   state.editing = true;
   state.activeView = "final";
+  saveDraft();
   renderWork();
-  persist();
   $("ll-view-final").focus();
 }
 function bindNotebook() {
@@ -2083,7 +2265,7 @@ function bindNotebook() {
   $("ll-flow-save").onclick = keepFlow;
   $("ll-flow-midi").onclick = exportFlowMidi;
   $("ll-flow").ontoggle = () => { if (!$("ll-flow").open) stopFlowPreview(); };
-  document.addEventListener?.("visibilitychange", () => { if (document.hidden) stopFlowPreview(); });
+  document.addEventListener?.("visibilitychange", () => { if (document.hidden) stopFlowPreview(); else lookAgain(); });
   $("ll-new-draft").onclick = startNewDraft;
   $("ll-listen-open").onclick = openListeningNote;
   $("ll-listen-route").onchange = $("ll-listen-view").onchange = refreshListeningChoice;
@@ -2129,11 +2311,12 @@ function bindNotebook() {
     $("ll-view-final").value = NB.body(item);
     state.editing = false;
     state.activeView = "read";
-    state.dirty = Boolean(state.readingDirty);
+    saveDraft();
     renderWork();
-    persist();
+    lookAgain();
   };
   $("ll-save-final").onclick = saveFinal;
+  $("ll-discard-draft").onclick = discardDraft;
   $("ll-note-form").onsubmit = addNote;
   $("ll-fork-draft").onclick = forkDraftToLibrary;
   $("ll-conflict-fork").onclick = resolveConflict;
@@ -2150,7 +2333,6 @@ function bindNotebook() {
   $("ll-form").onchange = () => { resetDraftPreview(); showPattern(); };
   $("ll-writing").addEventListener("input", () => {
     resetDraftPreview();
-    if (state.editing) state.readingDirty = true;
     $("ll-pattern-status").textContent = "";
   });
   $("ll-draw-question").onclick = () => drawHint("question");
@@ -2158,7 +2340,8 @@ function bindNotebook() {
   $("ll-append-gesture").onclick = appendGesture;
   $("ll-save-pattern").onclick = $("ll-save-settings").onclick;
   $("ll-use-draft").onclick = async () => {
-    if (!state.generated?.draft || state.generatedForId !== state.working.id || !canLeave()) return;
+    if (!state.generated?.draft || state.generatedForId !== state.working.id) return;
+    saveDraft();
     const copy = NB.fork(state.working, uid(), new Date().toISOString());
     copy.settings = { ...copy.settings, ...controls() };
     copy.seed = $("ll-seed").value;
@@ -2182,13 +2365,14 @@ function bindNotebook() {
   $("ll-import-json").onclick = () => $("ll-import-file").click();
   $("ll-import-file").onchange = e => { void importLibraryJson(e.target.files?.[0]); e.target.value = ""; };
   document.querySelectorAll("#ll-work input, #ll-work textarea, #ll-work select").forEach(el => { if (!el.closest("#ll-flow, #ll-singing")) el.addEventListener("input", markDirty); });
-  window.addEventListener("beforeunload", e => { if (state.dirty || state.storageFailed) { e.preventDefault(); e.returnValue = ""; } });
-  window.addEventListener("storage", e => { if (e.key === NOTEBOOK_KEY) refreshNotebook(); });
+  // Drafts are stored as they are typed; only warn when storage refused them.
+  window.addEventListener("beforeunload", e => { if (unsafe()) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("storage", e => { if (e.key === null || e.key === NOTEBOOK_KEY || (!state.working && DraftStore.owns(e.key))) lookAgain(); });
   window.addEventListener("online", () => { if (syncTokenValue()) void cloudPush(); });
   window.addEventListener("hashchange", () => { if (location.hash === "#listen-notes") selectListeningRoute(); else if (location.hash === "#shelf") openShelf(); else if (location.hash.startsWith("#work=")) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6))); });
 }
 restoreNotebook(); bindNotebook(); renderLibrary(); selectListeningRoute();
-if (location.hash.startsWith("#work=") && !state.resume) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6)));
+if (location.hash.startsWith("#work=")) loadDraftFromLibrary(decodeURIComponent(location.hash.slice(6)));
 if (syncTokenValue()) void cloudPull();
 else $("ll-cloud-settings-main").open = !state.library.length && location.hash !== "#listen-notes";
 if ("serviceWorker" in navigator) window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });

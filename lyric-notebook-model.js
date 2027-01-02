@@ -2,6 +2,9 @@
 (function (root) {
   const clone = value => JSON.parse(JSON.stringify(value));
   const body = item => item?.result?.final || item?.result?.draft || item?.seed || "";
+  const validItem = item => Boolean(item) && typeof item === "object" && typeof item.id === "string"
+    && (!item.result || (typeof item.result === "object" && !Array.isArray(item.result)
+      && [item.result.notes, item.result.revisions].every(list => list == null || (Array.isArray(list) && list.every(n => n && typeof n.text === "string")))));
   function checkpoint(previous, edited, now) {
     const next = clone(edited);
     const result = next.result ||= {};
@@ -121,5 +124,5 @@
       .map(item => ({item,notes:item.result.notes.filter(note => !onlyWaiting || waiting(note))}))
       .filter(row => row.notes.length);
   }
-  root.LyricNotebook = { clone, body, checkpoint, mergeCloud, fork, listeningKinds, listeningKind, actionable, waiting, bandBookmark, listeningQueue };
+  root.LyricNotebook = { clone, body, validItem, checkpoint, mergeCloud, fork, listeningKinds, listeningKind, actionable, waiting, bandBookmark, listeningQueue };
 })(globalThis);

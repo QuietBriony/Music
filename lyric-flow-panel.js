@@ -296,8 +296,13 @@ async function keepFlow() {
       breath: chosen.breath === true,
     },
   ];
+  const edit = state.flowEdits[chosen.at];
   delete state.flowEdits[chosen.at];
-  await commitItem(item, "この譜割りを残しました");
+  const saved = await commitItem(item, "この譜割りを残しました");
+  if (!saved && state.otherTab && edit) {
+    state.flowEdits[chosen.at] = edit;
+    markDirty();
+  }
 }
 function previewFlow() {
   if (flowTimer != null) return stopFlowPreview();

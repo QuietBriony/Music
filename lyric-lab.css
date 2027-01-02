@@ -312,7 +312,19 @@ input::placeholder,textarea::placeholder {
 
 .ll-resume {
   text-align:left;
-  border-color:var(--green)
+  border-color:var(--green);
+  overflow-wrap:anywhere
+}
+.ll-resume small {
+  display:block;
+  color:var(--muted);
+  font-size:13px
+}
+#ll-discard-draft {
+  display:block;
+  margin:-12px 0 20px auto;
+  background:transparent;
+  font-size:13px
 }
 
 

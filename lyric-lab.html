@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Lyric Lab — 詩を置く</title>
 <meta name="description" content="詩を読み、ひとことを重ね、自分の言葉と音に育てるノート。" />
-<link rel="stylesheet" href="lyric-lab.css?v=notebook-9" />
+<link rel="stylesheet" href="lyric-lab.css?v=notebook-10" />
 <link rel="icon" href="icons/mixer-192.png" />
 <meta name="theme-color" content="#10110f" />
 </head>
@@ -74,7 +74,8 @@
   </section>
   <section id="ll-work" class="ll-output" hidden aria-labelledby="ll-work-title">
     <div class="ll-work-nav"><button type="button" data-open-shelf>← 一覧へ</button><span id="ll-saved-state" role="status"></span></div>
-    <div id="ll-conflict" class="ll-notice" hidden><p>別の端末で新しい版が保存されています。ここで書いた内容は端末に残っています。別案にすると、両方を残して同期できます。</p><button id="ll-conflict-fork" type="button">こちらを別案として残す</button></div>
+    <button type="button" id="ll-discard-draft" hidden>書きかけを捨てる</button>
+    <div id="ll-conflict" class="ll-notice" hidden><p id="ll-conflict-text"></p><button id="ll-conflict-fork" type="button">こちらを別案として残す</button></div>
     <div id="ll-reading">
       <h1 id="ll-work-title" tabindex="-1"></h1>
       <div class="ll-vocal-actions">
@@ -369,10 +370,11 @@
     </details>
   </section>
 </main>
-<script src="lyric-notebook-model.js?v=notebook-4"></script>
+<script src="lyric-notebook-model.js?v=notebook-5"></script>
+<script src="lyric-draft-store.js?v=1"></script>
 <script src="lyric-flow.js?v=2"></script>
-<script src="lyric-flow-panel.js?v=3"></script>
-<script src="lyric-singing.js?v=1"></script>
-<script src="lyric-lab.js?v=notebook-9"></script>
+<script src="lyric-flow-panel.js?v=4"></script>
+<script src="lyric-singing.js?v=2"></script>
+<script src="lyric-lab.js?v=notebook-10"></script>
 </body>
 </html>
