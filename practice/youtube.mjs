@@ -1,5 +1,6 @@
-import { videoId } from './singalong-core.mjs?v=61';
-import {hasYouTubeConsent,requestYouTubeConsent} from './privacy.mjs?v=61';
+import { videoId } from './singalong-core.mjs?v=62';
+import {hasYouTubeConsent,requestYouTubeConsent} from './privacy.mjs?v=62';
+export const LESSON_BLOCKED='lesson-blocked';
 let pending=null;
 export function youtubeAPI(){
  if(!hasYouTubeConsent())return Promise.reject(new Error('YouTubeの動画を使う前に、規約とプライバシーを確認してください。'));
@@ -25,7 +26,11 @@ export async function lessonPlayer(container,id,events,canCreate=()=>true,startS
  const protectedPlayers=new WeakMap();
  function protect(raw){
   if(protectedPlayers.has(raw))return protectedPlayers.get(raw);
-  const timer=setInterval(()=>{if(!canPlayLesson(container))try{raw.pauseVideo();}catch{}},250);
+  const timer=setInterval(()=>{if(!canPlayLesson(container))try{
+   // Say why a playing lesson stopped; an idle one has nothing to explain.
+   if(raw.getPlayerState?.()===1)container.dispatchEvent(new CustomEvent(LESSON_BLOCKED));
+   raw.pauseVideo();
+  }catch{}},250);
   const proxy=new Proxy(raw,{get(target,key){
    if(key==='playVideo')return()=>{if(canPlayLesson(container))return target.playVideo();try{target.pauseVideo();}catch{}};
    if(key==='seekTo')return(...args)=>{const result=target.seekTo(...args);if(!canPlayLesson(container))try{target.pauseVideo();}catch{}return result;};

@@ -1,5 +1,5 @@
 // Navigation and discovery only. Selecting a song never starts audio or capture.
-import { sanshinLyricRoute } from './song-support.mjs?v=61';
+import { sanshinLyricRoute } from './song-support.mjs?v=62';
 export function mountPracticeShell({ studies, onSong, onStop }) {
   const $ = id => document.getElementById(id);
   const dialog = $('song-browser');
@@ -53,7 +53,7 @@ export function mountPracticeShell({ studies, onSong, onStop }) {
   }
   $('browse-songs').onclick = event => {
     onStop(); opener = event.currentTarget; filter = document.body.dataset.instrument || 'all';
-    search.value = ''; $('song-filter').value = filter; render(); dialog.showModal();
+    search.value = ''; $('song-filter').value = filter; render(); dialog.showModal(); $('song-browser-title').focus({ preventScroll: true });
   };
   $('song-browser-close').onclick = () => dialog.close();
   dialog.addEventListener('close', () => opener?.focus({ preventScroll: true }));
