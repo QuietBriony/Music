@@ -458,14 +458,17 @@ function setup() {
   $('touch-chord-actions').hidden=!(practiceStyle==='chords'&&midiModel&&instrument==='guitar');
   $('touch-description').textContent = practiceStyle === 'chords' && midiModel ? '下の指板で弦を押さえて「ストローク」。正しい形なら次のコードへ進みます。' : '下の音を押して進めます。マイク判定とは別の体験です。';
   rounds = matchedCount = 0; newFollower();
-  const unique = [...new Map(notes.map(n => [`${n.string}-${n.fret}`, n])).values()];
+  const unique = [...new Map(notes.map(n => [`${n.string}-${n.fret}`, n])).values()].sort((a, b) => a.midi - b.midi);
   $('touch-keys').innerHTML = unique.map((n, i) => `<button data-key="${i}" aria-label="${noteLabel(n)}">${instrument === 'sanshin' ? n.symbol : noteName(n.midi)}<small>${instrument === 'sanshin' ? noteName(n.midi) : `${n.string}弦 / ${n.fret}`}</small></button>`).join('');
   $('touch-keys').onclick = event => {
     const button = event.target.closest('[data-key]');
     if (!button || mode !== 'touch' || follower.done) return;
     const played = unique[Number(button.dataset.key)];
     tone(played.midi).catch(error => feedback(error.message));
-    if (played.midi === notes[follower.index]?.midi) advance(follower.accept(performance.now()));
+    const right = played.midi === notes[follower.index]?.midi;
+    button.classList.remove('hit', 'miss'); button.classList.add(right ? 'hit' : 'miss');
+    setTimeout(() => button.classList.remove('hit', 'miss'), 260);
+    if (right) advance(follower.accept(performance.now()));
     else feedback('もう一度。大きく表示されている音を選んでみましょう。');
   };
   $('input-label').textContent = '準備できたら始めましょう';
