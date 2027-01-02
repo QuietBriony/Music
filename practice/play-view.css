@@ -27,3 +27,53 @@
 }
 /* The microphone tip says nothing while the screen keys or the guide are in use. */
 body.focused:is([data-mode=touch],[data-mode=demo]) #practice-input-status{display:none}
+
+/* Once the video is there, its controls sit right under it and the notes about
+   loading it come after them. */
+@media(min-width:651px){
+ #singalong-screen[data-player-ready=true] .sing-video-card{display:flex;flex-direction:column}
+ #singalong-screen[data-player-ready=true] .sing-video-card .sing-load-area{order:1;padding-block:12px 0}
+ #singalong-screen[data-player-ready=true] .sing-video-card .sing-source-links{order:2}
+}
+@media(min-width:651px) and (max-width:999px){.sing-target-row .sing-next{grid-template-areas:'label label' 'name diagram' 'count count'}}
+
+/* Sing & play on an upright phone: video, one row of controls, both chords.
+   The video keeps its full width and at least 200px, and nothing covers it.
+   Only the order changes, so the player is never reloaded. */
+@media(max-width:650px){
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-workspace{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:none;gap:8px 10px;align-items:center}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-workspace :is(.sing-video-card,.sing-video-controls,.sing-performance-controls,.sing-performance-controls>.song-practice-tools){display:contents}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-workspace>*,
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] :is(.sing-video-card,.sing-video-controls,.sing-performance-controls,.song-practice-tools)>*{grid-area:auto/1/auto/-1;order:20;margin:0;min-width:0}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-material-choice{order:0}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-player{order:1;margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%);scroll-margin-top:var(--practice-safe-top,0px)}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-player:has(iframe){padding:0}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-player iframe{border-radius:0}
+ /* One place for the main button: play, stop, and "the fingers are on" when
+    the video waits for a chord change. */
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] :is(#sing-play,#sing-continue){order:2;grid-column:1;min-height:48px;font-size:.95rem;background:#285d47;border-color:#285d47;color:#fff}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true][data-playing=true] #sing-play{background:#f8e8d9;border-color:#b86d46;color:#78371b}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true]:has(#sing-continue:not([hidden])) #sing-play{display:none}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-back{order:3;grid-column:2;min-height:48px;padding-inline:14px}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-video-time{order:4;grid-column:3;font-size:.8rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+ /* What to do next is said right under the button that was pressed. While the
+    song runs it moves below the chords, so the chords never jump. */
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-status{order:5;font-size:.84rem;line-height:1.55;min-height:0}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-status:empty{display:none}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true]:is([data-playing=true],:has(#sing-continue:not([hidden]))) #sing-status{order:9}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .song-seek-label{order:6;padding:0;font-size:.8rem}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-shape-card{order:8;padding:12px 14px;box-shadow:none}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-target-row .sing-next{grid-template-columns:minmax(max-content,1fr) minmax(0,76px);grid-template-areas:'label label' 'name diagram' 'count diagram'}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] :is(#sing-next-diagram,#sing-next-diagram svg){width:100%;max-width:76px}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-lyrics-host{order:10}
+ /* The rest, in the order it is reached for. */
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-song-start{order:11;grid-column:1;align-self:end}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-video-controls>label{order:12;grid-column:2/-1}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] :is(#sing-phrase,#sing-phrase-next){order:13}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-phrase{grid-column:1}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] #sing-phrase-next{grid-column:2/-1}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .song-practice-tools>label{order:14}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-loop-controls{order:21}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-load-area{order:22;padding:8px 0 0}
+ body:not(.sing-diagram-only) #singalong-screen[data-player-ready=true] .sing-source-links{order:23}
+}
