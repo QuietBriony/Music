@@ -1486,12 +1486,6 @@
     if (status) status.textContent = text || "";
   }
 
-  function formatDwellSeconds(trace, genre) {
-    const dwell = trace?.dwell_ms_by_genre?.[genre];
-    const seconds = Math.round((Number(dwell) || 0) / 1000);
-    return seconds > 0 ? `${seconds}s` : "";
-  }
-
   function syncReviewMoment() {
     const btn = $("fm_sync");
     if (!started) {
@@ -1506,18 +1500,14 @@
     if (btn) btn.disabled = true;
     try {
       const result = api.sync();
-      const packet = result?.payload?.packet || api.last || null;
-      const hazama = packet?.performance_state?.hazama_fm || null;
-      const trace = hazama?.listening_trace || null;
-      const genre = trace?.current_genre || hazama?.genre || getCurrentGenre();
-      const dwell = formatDwellSeconds(trace, genre);
-      const cue = hazama?.review_cue || packet?.routing?.openclaw?.next_action?.fm_review_cue || null;
-      const cueLabel = cue?.short_label || cue?.target_repo || "";
-      const stored = result?.stored || result?.broadcast;
-      setSyncStatus(stored ? `saved ${genre}${dwell ? ` ${dwell}` : ""}${cueLabel ? ` -> ${cueLabel}` : ""}` : "sync failed");
+      const genre = getCurrentGenre();
+      const energy = getCurrentEnergy();
+      const bpm = currentBpmValue();
+      setSyncStatus([genreLabel(genre), ENERGY_LABELS[energy], bpm && `毎分${Math.round(bpm)}拍`].filter(Boolean).join("・"));
+      window.MusicSyncHandoff?.show($("fm-sync-next"), { payload: result.payload, from: "fm", genre, energy, bpm });
     } catch (err) {
       console.warn("[Hazama FM] review sync failed:", err);
-      setSyncStatus("sync failed");
+      setSyncStatus("うまく控えられませんでした。もう一度押してください。");
     } finally {
       if (btn) btn.disabled = false;
     }

@@ -352,6 +352,7 @@
         "fm-runtime-status",
         "fm-section",
         "fm-shuffle-status",
+        "fm-sync-next",
         "fm-sync-status",
         "fm-trace-body",
         "fm-trace-btn",
@@ -374,7 +375,7 @@
           "target": "document.getElementById(id)"
         },
         "dollar_calls": {
-          "literal_call_count": 64,
+          "literal_call_count": 65,
           "literal_call_counts": {
             "auto_toggle": 1,
             "background_value": 2,
@@ -404,6 +405,7 @@
             "fm-runtime-status": 1,
             "fm-section": 1,
             "fm-shuffle-status": 1,
+            "fm-sync-next": 1,
             "fm-sync-status": 1,
             "fm-trace-body": 1,
             "fm-trace-btn": 1,
@@ -449,6 +451,7 @@
             "fm-runtime-status",
             "fm-section",
             "fm-shuffle-status",
+            "fm-sync-next",
             "fm-sync-status",
             "fm-trace-body",
             "fm-trace-btn",
@@ -1267,6 +1270,10 @@
         {
           "id": "fm-shuffle-status",
           "tag": "span"
+        },
+        {
+          "id": "fm-sync-next",
+          "tag": "div"
         },
         {
           "id": "fm-sync-status",

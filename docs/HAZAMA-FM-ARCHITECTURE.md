@@ -399,7 +399,7 @@ test／namima-labはエッセンス回収済みを照合して正式GitHub archi
 >
 > `last_verified_commit: fdef2dbf222b65d9445d7a060cc70443d1259287`
 >
-> Current cache / asset tuple: `hazama-fm-v440`, `engine.js?v=fm-119`,
+> Current cache / asset tuple: `hazama-fm-v440`, `engine.js?v=fm-121`,
 > `style.css?v=fm-28`, `fm.css?v=fm-56`, `audio/genre-flavor.js?v=fm-82`, `fm.js?v=fm-73`,
 > `band-room.js?v=br-273`, `band-room.css?v=br-99`。
 > 公開deploy済みかどうかは別契約で、この値は現在のrepo treeを表す。

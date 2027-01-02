@@ -51,13 +51,14 @@
        the heavy CDN scripts + checkpoint (~5 MB) are fetched lazily on
        first click of #fm-ai-fill so page load stays light. -->
   <script src="audio/ai-fills.js?v=fm-71" defer></script>
-  <script src="audio/music-stack-routing.js?v=fm-120" defer></script>
-  <script src="audio/music-focus-modulation.js?v=fm-120" defer></script>
-  <script src="audio/music-recorder.js?v=fm-120" defer></script>
-  <script src="audio/music-packet.js?v=fm-120" defer></script>
-  <script src="audio/music-hazama-feedback.js?v=fm-120" defer></script>
-  <script src="engine.js?v=fm-120" defer></script>
+  <script src="audio/music-stack-routing.js?v=fm-121" defer></script>
+  <script src="audio/music-focus-modulation.js?v=fm-121" defer></script>
+  <script src="audio/music-recorder.js?v=fm-121" defer></script>
+  <script src="audio/music-packet.js?v=fm-121" defer></script>
+  <script src="audio/music-hazama-feedback.js?v=fm-121" defer></script>
+  <script src="engine.js?v=fm-121" defer></script>
   <script src="audio/playback-guard.js?v=fm-1" defer></script>
+  <script src="audio/sync-handoff.js?v=fm-1" defer></script>
   <script src="fm.js?v=fm-73" defer></script>
 </head>
 
@@ -132,9 +133,14 @@
 
       <div class="fm-rows">
         <section class="fm-row" id="fm-review">
-          <div><h2>いまの音を次へ渡す</h2><p>音は送らず、ジャンルやテンポなどの設定だけを渡します。</p></div>
+          <div><h2>いまの音を次へ渡す</h2><p>音は送りません。設定の値だけを渡します。</p></div>
           <button id="fm_sync" type="button">SYNC</button>
           <div id="fm-sync-status" class="fm-row-note" role="status"></div>
+          <div id="fm-sync-next" class="sync-next" hidden>
+            <p><strong data-sync-title></strong><span data-sync-reason></span></p>
+            <a data-sync-open target="_blank" rel="noopener">開く</a>
+            <a data-sync-desk target="_blank" rel="noopener">Deskでくわしく</a>
+          </div>
         </section>
 
         <section class="fm-row" id="fm-audition">
@@ -145,7 +151,7 @@
 
         <!-- engine.js の MicFollowState が label / bar / detail を書き、panel のクラスで状態を伝える。 -->
         <div class="fm-row" id="mic_follow_panel">
-          <div><h2>マイクで太鼓が反応する</h2><p>歌や手拍子の強さに合わせます。録音はしません。</p></div>
+          <div><h2>マイクで太鼓が反応する</h2><p>歌や手拍子に合わせます。録音はしません。</p></div>
           <button id="fm-mic-follow-enable" type="button">マイクを使う</button>
           <button id="fm-mic-follow-disable" type="button" disabled>マイクを切る</button>
           <div class="fm-mic-live">
