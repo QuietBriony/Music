@@ -1,6 +1,6 @@
 # Session Ledger — music-stack
 
-2027-01-02　共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49。BL-056の土台。PWAの更新を「版の組」での入れ替えに変え、v485からの更新を自動の検査に残しました。更新の案内は app-update.js にまとめ、画面が古い時だけ下に1行で出します。Listenの表紙を2画面ほどに縮め、年鑑・制作メモ・HAZAMAの判定待ちは消さずに「記録と制作メモ」へ畳みました（BL-041は判定待ちのまま）。公開前。実iPhoneでの更新と圏外は未確認です。
+2027-01-02　共通PWA hazama-fm-v486、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=49。BL-056の土台。PWAの更新を「版の組」での入れ替えに変え、v485からの更新を自動の検査に残しました。更新の案内は app-update.js にまとめ、画面が古い時だけ下に1行で出します。Listenの表紙を2画面ほどに縮め、年鑑・制作メモ・HAZAMAの判定待ちは消さずに「記録と制作メモ」へ畳みました（BL-041は判定待ちのまま）。「リテイク・AI再現の7曲」は、遊び検討ではなくリテイクが開くように直しました。公開前。実iPhoneでの更新と圏外は未確認です。
 
 2026-12-31　共通PWA hazama-fm-v485、band-room.js?v=br-315、band-room.css?v=br-125、audio/premix-preview.mjs?v=48。「カラオケ」と「遊び検討」に、iPhoneのボイスメモでの参加と新ネタの案内を追加しました。「いいねのうた」と「小石」を例に、鼻歌やリフから一緒に曲を作れることを伝えます。既存の2曲へリンクし、音源、再生処理、投稿項目、D1に変更はありません。
 

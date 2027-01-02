@@ -167,6 +167,17 @@ assert.match(html,/data-play-path="live">\s*<h3><a class="path-primary" href="ba
 assert.ok(livePath.steps.slice(1).some(step => step.href.includes("mix=drums-only")));
 assert.ok(livePath.steps.slice(1).some(step => step.href.includes("song=hey")));
 assert.ok(options.some(([_, href]) => href.includes("song=human-fly") && href.includes("mode=original")));
+// Band Roomの面は、名前と行き先の組で確かめる。mode=retakes は昔のリンク用で、今は遊び検討が開く。
+const surfaces = { カラオケ: ["album-sing", "karaoke"], リテイク: ["album-ai", "remake"], 遊び検討: ["album-ideas", "ideas"] };
+const bandRoom = read("band-room.html");
+for (const [name, [id, mode]] of Object.entries(surfaces)) {
+  const [link] = bandRoom.match(new RegExp(`<a [^>]*id="${id}"[^>]*>[^<]*`)) || [""];
+  assert.ok(link.includes(`href="band-room.html?mode=${mode}"`) && link.endsWith(name), `Band Room surface moved: ${name}`);
+}
+const surfaceLinks = catalog.public_navigation.play_paths.flatMap(path => [...path.steps, ...(path.more || [])])
+  .flatMap(link => Object.entries(surfaces).filter(([name]) => link.label.includes(name)).map(([name, [, mode]]) => ({ ...link, name, mode })));
+assert.deepEqual(surfaceLinks.map(link => link.name).sort(), Object.keys(surfaces).sort(), "Listen links each Band Room surface once");
+for (const { label, href, mode } of surfaceLinks) assert.equal(new URL(href, "https://music-stack.pages.dev/").searchParams.get("mode"), mode, `${label} opens another surface`);
 for (const path of catalog.public_navigation.play_paths) {
   for (const step of path.steps) {
     expected.add(canonical(step.href || publicHref(step.tool_id)));
