@@ -1,29 +1,37 @@
 /* =========================================================
-   Hazama FM — Service Worker
-   - Precaches the FM-mode shell (fm.html + scripts + icons).
-   - Network-first for the HTML so deploys propagate quickly.
-   - Cache-first for static assets (CSS/JS/SVG/PNG).
-   - Stale-while-revalidate for presets JSON.
-   - Bypasses Range requests (audio streams) and non-GET.
+   Music Stack — 共通の Service Worker（Hazama FM / Core Rig / Band Room / Lyric Lab / Listen）
+   - 1つの版は、画面（HTML）と部品（JS・CSS・曲目）を一組で保存する。
+     全部そろった時だけ新しい版へ替わり、欠けたら前の版を丸ごと残す。
+   - 画面はまず通信し、2.5秒で届かなければ保存済みを出す。
+     通信で届いたHTMLは保存しない（古い部品と混ざるため）。
+   - 部品は保存済みを先に使う。外部の版つき部品（Tone.js・音のサンプル）は更新しても残す。
+   - 音声の部分取得（Range）・GET以外・/api/ には触らない。
+   検査：scripts/check-sw-update.mjs（v485からの更新）、check-cloudflare-pwa-contract.mjs
 ========================================================= */
 
-const VERSION = "hazama-fm-v485";
+// このファイルか、一覧のファイルを変えて公開する時は、必ず番号を上げる。
+// 同じ番号のまま出すと、今動いている版の保存を直接書き換えてしまう。
+const VERSION = "hazama-fm-v486";
 const CACHE_PREFIX = "hazama-fm-";
-const STATIC_CACHE = `${VERSION}-static`;
-const RUNTIME_CACHE = `${VERSION}-runtime`;
+const STATIC_CACHE = `${VERSION}-static`;    // この版の一組。取り込みの時だけ書く
+const RUNTIME_CACHE = `${VERSION}-runtime`;  // 開いた時に増えた物（説明書、一覧にない画面）
+const PARTS_CACHE = "hazama-fm-parts";       // 外部の版つき部品。版を替えても消さない
+const PARTS_LIMIT = 260;                     // 曲目の全サンプル220件＋AI fillが収まる数
+const PAGE_WAIT_MS = 2500;
+const EXTRAS_WAIT_MS = 8000;
+const SWITCH_WAIT_MS = 1500;
+const TONE_URL = "https://unpkg.com/tone@14.8.49/build/Tone.js";
 
-// Files we need available offline. Keep tight — engine.js is large but
-// the whole point is offline focus listening.
+// 1行に1つ。自分のファイルの ?v= を上げたら、同じ行だけを合わせる。
 const PRECACHE_URLS = [
   "fm.html",
   "index.html",
   "listen.html",
+  "app-update.js?v=1",
   "config/music-stack-tools.json",
   "docs/MUSIC-STACK-SYSTEM-MANUAL.md",
   "docs/VISUAL-COMPOSER-PLAN.md",
   "lyric-lab.html",
-  "lyric-lab.css",
-  "lyric-lab.js",
   "lyric-lab.css?v=notebook-9",
   "lyric-flow.js?v=2",
   "lyric-flow-panel.js?v=3",
@@ -53,7 +61,7 @@ const PRECACHE_URLS = [
   "audio/karaoke-requests.mjs?v=1",
   "audio/karaoke-sheet.mjs?v=1",
   "audio/karaoke-cues.mjs?v=1",
-  "audio/premix-preview.mjs?v=48",
+  "audio/premix-preview.mjs?v=49",
   "audio/premix-player.mjs?v=9",
   "audio/band-album.mjs?v=11",
   "audio/ai-album.mjs?v=6",
@@ -61,7 +69,7 @@ const PRECACHE_URLS = [
   "audio/premix-mastering.mjs?v=1",
   "presets/tabasco-premix/provenance.json",
   "presets/arcb-retakes/provenance.json?v=5",
-  "audio/physical-band/session-panel.mjs?v=13",
+  "audio/physical-band/session-panel.mjs?v=14",
   "audio/physical-band/session-media.mjs?v=5",
   "audio/physical-band/session-source.mjs?v=6",
   "audio/physical-band/session-synthesis.mjs?v=2",
@@ -124,7 +132,6 @@ const PRECACHE_URLS = [
   "docs/tabasco-lyrics-final.md",
   "docs/tabasco-lyrics-timed.json",
   "docs/BAND-ROOM-MANUAL.md",
-  "docs/BAND-ROOM-CHANGELOG.md",
   "docs/BAND-ROOM-USAGE.md",
   "docs/AI-RECREATION-EXPORT.md",
   "docs/SAMPLE-CATALOG-GUIDE.md",
@@ -140,7 +147,6 @@ const PRECACHE_URLS = [
   "docs/runtime-browser-listening-checklist.md",
   "docs/listening-feedback-backlog.md",
   "docs/USER-NOTES-MEMO.md",
-  "docs/CODEX-HANDOFF.md",
   "fm.css?v=fm-55",
   "fm.js?v=fm-72",
   "style.css?v=fm-28",
@@ -182,6 +188,7 @@ const PRECACHE_URLS = [
   "manifest-mixer.webmanifest",
   "manifest-band-room.webmanifest",
   "manifest-band-room.webmanifest?v=br-icon-1",
+  "manifest-listen.webmanifest",
   "icons/icon-96.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
@@ -197,6 +204,11 @@ const PRECACHE_URLS = [
   "icons/mixer-512.png",
   "icons/mixer-512-maskable.png",
   "icons/mixer-apple-touch-icon.png",
+  "icons/listen-96.png",
+  "icons/listen-192.png",
+  "icons/listen-512.png",
+  "icons/listen-512-maskable.png",
+  "icons/listen-apple-touch-icon.png",
   "assets/background.svg",
   "assets/layer_01.svg",
   "assets/layer_02.svg",
@@ -206,40 +218,161 @@ const PRECACHE_URLS = [
   "assets/layer_06.svg"
 ];
 
+// 無くても画面と音は動く物。ここに当てはまらない物は、1つでも欠けたら版を替えない。
+const OPTIONAL = [/^docs\/(?!.*lyrics)/, /^(?:icons|assets|references)\//, /^manifest/, /(?:\.md|LICENSE)$/];
+const isOptional = (file) => OPTIONAL.some((pattern) => pattern.test(file));
+
+const listed = new Set(PRECACHE_URLS);
+const appDocuments = new Set(PRECACHE_URLS.filter((file) => !file.includes("/") && file.endsWith(".html")));
+const scopeUrl = (file) => new URL(file, self.registration.scope).href;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// HTMLが指す版つきの部品が、全部この版の一覧にあるか。1つでも違えば別の版のHTML。
+function sameRelease(html) {
+  const refs = [...html.matchAll(/\b(?:src|href)="([^"]+\?v=[^"]+)"/g)].map((match) => match[1]);
+  return refs.filter((ref) => !/^(?:[a-z]+:|\/\/)/i.test(ref)).every((ref) => listed.has(ref));
+}
+
+// ---- 取り込み ------------------------------------------------
+
+async function download(file) {
+  const load = () => fetch(new Request(scopeUrl(file), { cache: "no-cache" }));
+  let response = await load().catch(() => null);
+  if (!response || response.status >= 500 || response.status === 429) {
+    await sleep(1000);
+    response = await load();
+  }
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  // Pagesは .html を拡張子なしへ転送する。たどった返事のままでは画面に返せない。
+  if (!response.redirected) return response;
+  const headers = new Headers(response.headers);
+  headers.delete("content-encoding");
+  headers.delete("content-length");
+  return new Response(await response.blob(), { headers });
+}
+
+// WebKit（iPhone）は、取り込みに失敗した保存を同じ名前のまま使うと、後から書いた物が
+// 黙って消える。空になった保存は作り直し、最後に必ず中身を数える。
+async function openFresh(name) {
+  const cache = await caches.open(name);
+  if ((await cache.keys()).length) return cache;
+  await caches.delete(name);
+  return caches.open(name);
+}
+
+async function takeSnapshot() {
+  const cache = await openFresh(STATIC_CACHE);
+  const saved = new Set((await cache.keys()).map((request) => request.url));
+  const required = PRECACHE_URLS.filter((file) => !isOptional(file) && !appDocuments.has(file));
+  const pages = new Map();
+  const results = await Promise.allSettled([
+    ...[...appDocuments].map(async (file) => {
+      const response = await download(file);
+      if (!sameRelease(await response.clone().text())) throw new Error(`${file}: 別の版のHTML`);
+      pages.set(file, response);
+    }),
+    ...required.map(async (file) => {
+      // 前回の途中まで届いた分は使う。版番号のない物は中身が変わりうるので取り直す。
+      if (file.includes("?v=") && saved.has(scopeUrl(file))) return;
+      await cache.put(scopeUrl(file), await download(file));
+    })
+  ]);
+  const missing = results.filter((result) => result.status === "rejected");
+  // ここで止まると、動いている版と保存はそのまま残る。次に開いた時に続きから取る。
+  if (missing.length) throw new Error(`更新を見送り: ${missing.map((result) => result.reason?.message).join(" / ")}`);
+  // HTMLは最後に置く。HTMLがある保存は、部品も全部そろっている。
+  for (const [file, page] of pages) await cache.put(scopeUrl(file), page);
+  const kept = new Set((await cache.keys()).map((request) => request.url));
+  const lost = [...required, ...pages.keys()].filter((file) => !kept.has(scopeUrl(file)));
+  if (lost.length) {
+    await caches.delete(STATIC_CACHE);
+    throw new Error(`保存できていない: ${lost.length}件`);
+  }
+  return cache;
+}
+
+// Tone.jsは先に受け取っておき、この版に替わってから保存する（取れなくても更新は成功）。
+// 本文の最後まで届いた物だけを渡す。途中の物を渡すと、切り替えが受信の終わりを待つ。
+let tone = null, switched = false;
+async function takeTone() {
+  if ((await (await caches.open(PARTS_CACHE)).match(TONE_URL))?.ok) return;
+  const response = await fetchPart(TONE_URL);
+  if (!response?.ok) return;
+  await response.clone().arrayBuffer();
+  if (switched) await (await caches.open(PARTS_CACHE)).put(TONE_URL, response);
+  else tone = response;
+}
+
+async function takeExtras(cache) {
+  await Promise.allSettled([
+    takeTone(),
+    ...PRECACHE_URLS.filter(isOptional).map(async (file) => cache.put(scopeUrl(file), await download(file)))
+  ]);
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => {
-      // Use individual adds so one missing file doesn't fail the whole install.
-      return Promise.all(
-        PRECACHE_URLS.map((url) =>
-          cache.add(url).catch((err) => {
-            console.warn("[Hazama FM SW] precache miss:", url, err);
-          })
-        )
-      );
-    }).then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const cache = await takeSnapshot();
+    await Promise.race([takeExtras(cache), sleep(EXTRAS_WAIT_MS)]);
+    await self.skipWaiting();
+  })());
 });
 
+const releaseNumber = (name) => Number(/^hazama-fm-v(\d+)-/.exec(name)?.[1] || 0);
+async function olderSnapshots() {
+  const names = (await caches.keys()).filter((name) => /^hazama-fm-v\d+-static$/.test(name) && name !== STATIC_CACHE);
+  return names.sort((a, b) => releaseNumber(b) - releaseNumber(a));
+}
+
+async function tidyUp() {
+  const parts = await openFresh(PARTS_CACHE);
+  switched = true;
+  if (tone) await parts.put(TONE_URL, tone);
+  const old = (await caches.keys()).filter((name) =>
+    name.startsWith(CACHE_PREFIX) && ![STATIC_CACHE, RUNTIME_CACHE, PARTS_CACHE].includes(name));
+  // v485までは外部の部品も版ごとの保存に入っていた。確かめられる物だけ引き継ぐ。
+  // Tone.jsだけは確かめられない形でも引き継ぎ、次に使う時に取り直す（part）。
+  for (const name of old.filter((name) => name.endsWith("-runtime"))) {
+    const cache = await caches.open(name);
+    for (const request of await cache.keys()) {
+      if (!isPart(new URL(request.url)) || await parts.match(request.url)) continue;
+      const response = await cache.match(request);
+      if (response?.ok || request.url === TONE_URL) await parts.put(request.url, response);
+    }
+  }
+  await trimParts(parts);
+  // 開いたままの画面が後から読む部品のために、そろっている1つ前の版だけ残す。
+  let previous = null;
+  for (const name of await olderSnapshots()) {
+    if (await (await caches.open(name)).match(scopeUrl("listen.html"))) { previous = name; break; }
+  }
+  await Promise.all(old.filter((name) => name !== previous).map((name) => caches.delete(name)));
+}
+
+// 切り替えの間は、開いている画面も開こうとする画面も、通信を全部ここで待つ。
+// 片付けが長引いたら（外部の音が多い端末など）、画面を先に通して続きは裏で行う。
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) =>
-            key.startsWith(CACHE_PREFIX) && key !== STATIC_CACHE && key !== RUNTIME_CACHE
-          )
-          .map((key) => caches.delete(key))
-      )
-    ).then(() => self.clients.claim())
-  );
+  const tidied = tidyUp().catch((error) => console.warn("[Music Stack SW] activate:", error));
+  event.waitUntil(Promise.race([tidied, sleep(SWITCH_WAIT_MS)]).then(() => self.clients.claim()));
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "SKIP_WAITING") {
-    self.skipWaiting();
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+  // 開いている画面が、この版より古いかを答える（app-update.js の案内用）。
+  // 画面の方が新しい事もある（通信で先に届いた時）。それは案内しない。
+  if (event.data?.type === "RELEASE_CHECK") {
+    const number = (file) => Number(/(\d+)\D*$/.exec(file.split("?v=")[1] || "")?.[1] || 0);
+    const mine = new Map();
+    for (const file of PRECACHE_URLS.map(scopeUrl)) mine.set(file.split("?")[0], [...(mine.get(file.split("?")[0]) || []), file]);
+    const current = [...event.data.files].every((file) => {
+      const same = mine.get(file.split("?")[0]);
+      return !same || same.includes(file) || number(file) > Math.max(...same.map(number));
+    });
+    event.ports[0].postMessage({ version: VERSION, current });
   }
 });
+
+// ---- 画面（HTML） ---------------------------------------------
 
 function isHtmlRequest(request) {
   return request.mode === "navigate" ||
@@ -248,7 +381,6 @@ function isHtmlRequest(request) {
 
 // The static app document is shared by all song, mode and preset URLs.
 // Pages serves extensionless URLs; the GitHub mirror uses the /Music/ scope.
-const appDocuments = new Set(PRECACHE_URLS.filter(file => !file.includes("/") && file.endsWith(".html")));
 function appDocumentKey(url) {
   const scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return null;
@@ -257,83 +389,124 @@ function appDocumentKey(url) {
   return appDocuments.has(file) ? new URL(file, scope).href : null;
 }
 
+function offlinePage(url) {
+  const link = (href, label) => `<a href="${href.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">${label}</a>`;
+  return new Response(`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>電波がありません — Music Stack</title><style>
+:root{color-scheme:dark}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-content:center;gap:10px;padding:24px;box-sizing:border-box;background:#061119;color:#ecf7fa;font:16px/1.8 system-ui,-apple-system,sans-serif}
+h1{margin:0;font-size:1.35rem;line-height:1.5}p{margin:0 0 14px;color:#b2c5ce}a{display:flex;align-items:center;min-height:52px;color:inherit;text-decoration:none;border-top:1px solid rgba(214,238,246,.22)}a:last-child{border-bottom:1px solid rgba(214,238,246,.22)}a:focus-visible{outline:2px solid #71d9d0;outline-offset:3px}
+</style></head><body><h1>電波がなくて、この画面を開けません</h1><p>一度、通信できる所で開いておくと、次から圏外でも開けます。</p>${link(scopeUrl("listen.html"), "← 音を選ぶ")}${link(url.href, "もう一度試す")}</body></html>`,
+    { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+// 通信で新しいHTMLが届いた画面。部品も新しい組で渡すために覚えておく。
+const newerPages = new Set();
+
 async function navigate(event, url) {
   const { request } = event;
   const key = appDocumentKey(url);
-  let response;
+  const network = fetch(request).then(async (response) => {
+    // 本文の途中で止まる返事を「届いた」と数えない。
+    if (!key || !response.ok) return { response };
+    return { response, html: await response.clone().text() };
+  });
+  network.catch(() => {});
+  const saved = key
+    ? await caches.open(STATIC_CACHE).then((cache) => cache.match(key)).catch(() => undefined)
+    : await savedCopy(request, url);
+  if (!saved) {
+    try {
+      const { response } = await network;
+      if (!key) keepPage(event, request, response);
+      return response;
+    } catch { return offlinePage(url); }
+  }
+  const arrived = await Promise.race([network, sleep(PAGE_WAIT_MS)]).catch(() => null);
+  if (!arrived || arrived.response.status >= 500) return saved;
+  if (arrived.html && !sameRelease(arrived.html)) newerPages.add(event.resultingClientId || "");
+  if (!key) keepPage(event, request, arrived.response);
+  return arrived.response;
+}
+
+// 一覧にない画面（実験・一音ずつの初回など）だけ、開いた時の物を残す。
+function keepPage(event, request, response) {
+  if (!response.ok || response.redirected ||
+      !response.headers.get("content-type")?.includes("text/html") ||
+      response.headers.get("cache-control")?.includes("no-store")) return;
+  const copy = response.clone();
+  event.waitUntil(caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)).catch(() => {}));
+}
+
+// ---- 部品（同じサイト） ------------------------------------------
+
+// 曲目と説明書は ?cb=時刻 のような飾りを付けて呼ばれる。版番号(v)以外は無視する。
+function ignoresQuery(url) {
+  return /\/(?:presets|docs)\//.test(url.pathname) && /\.(?:json|md|html)$/.test(url.pathname);
+}
+
+// 保存の仕組みが使えない端末（容量切れなど）では「保存なし」として通信へ進む。
+const savedCopy = (request, url) => findSaved(request, url).catch(() => undefined);
+
+async function findSaved(request, url) {
+  const versioned = url.searchParams.has("v");
+  const options = { ignoreSearch: !versioned && ignoresQuery(url) };
+  for (const name of [STATIC_CACHE, RUNTIME_CACHE]) {
+    const saved = await (await caches.open(name)).match(request, options);
+    if (saved) return saved;
+  }
+  if (!versioned) return undefined;
+  for (const name of await olderSnapshots()) {
+    const saved = await (await caches.open(name)).match(request);
+    if (saved) return saved;
+  }
+  return undefined;
+}
+
+async function asset(event, url) {
+  const { request } = event;
+  if (!url.searchParams.has("v") && event.clientId && newerPages.has(event.clientId)) {
+    const fresh = await fetch(request).catch(() => null);
+    if (fresh?.ok) return fresh;
+  }
+  const saved = await savedCopy(request, url);
+  if (saved) return saved;
   try {
-    response = await fetch(request);
-  } catch {
-    const cache = await caches.open(STATIC_CACHE);
-    const cached = await cache.match(key || request);
-    if (!cached) return new Response("このページはオフラインでは開けません。", {
-      status:503, headers:{"Content-Type":"text/plain; charset=utf-8"}
-    });
-    // A precached .html may have followed a Pages redirect during install.
-    // A navigation with redirect:manual needs a response without that redirect history.
-    return cached.redirected ? new Response(cached.body, cached) : cached;
+    const response = await fetch(request);
+    if (response.ok) {
+      const copy = response.clone();
+      const key = !url.searchParams.has("v") && ignoresQuery(url) ? url.origin + url.pathname : request;
+      event.waitUntil(caches.open(RUNTIME_CACHE).then((cache) => cache.put(key, copy)).catch(() => {}));
+    }
+    return response;
+  } catch (error) {
+    // 圏外で版番号だけ違う曲目は、手元の版で続ける。
+    const near = ignoresQuery(url) && await (await caches.open(STATIC_CACHE)).match(request, { ignoreSearch: true });
+    if (near) return near;
+    throw error;
   }
-  if (response.ok && response.headers.get("content-type")?.includes("text/html") &&
-      !response.headers.get("cache-control")?.includes("no-store") &&
-      (!response.redirected || (key && appDocumentKey(new URL(response.url)) === key))) {
-    const copy = response.clone();
-    event.waitUntil(caches.open(STATIC_CACHE).then(cache => cache.put(key || request, copy)).catch(() => {}));
-  }
-  return response;
-}
-
-function isPresetRequest(url) {
-  return url.pathname.includes("/presets/") && url.pathname.endsWith(".json");
-}
-
-function isDocRequest(url) {
-  return url.origin === self.location.origin &&
-         url.pathname.includes("/docs/") &&
-         /\.(?:md|json|html)$/.test(url.pathname);
 }
 
 function isApiRequest(url) {
   return url.origin === self.location.origin && /\/api(?:\/|$)/.test(url.pathname);
 }
 
-function matchCachedRequest(request, options = {}) {
-  return caches.match(request).then((cached) => {
-    if (cached || !options.ignoreSearch) return cached;
-    return caches.match(request, { ignoreSearch: true });
-  });
-}
+// ---- 部品（外部・版つき） -----------------------------------------
+// どれも版やコミットで固定されたURL。一度取れば中身は変わらない。
 
 function isToneCdn(url) {
-  return url.hostname === "unpkg.com" && url.pathname.includes("/tone");
+  return (url.hostname === "unpkg.com" && url.pathname.includes("/tone")) ||
+         (url.hostname === "cdn.jsdelivr.net" && url.pathname.startsWith("/npm/@tonejs/"));
 }
 
-// fm-71: Magenta DrumsRNN runtime cache.
-//   - cdn.jsdelivr.net hosts @magenta/music core.js + music_rnn.js (~2 MB)
-//   - storage.googleapis.com/magentadata/.../drum_kit_rnn hosts the
-//     checkpoint shards (weights_manifest.json + group1-shard*.bin, ~3 MB)
-// Both are large, immutable per pinned version, and fetched only when
-// the user clicks 🎲 AI fill — so cache-first with opaque cache is
-// the right shape: first-click pays the cost, subsequent clicks are
-// instant + offline-capable.
+// fm-71: Magenta DrumsRNN。core.js + music_rnn.js（約2MB）と重み（約3MB）。
+// 「AI fill」を押した時だけ読む。
 function isMagentaCdn(url) {
   if (url.hostname === "cdn.jsdelivr.net" && url.pathname.includes("@magenta/music")) return true;
   if (url.hostname === "storage.googleapis.com" && url.pathname.includes("magentadata")) return true;
   return false;
 }
 
-// v230 / v394: online sample CDNs for AI 再現's real instruments + drum kits.
-//   - Tonejs/audio is content-pinned on jsDelivr for the catalog; the frozen
-//     engine.js legacy path still uses tonejs.github.io/audio
-//   - cdn.jsdelivr.net/gh/tidalcycles/dirt-samples hosts the dirt drum kits
-//   - cdn.jsdelivr.net/gh/nbrosowsky/tonejs-instruments hosts the guitar /
-//     bass / strings / flute samplers — including AI 再現's DEFAULT guitar
-//     (guitar-electric) and bass (bass-electric)
-// These are pulled from online-samples-catalog.json on demand. Before v230
-// the SW never cached them, so the AI band's real guitar + bass were dead
-// offline — even though the app's whole point is offline focus listening.
-// Cache-first with opaque cache (same shape as Tone/Magenta above): the
-// first online play pays the download, every later play — including
-// offline — is instant.
+// v230 / v394: AI再現の実楽器とドラム。Tonejs/audio、dirt-samples、tonejs-instruments。
+// 一度鳴らせば、圏外でも同じ音で鳴る。
 function isSampleCdn(url) {
   if (url.hostname === "tonejs.github.io" &&
       (url.pathname === "/audio" || url.pathname.startsWith("/audio/"))) return true;
@@ -343,6 +516,38 @@ function isSampleCdn(url) {
        path.includes("/gh/tidalcycles/dirt-samples@") ||
        path.includes("/gh/nbrosowsky/tonejs-instruments@"))) return true;
   return false;
+}
+
+const isPart = (url) => isToneCdn(url) || isMagentaCdn(url) || isSampleCdn(url);
+
+let trimming = Promise.resolve();
+async function trimParts(cache) {
+  const urls = (await cache.keys()).map((request) => request.url);
+  const retired = urls.filter((url) => new URL(url).hostname === "unpkg.com" && url !== TONE_URL);
+  const rest = urls.filter((url) => url !== TONE_URL && !retired.includes(url));
+  const extra = rest.slice(0, Math.max(0, rest.length + 1 - PARTS_LIMIT));
+  await Promise.all([...retired, ...extra].map((url) => cache.delete(url)));
+}
+
+// 中身の分からない返事（opaque）にせず、成功かどうかを確かめられる形で取る。
+const fetchPart = (url) => fetch(url, { mode: "cors", credentials: "omit" }).catch(() => null);
+
+async function part(request, keep) {
+  const cache = await caches.open(PARTS_CACHE).catch(() => null);
+  const saved = await cache?.match(request.url, { ignoreVary: true }).catch(() => undefined);
+  if (saved?.ok) return saved;
+  const arriving = fetchPart(request.url).then((response) => {
+    // 版を替えても残る保存なので、成功した返事だけを入れる。
+    if (response?.ok && cache) {
+      const stored = cache.put(request.url, response.clone());
+      trimming = Promise.allSettled([trimming, stored]).then(() => trimParts(cache)).catch(() => {});
+      keep(trimming);
+    }
+    return response;
+  });
+  if (!saved) return (await arriving) || fetch(request);
+  keep(arriving);
+  return saved;
 }
 
 self.addEventListener("fetch", (event) => {
@@ -363,88 +568,9 @@ self.addEventListener("fetch", (event) => {
   // Cache-Control: no-store; never let the PWA cache intercept or persist them.
   if (isApiRequest(url)) return;
 
-  // HTML navigation: network-first so new deploys are picked up.
-  if (isHtmlRequest(request) && url.origin === self.location.origin) {
-    event.respondWith(navigate(event, url));
-    return;
-  }
-
-  // Tone.js CDN: cache-first, opaque cache acceptable.
-  if (isToneCdn(url)) {
-    event.respondWith(
-      caches.match(request).then((cached) =>
-        cached ||
-        fetch(request).then((response) => {
-          const copy = response.clone();
-          caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
-          return response;
-        })
-      )
-    );
-    return;
-  }
-
-  // fm-71: Magenta CDN + checkpoint shards — cache-first, opaque OK.
-  if (isMagentaCdn(url)) {
-    event.respondWith(
-      caches.match(request).then((cached) =>
-        cached ||
-        fetch(request).then((response) => {
-          const copy = response.clone();
-          caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
-          return response;
-        })
-      )
-    );
-    return;
-  }
-
-  // v230: online sample CDNs (AI 再現 real instruments + drum kits) —
-  // cache-first so the AI band survives offline after one online play.
-  if (isSampleCdn(url)) {
-    event.respondWith(
-      caches.match(request).then((cached) =>
-        cached ||
-        fetch(request).then((response) => {
-          const copy = response.clone();
-          caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
-          return response;
-        })
-      )
-    );
-    return;
-  }
-
-  // Presets: stale-while-revalidate.
-  if (isPresetRequest(url)) {
-    event.respondWith(
-      matchCachedRequest(request, { ignoreSearch: true }).then((cached) => {
-        const fresh = fetch(request)
-          .then((response) => {
-            const copy = response.clone();
-            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
-            return response;
-          })
-          .catch(() => cached);
-        return cached || fresh;
-      })
-    );
-    return;
-  }
-
-  // Same-origin static assets: cache-first with background fill.
   if (url.origin === self.location.origin) {
-    event.respondWith(
-      matchCachedRequest(request, { ignoreSearch: isDocRequest(url) }).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        });
-      })
-    );
+    event.respondWith(isHtmlRequest(request) ? navigate(event, url) : asset(event, url));
+  } else if (isPart(url)) {
+    event.respondWith(part(request, (work) => event.waitUntil(work)));
   }
 });

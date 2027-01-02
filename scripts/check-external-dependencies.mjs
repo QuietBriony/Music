@@ -144,10 +144,11 @@ for (const dependency of manifest.dependencies) {
   }
 }
 
-const swVersion = sw.match(/const VERSION = "(hazama-fm-v\d+)";/)?.[1];
-assert.ok(swVersion, "sw.js cache version is missing");
+// 外部の部品は版つきのURLなので、PWAの版を替えても残る1つの保存に入る。
+const partsCache = sw.match(/const PARTS_CACHE = "([^"]+)";/)?.[1];
+assert.ok(partsCache && !/v\d/.test(partsCache), "sw.js must keep pinned external parts in one version-free cache");
 for (const dependency of manifest.dependencies.filter((item) => item.storage.class === "browser_runtime_cache")) {
-  assert.equal(dependency.storage.target, `${swVersion}-runtime`, `${dependency.id} runtime cache version drift`);
+  assert.equal(dependency.storage.target, partsCache, `${dependency.id} runtime cache drift`);
 }
 
 const catalogEntries = [...catalog.kits, ...catalog.instruments];
@@ -261,5 +262,5 @@ const modelCount = manifest.dependencies.filter((item) => item.kind === "repo_ex
 console.log(
   `External dependency check passed (${manifest.dependencies.length} dependencies; ${catalogEntries.length} catalog entries; ` +
   `${mutableUrls} mutable URLs; licenses verified/pending/N-A ${licenseCounts.verified}/${licenseCounts.pending}/${licenseCounts.not_applicable}; ` +
-  `${modelCount} repo-external models; ${trackedWeights.length} tracked weights; ${swVersion})`
+  `${modelCount} repo-external models; ${trackedWeights.length} tracked weights; ${partsCache})`
 );

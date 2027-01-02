@@ -162,8 +162,11 @@ function loadServiceWorkerHarness(cacheKeys, options = {}) {
     },
     async open(key) {
       opened.push(key);
+      cacheSet.add(key);
       return {
         async add() {},
+        async keys() { return []; },
+        async delete() { return false; },
         async put(key, response) { options.documents?.set(key.url || key, response); },
         async match(key) { return options.documents?.get(key.url || key)?.clone(); }
       };
@@ -183,6 +186,7 @@ function loadServiceWorkerHarness(cacheKeys, options = {}) {
   };
   const sandbox = {
     AbortController,
+    Headers,
     Promise,
     Request,
     Response,
@@ -220,15 +224,23 @@ assert.ok(version, "Service worker should expose a hazama-fm-vN version");
     await Promise.all(writes);
     return result;
   }
-  await navigate("band-room?song=hey");
+  // Every song / mode / preset URL shares one static document. Only the release install
+  // writes it: a page that arrives over the network must never mix into an older snapshot.
+  assert.equal(await (await navigate("band-room?song=hey")).text(), "band");
   await navigate("band-room.html?song=sister");
-  assert.deepEqual([...documents.keys()], [ROOT_URL+"band-room.html"]);
+  assert.deepEqual([...documents.keys()], []);
   networkResponse = new Response("unavailable", {status:503, headers:{"Content-Type":"text/html"}});
-  assert.equal((await navigate("band-room.html")).status, 503);
+  assert.equal((await navigate("band-room.html")).status, 503, "An origin error is passed through when nothing is saved");
+  assert.deepEqual([...documents.keys()], [], "An origin error is never saved");
+  documents.set(ROOT_URL+"band-room.html", new Response("saved band", {headers:{"Content-Type":"text/html"}}));
+  assert.equal(await (await navigate("band-room?song=hey")).text(), "saved band", "An origin error falls back to the saved release");
   networkResponse = new Response("private", {headers:{"Content-Type":"text/html","Cache-Control":"no-store"}});
   await navigate("band-room.html?song=hey");
+  await navigate("private-page.html");
+  assert.deepEqual([...documents.keys()], [ROOT_URL+"band-room.html"], "no-store pages are never saved");
   online = false;
-  assert.equal(await (await navigate("band-room?song=electric-sheep")).text(), "band");
+  assert.equal(await (await navigate("band-room?song=electric-sheep")).text(), "saved band");
+  assert.equal(await (await navigate("band-room.html?song=hey&mode=stems")).text(), "saved band");
   assert.equal((await navigate("nested/band-room")).status, 503);
 }
 
@@ -236,11 +248,13 @@ assert.ok(version, "Service worker should expose a hazama-fm-vN version");
   const currentStatic = `${version}-static`;
   const currentRuntime = `${version}-runtime`;
   const oldMusic = "hazama-fm-v1-static";
+  const parts = "hazama-fm-parts";
   const sisterCaches = ["chill-pwa-v9", "drum-floor-pwa-v3", "namima-pwa-v8", "openclaw-pwa-v4"];
   const harness = loadServiceWorkerHarness([
     oldMusic,
     currentStatic,
     currentRuntime,
+    parts,
     ...sisterCaches
   ]);
   let activation;
@@ -249,6 +263,7 @@ assert.ok(version, "Service worker should expose a hazama-fm-vN version");
   assert.ok(harness.deleted.includes(oldMusic), "activate should delete an old Hazama FM cache");
   assert.ok(harness.cacheSet.has(currentStatic), "activate should preserve the current static cache");
   assert.ok(harness.cacheSet.has(currentRuntime), "activate should preserve the current runtime cache");
+  assert.ok(harness.cacheSet.has(parts), "activate should preserve the pinned external parts");
   for (const key of sisterCaches) {
     assert.ok(harness.cacheSet.has(key), `activate should preserve sister cache ${key}`);
   }
@@ -272,6 +287,7 @@ for (const path of ["api/lyric-drafts", "api/lyric-drafts?id=d1","api/arcb-reque
   let responsePromise = null;
   harness.listeners.get("fetch")({
     request: new Request(`${ROOT_URL}fm.css`),
+    waitUntil() {},
     respondWith(value) {
       responsePromise = Promise.resolve(value);
     }

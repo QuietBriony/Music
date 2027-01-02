@@ -3,9 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Music Stack — 公開ページと音楽の入口</title>
+  <title>Music Stack</title>
   <meta name="description" content="バンド、ラジオ、テクノ、静かな音。既存の公開ページを用途から選び、録音・作品・実験へ戻る音楽の入口。" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="manifest" href="manifest-listen.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/listen-192.png" />
+  <link rel="apple-touch-icon" href="icons/listen-apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Music Stack" />
   <meta name="theme-color" content="#061119" />
   <style>
     :root {
@@ -50,18 +56,18 @@
     .shell {
       position: relative;
       z-index: 1;
-      width: min(1180px, calc(100% - 28px));
+      max-width: 1208px;
       margin: 0 auto;
-      padding: calc(18px + env(safe-area-inset-top, 0px)) 0 36px;
+      padding: calc(18px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
     }
 
     header {
-      display: grid;
-      grid-template-columns: 1fr auto;
+      display: flex;
+      flex-wrap: wrap;
       align-items: end;
-      gap: 16px;
-      min-height: 104px;
-      padding: 8px 0 18px;
+      justify-content: space-between;
+      gap: 14px 24px;
+      padding: 8px 0 14px;
     }
 
     h1 {
@@ -85,12 +91,6 @@
       gap: 8px;
       justify-content: flex-end;
     }
-    .top-more { position:relative; }
-    .top-more summary { padding:9px 12px; min-height:44px; box-sizing:border-box; cursor:pointer; border:1px solid var(--line); border-radius:8px; font-size:.78rem; line-height:1.5; }
-    .top-more[open] { flex-basis:100%; }
-    .top-more[open] summary { margin-bottom:8px; }
-    .top-more a { margin:0 4px 6px 0; }
-
     .top-actions a,
     .mini-link {
       border: 1px solid var(--line);
@@ -316,9 +316,7 @@
       flex-wrap: wrap;
       gap: 10px;
       justify-content: space-between;
-      margin-top: 28px;
-      padding-top: 18px;
-      border-top: 1px solid var(--line);
+      margin-top: 24px;
       color: var(--muted);
       font-size: 0.76rem;
     }
@@ -328,8 +326,9 @@
     .skip-link { position: absolute; left: 14px; top: -100px; z-index: 5; padding: 14px; background: var(--bg); }
     .skip-link:focus { top: 8px; }
     .top-actions a, .mini-link { display: inline-block; min-height: 44px; line-height: 1.5; }
-    .eyebrow { margin: 0 0 12px; color: var(--cyan); font-size: .76rem; letter-spacing: .14em; }
-    .section-head h2 { font-size: 1rem; letter-spacing: .02em; text-transform: none; }
+    .top-actions a { display: inline-flex; align-items: center; }
+    .section-head h2, #public-tools { font-size: 1rem; letter-spacing: .02em; text-transform: none; }
+    #public-tools { margin-bottom: 10px; }
     .intent-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
     .intent-card { min-height: 155px; }
     .intent-card .intent-no { color: var(--cyan); font: .75rem ui-monospace, monospace; margin: 0 0 14px; }
@@ -357,10 +356,6 @@
     .tool-item a { overflow-wrap: anywhere; }
     .learning-panel { border-left: 3px solid var(--cyan); }
     .learning-panel p { line-height: 1.8; font-size: .88rem; }
-    .review-fold { border: 1px solid var(--line); border-radius: 8px; padding: 0 14px 14px; }
-    .review-fold:not([open]) { padding-bottom: 0; }
-    .review-fold > summary { padding-left: 0; }
-    .review-fold .grid, .review-fold .pass-grid { margin-top: 8px; }
     .return-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
     .return-card { min-height: 178px; padding: 20px; }
     .return-card strong { font-size: 1.22rem; line-height: 1.5; }
@@ -396,34 +391,59 @@
     .yearbook h3 { margin: 6px 0; font-size: 1rem; line-height: 1.65; }
     .yearbook p { margin: 6px 0; color: var(--muted); font-size: .88rem; line-height: 1.8; }
     .yearbook a { text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
-    .path-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:start; gap:12px; margin:16px 0; }
+    /* 表紙：音で選ぶ4枚。開いた1枚だけが横いっぱいになる */
+    .path-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:start; gap:12px; margin:0; }
     .play-path { --path-color:var(--cyan); padding:0 14px; border:1px solid var(--line); border-top:3px solid var(--path-color); border-radius:12px; background:linear-gradient(145deg,rgba(27,62,69,.64),var(--panel)); min-width:0; }
     .play-path[data-play-path="dub"] { --path-color:var(--amber); }
     .play-path[data-play-path="acid"] { --path-color:var(--rose); }
     .play-path[data-play-path="water"] { --path-color:var(--blue); }
+    .play-path:has(details[open]) { grid-column:1/-1; order:-1; }
     .play-path h3 { margin:0; font-size:1.14rem; }
     .path-primary { display:grid; gap:6px; padding:16px 0 12px; }
     .path-primary small { color:var(--path-color); font-size:.83rem; font-weight:500; }
-    .play-path summary { border-top:1px solid var(--line); color:var(--muted); cursor:pointer; min-height:44px; padding:12px 0; font-size:.82rem; }
-    .play-path details[open] { padding-bottom:10px; }
-    .play-path p { color:var(--muted); font-size:.88rem; line-height:1.8; margin:0; }
-    .path-actions { display:grid; gap:4px; margin-top:8px; }
-    .path-actions a { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; border-bottom:1px solid var(--path-color); font-size:.85rem; }
-    .path-actions a:hover { color:var(--path-color); }
-    .keep-moment { font-size:.85rem; color:var(--muted); line-height:1.9; }
-    .keep-moment a { color:var(--cyan); text-decoration:underline; text-underline-offset:4px; }
-    @media (max-width:760px) { .path-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .play-path { padding-inline:10px; } }
-    .bookmark-panel p { color: var(--muted); margin: 0; font-size: .85rem; line-height: 1.7; }
-    .public-box { margin-top: 22px; }
-    .public-box h3 { margin: 0; font-size: 1rem; line-height: 1.6; }
-    .public-box .guide-note { margin: 6px 0 12px; }
-    .public-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .public-entry { min-width: 0; padding: 15px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-    .public-entry:hover { background: var(--panel-strong); border-color: var(--cyan); }
-    .public-entry strong { display: flex; justify-content: space-between; gap: 12px; font-size: .95rem; line-height: 1.6; }
-    .public-entry strong span { color: var(--cyan); }
-    .public-entry > span { display: block; color: var(--muted); font-size: .84rem; line-height: 1.7; margin-top: 6px; }
-    @media (max-width: 560px) { .public-grid { grid-template-columns: 1fr; } }
+    .play-path summary { border-top:1px solid var(--line); color:var(--muted); min-height:44px; padding:12px 0; font-size:.82rem; }
+    .play-path details[open] { padding-bottom:12px; }
+    .play-path p { color:var(--muted); font-size:.88rem; line-height:1.75; margin:12px 0 0; }
+    .path-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); column-gap:20px; }
+    .path-actions a { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:46px; border-bottom:1px solid var(--line); font-size:.92rem; }
+    .path-actions a span { color:var(--path-color); }
+    .path-actions a:hover { border-color:var(--path-color); }
+    .path-actions .path-note { color:var(--muted); }
+    .keep-moment { margin:4px 0 0; }
+    .keep-moment a { display:inline-flex; align-items:center; min-height:44px; color:var(--muted); font-size:.88rem; }
+    .keep-moment b { margin-right:10px; color:var(--cyan); font-weight:500; text-decoration:underline; text-underline-offset:4px; }
+    @media (max-width:760px) { .path-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .play-path { padding-inline:10px; }
+      /* 右側を開いた時は左隣を下へ送り、押した場所を動かさない */
+      .play-path:nth-child(1) { order:-1; } .play-path:nth-child(n+3) { order:1; }
+      .play-path:has(details[open]) { order:0; } .play-path:nth-child(2):has(details[open]) { order:-2; }
+    }
+
+    /* アプリの一覧：1行に名前と用途 */
+    .app-list { columns:2; column-gap:36px; }
+    .app-row { display:grid; grid-template-columns:7.2rem minmax(0,1fr) auto; align-items:center; gap:10px; min-height:56px; padding:6px 2px; border-top:1px solid var(--line); break-inside:avoid; }
+    .app-row b { font-size:.96rem; font-weight:620; }
+    .app-row > span { color:var(--muted); font-size:.86rem; line-height:1.45; }
+    .app-row i { color:var(--cyan); font-style:normal; }
+    .app-row:hover { background:rgba(113,217,208,.07); }
+    @media (max-width:760px) { .app-list { columns:1; } }
+
+    /* 記録と制作メモ：表紙の外は全部この中。#で開いた場所は自動で開く */
+    .notes { margin-top:20px; border-block:1px solid var(--line); }
+    .notes > summary { padding:16px 2px; }
+    .notes > summary h2, .note > summary h2 { display:inline; letter-spacing:.02em; }
+    .notes > summary span { margin-left:12px; color:var(--muted); font-size:.84rem; font-weight:400; white-space:nowrap; }
+    .notes-label { margin:22px 0 4px; color:var(--cyan); font-size:.82rem; }
+    .note { border-top:1px solid var(--line); }
+    .note > summary { min-height:52px; padding:13px 2px; }
+    .note > summary h2 { font-size:.94rem; font-weight:560; }
+    .note[open] { padding-bottom:22px; }
+    .note[open] > summary h2 { color:var(--cyan); }
+    .note > section { margin-top:0; }
+    #notes, .note > section, #listening-library { scroll-margin-top:60px; }
+    .note > section > .section-note, .note > section > .guide-note:first-child { margin-top:0; }
+    .note .section-note { text-align:left; }
+    .note > section > .section-note { margin-bottom:12px; }
+    .note .collection-links { padding-inline:0; }
     @media (max-width: 560px) { .collection-grid { grid-template-columns: 1fr; } }
     @media (max-width: 680px) {
       .return-grid, .plan-steps { grid-template-columns: 1fr; }
@@ -445,12 +465,10 @@
       .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .pass-grid { grid-template-columns: 1fr; }
       .review-grid { grid-template-columns: 1fr; }
-      header { grid-template-columns: 1fr; align-items: start; }
-      .top-actions { justify-content: flex-start; }
     }
 
     @media (max-width: 560px) {
-      .shell { width: min(100% - 18px, 1180px); }
+      .shell { padding-inline: 10px; }
       .grid { grid-template-columns: 1fr; }
       .wide { grid-column: span 1; }
       .section-head { align-items: flex-start; flex-direction: column; }
@@ -462,23 +480,17 @@
   </style>
 </head>
 <body>
-  <a class="skip-link" href="#public-pages">公開ページ一覧へスキップ</a>
+  <a class="skip-link" href="#public-pages">音で選ぶへ進む</a>
   <div class="shell">
     <header>
       <div>
         <h1>Music Stack</h1>
         <p class="subtitle">バンドの録音、ブラウザ楽器、これまでの作品。</p>
       </div>
-      <nav class="top-actions" aria-label="作品と道具を探す">
-        <a href="#recorded-works">録音を聴く</a>
+      <nav class="top-actions" aria-label="このページの中">
         <a href="#public-tools">アプリ一覧</a>
-        <details class="top-more"><summary>探す・振り返る</summary>
-        <a href="#return-here">練習・制作ノート</a>
-        <a href="#collection-map">全体を把握</a>
-        <a href="#play-by-style">ジャンル・フォルダ</a>
-        <a href="#yearbook">年鑑・索引</a>
-        <a href="#start-here">今すぐ遊ぶ</a>
-        </details>
+        <a href="#recorded-works">録音を聴く</a>
+        <a href="#notes">記録と制作メモ</a>
       </nav>
     </header>
 
@@ -491,76 +503,159 @@
     <article class="play-path" data-play-path="live">
       <h3><a class="path-primary" href="band-room.html"><span>ARCB 原曲</span><small>Tabasco 全7曲 <span aria-hidden="true">→</span></small></a></h3>
       <details><summary>曲・使い方</summary>
-        <p>「再生」で TABASCO から Sister まで順に聴けます。曲名を押すとその曲から。「リテイク」で同じ7曲のAI再現を聴けます。「遊び検討」は全7曲。「生ベース・小石」を押すと、録音したベースにドラムと薄いギターを重ねた歌なしの一曲を聴けます。「セッション」を押すと、歌とベースに伴奏が応える「Bass Reply」から聴けます。「カラオケ」は月下から5曲。自分のパートを抜いて練習し、録り直しの希望や英詞の修正案を送れます。録音はiPhoneの「ボイスメモ」でも大丈夫。下の練習用リンクからは、Human Fly のドラムや Hey の歌とギターを試せます。</p>
-        <div class="path-actions"><a href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=190&amp;cue=1&amp;mix=drums-only#br-stems">Human Flyの3:10でドラムを練習 <span aria-hidden="true">→</span></a><a href="band-room.html?band=tabasco&amp;song=hey&amp;mode=stems#br-stem-echo">Heyで歌とギターを掛け合う <span aria-hidden="true">→</span></a></div>
-        <a class="mini-link" href="https://music-stack.pages.dev/lyric-lab.html?listen=live#listen-notes">このジャンルの試聴メモ →</a>
+        <div class="path-actions">
+          <a href="band-room.html?mode=karaoke">カラオケ・月下から5曲 <span aria-hidden="true">→</span></a>
+          <a href="band-room.html?mode=remake">リテイク・AI再現の7曲 <span aria-hidden="true">→</span></a>
+          <a href="band-room.html?mode=ideas">遊び検討・新曲とアレンジ <span aria-hidden="true">→</span></a>
+          <a href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=190&amp;cue=1&amp;mix=drums-only#br-stems">Human Flyの3:10でドラムを練習 <span aria-hidden="true">→</span></a>
+          <a href="band-room.html?band=tabasco&amp;song=hey&amp;mode=stems#br-stem-echo">Heyで歌とギターを掛け合う <span aria-hidden="true">→</span></a>
+          <a class="path-note" href="https://music-stack.pages.dev/lyric-lab.html?listen=live#listen-notes">聴いた感想を試聴メモへ <span aria-hidden="true">→</span></a>
+        </div>
+        <p>「再生」で1曲目から順に。曲名を押すと、その曲から。カラオケは自分のパートを抜いて練習できます。</p>
       </details>
     </article>
     <article class="play-path" data-play-path="dub">
       <h3><a class="path-primary" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=53&amp;cue=1&amp;mix=dub"><span>ダブ・エコー</span><small>Human Fly · Dub · 0:53 <span aria-hidden="true">→</span></small></a></h3>
       <details><summary>曲・使い方</summary>
-        <p>Human Flyの0:53で、声のあとをギターの反響が追うところへ。「調和と比べる」で元の演奏に戻り、「0:53に戻る」で同じ一節を比較。「Dub／Acidを聴く」から曲全体のアレンジも選べます。</p>
-        <div class="path-actions"><a href="band-room.html?band=tabasco&amp;song=electric-sheep&amp;mode=stems#br-stem-echo">Electric Sheepでリフに返す <span aria-hidden="true">→</span></a><a href="https://quietbriony.github.io/drum-floor/">リズムだけを掘る <span aria-hidden="true">→</span></a></div>
-        <a class="mini-link" href="https://music-stack.pages.dev/lyric-lab.html?listen=dub#listen-notes">このジャンルの試聴メモ →</a>
+        <div class="path-actions">
+          <a href="band-room.html?band=tabasco&amp;song=electric-sheep&amp;mode=stems#br-stem-echo">Electric Sheepでリフに返す <span aria-hidden="true">→</span></a>
+          <a href="https://quietbriony.github.io/drum-floor/">リズムだけを掘る <span aria-hidden="true">→</span></a>
+          <a class="path-note" href="https://music-stack.pages.dev/lyric-lab.html?listen=dub#listen-notes">聴いた感想を試聴メモへ <span aria-hidden="true">→</span></a>
+        </div>
+        <p>声のあとをギターの反響が追うところ。「調和と比べる」で元の演奏、「0:53に戻る」で同じ一節へ。</p>
       </details>
     </article>
     <article class="play-path" data-play-path="acid">
       <h3><a class="path-primary" href="https://music-private-live-workbench.pages.dev/?stage=techno"><span>テクノ・303</span><small>ライブセットを開く <span aria-hidden="true">→</span></small></a></h3>
       <details><summary>曲・使い方</summary>
-        <p>試奏台で再生し、明るさを一つ動かす。気に入った音を固定してから、別のパートを変える。</p>
-        <div class="path-actions"><a href="index.html">音の密度を探る <span aria-hidden="true">→</span></a><a href="fm.html">ラジオに任せる <span aria-hidden="true">→</span></a></div>
-        <a class="mini-link" href="https://music-stack.pages.dev/lyric-lab.html?listen=acid#listen-notes">このジャンルの試聴メモ →</a>
+        <div class="path-actions">
+          <a href="index.html">音の密度を探る <span aria-hidden="true">→</span></a>
+          <a href="fm.html">ラジオに任せる <span aria-hidden="true">→</span></a>
+          <a class="path-note" href="https://music-stack.pages.dev/lyric-lab.html?listen=acid#listen-notes">聴いた感想を試聴メモへ <span aria-hidden="true">→</span></a>
+        </div>
+        <p>再生して、明るさを一つ動かす。気に入った音は固定してから、別のパートへ。</p>
       </details>
     </article>
     <article class="play-path" data-play-path="water">
       <h3><a class="path-primary" href="https://quietbriony.github.io/namima/?scene=water_day"><span>静かな音</span><small>Namima・昼の水面 <span aria-hidden="true">→</span></small></a></h3>
       <details><summary>曲・使い方</summary>
-        <p>水面で二音なぞり、指を離して返事を待つ。「朝の庭」でも同じ二音を。葉がひらく間と音の跳ね方を聴き比べたら、Chillのピアノでひと息。</p>
-        <div class="path-actions"><a href="https://quietbriony.github.io/namima/?scene=garden_morning">Namima・朝の庭 <span aria-hidden="true">→</span></a><a href="https://quietbriony.github.io/chill/session.html">Chill・ピアノトリオ <span aria-hidden="true">→</span></a></div>
-        <a class="mini-link" href="https://music-stack.pages.dev/lyric-lab.html?listen=water#listen-notes">このジャンルの試聴メモ →</a>
+        <div class="path-actions">
+          <a href="https://quietbriony.github.io/namima/?scene=garden_morning">Namima・朝の庭 <span aria-hidden="true">→</span></a>
+          <a href="https://quietbriony.github.io/chill/session.html">Chill・ピアノトリオ <span aria-hidden="true">→</span></a>
+          <a class="path-note" href="https://music-stack.pages.dev/lyric-lab.html?listen=water#listen-notes">聴いた感想を試聴メモへ <span aria-hidden="true">→</span></a>
+        </div>
+        <p>水面で二音なぞり、指を離して返事を待つ。「朝の庭」でも同じ二音を。</p>
       </details>
     </article>
   </div>
-  <p class="keep-moment"><a href="https://music-stack.pages.dev/lyric-lab.html#listen-notes">試聴メモ・聴き直す</a>　残したい音と直したい所を分けて記録。同じ曲や景色に戻れます。</p>
+  <p class="keep-moment"><a href="https://music-stack.pages.dev/lyric-lab.html#listen-notes"><b>試聴メモ・聴き直す</b> 残したい音と、直したい所</a></p>
 </div>
-<h2 id="public-tools">アプリ一覧</h2>
-<div class="public-box" data-public-box="music">
-  <h3>Music — バンド・練習・作品棚</h3>
-  <p class="guide-note">演奏・練習・作品棚を同じMusicから。ギターと三線は「一音ずつ」で練習できます。</p>
-  <div class="public-grid">
-    <a class="public-entry" data-public-entry="band-room" href="band-room.html"><strong>Band Room / ARCB・Tabasco <span aria-hidden="true">→</span></strong><span>ARCB「Tabasco」のライブ原音を全7曲、曲順に再生。「カラオケ」は月下から5曲。自分のパートを抜いて練習し、録り直しの希望や一行ずつの英詞案を送れます。「リテイク」は同じ曲順でAI再現。「遊び検討」は「いいねのうた（満ち潮）」、Virtual ARCBの2曲（B）、セッション4曲の計7曲。最後は「生ベースに返す｜小石」。</span></a>
-    <a class="public-entry" data-public-entry="practice" href="practice/index.html"><strong>一音ずつ — ギターと三線 <span aria-hidden="true">→</span></strong><span>ギター11曲は動画とコード図で弾き語り。三線12曲は、てぃんさぐぬ花・月ぬ美しゃ・安波節の歌詞付き内蔵工工四と、ほか9曲の教材動画で練習。安里屋ゆんたも工工四で区間反復できます。赤田首里殿内・谷茶前節には伝承歌詞の読み方・意味も。</span></a>
-    <a class="public-entry" data-public-entry="hazama-fm" href="fm.html"><strong>Hazama FM <span aria-hidden="true">→</span></strong><span>ジャンルを選んで、ラジオのように流す。</span></a>
-    <a class="public-entry" data-public-entry="core-rig" href="index.html"><strong>Music Core Rig <span aria-hidden="true">→</span></strong><span>つまみを動かし、アシッドやIDMの音を探る。</span></a>
-    <a class="public-entry" data-public-entry="lyric-lab" href="lyric-lab.html"><strong>Lyric Lab <span aria-hidden="true">→</span></strong><span>問い、景色、しぐさから詩を書く。仮歌・伴奏・自分の歌を聴き比べ、試聴メモから同じ曲や景色を開き直せます。</span></a>
+<section aria-labelledby="public-tools">
+  <h2 id="public-tools">アプリ一覧</h2>
+  <div class="app-list">
+    <a class="app-row" data-public-entry="band-room" href="band-room.html"><b>Band Room</b><span>ARCBの7曲を聴く・練習する</span><i aria-hidden="true">→</i></a>
+    <a class="app-row" data-public-entry="practice" href="practice/index.html"><b>一音ずつ</b><span>ギターと三線をゆっくり練習</span><i aria-hidden="true">→</i></a>
+    <a class="app-row" data-public-entry="hazama-fm" href="fm.html"><b>Hazama FM</b><span>ジャンルを選んで流すラジオ</span><i aria-hidden="true">→</i></a>
+    <a class="app-row" data-public-entry="core-rig" href="index.html"><b>Core Rig</b><span>つまみで音の質感を探る</span><i aria-hidden="true">→</i></a>
+    <a class="app-row" data-public-entry="lyric-lab" href="lyric-lab.html"><b>Lyric Lab</b><span>詩を書いて、歌で確かめる</span><i aria-hidden="true">→</i></a>
+    <a class="app-row" data-public-entry="strudel-workbench" href="https://music-private-live-workbench.pages.dev/"><b>試奏台</b><span>テクノや303を演奏する</span><i aria-hidden="true">→</i></a>
+    <a class="app-row" data-public-entry="chill" href="https://quietbriony.github.io/chill/session.html"><b>Chill Session</b><span>静かなピアノトリオ</span><i aria-hidden="true">→</i></a>
+    <a class="app-row" data-public-entry="namima" href="https://quietbriony.github.io/namima/"><b>Namima</b><span>指でなぞる、水と庭の音</span><i aria-hidden="true">→</i></a>
+    <a class="app-row" data-public-entry="drum-floor" href="https://quietbriony.github.io/drum-floor/"><b>Drum Floor</b><span>ドラムのノリと休符を試す</span><i aria-hidden="true">→</i></a>
+    <a class="app-row" data-public-entry="desk" href="https://quietbriony.github.io/openclaw/"><b>OpenClaw Desk</b><span>今日やることを決める</span><i aria-hidden="true">→</i></a>
   </div>
-</div>
-<div class="public-box" data-public-box="workbench">
-  <h3>試奏台 — テクノ・アシッド・アンビエント</h3>
-  <p class="guide-note">試作ミックス、ライブセット、303／909は同じ試奏台。「一緒に鳴らす」で同期して重ねられます。</p>
-  <div class="public-grid">
-    <a class="public-entry" data-public-entry="strudel-workbench" href="https://music-private-live-workbench.pages.dev/"><strong>Strudel Live Workbench <span aria-hidden="true">→</span></strong><span>テクノ・アシッド・アンビエントを演奏。音色を固定し、展開を変え、気に入った試作を残す。</span></a>
-  </div>
-</div>
-<div class="public-box" data-public-box="siblings">
-  <h3>ほかの道具 — 静かな音・リズム・段取り</h3>
-  <p class="guide-note">前からある4つのアプリ。それぞれの役割を残して使います。</p>
-  <div class="public-grid">
-    <a class="public-entry" data-public-entry="chill" href="https://quietbriony.github.io/chill/session.html"><strong>Chill Session <span aria-hidden="true">→</span></strong><span>静かなピアノに、ベースとドラムを一つずつ。音を抜いたあとの余韻も聴けます。</span></a>
-    <a class="public-entry" data-public-entry="namima" href="https://quietbriony.github.io/namima/"><strong>Namima <span aria-hidden="true">→</span></strong><span>指で音をつなぐと、朝の庭では葉がひらき、夕景ではゆっくり音が下がる。5つの景色を巡り、好きな景色をメモに残せます。</span></a>
-    <a class="public-entry" data-public-entry="drum-floor" href="https://quietbriony.github.io/drum-floor/"><strong>Drum Floor <span aria-hidden="true">→</span></strong><span>ドラムのノリ・休符・強弱を試す。</span></a>
-    <a class="public-entry" data-public-entry="desk" href="https://quietbriony.github.io/openclaw/"><strong>OpenClaw Desk <span aria-hidden="true">→</span></strong><span>今日の目的と次の一手を決める。音は出さず、演奏する道具へ渡す。</span></a>
-  </div>
-</div>
-<nav class="index-links" aria-label="公開ページの続き"><a class="mini-link" href="#recorded-works">録音・公開デモを聴く →</a><a class="mini-link" href="#sound-experiments">音の実験 →</a><a class="mini-link" href="#visual-release">映像・公開 →</a><a class="mini-link" href="#tool-map">詳しい機能と使い方 →</a></nav>
-<details class="tool-group"><summary>別の入口・過去のアプリ <span>普段は上のURLへ</span></summary><div class="collection-links"><p>MusicのGitHub Pages版も同じ道具の別入口です。作品棚の端末間同期を使う時は、いつものMusicへ戻ってください。</p><a class="mini-link" href="https://quietbriony.github.io/Music/listen.html">Musicの別入口 →</a><p>test／namima-labは回収済みのアイデアと履歴を保管しています。残したエッセンスは、今の道具と試奏へつないでいます。</p><a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/archive-repo-harvest-audit.md">アーカイブの記録 →</a></div></details>
+</section>
 <!-- public-pages:end -->
     </section>
-    <section id="return-here" aria-labelledby="return-title">
-      <div class="section-head">
-        <h2 id="return-title">続きは、ここから。</h2>
-        <p class="section-note">このページをブックマークしておくと、次もここへ戻れます。</p>
+
+    <details class="notes">
+      <summary><h2>記録と制作メモ</h2><span>録音・使い方・年鑑</span></summary>
+      <div id="notes">
+      <p class="notes-label">聴く・触る</p>
+      <details class="note">
+        <summary><h2 id="recorded-title">前に作った音を聴く</h2></summary>
+        <section id="recorded-works" aria-labelledby="recorded-title">
+        <p class="section-note">既存の公開試聴ページ。過去版を含みます。</p>
+        <div class="collection-links">
+          <article><h3>Tabasco / ACE-Step デモ</h3><p>7曲の固定音声を聴き直す参照棚。Band Roomの演奏・パート操作とは別の入口です。</p><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/">7曲のデモを開く →</a></article>
+          <article><h3>namimaの録音・比較</h3><p>IDMのA / B / CとCの6分版、周波数アンビエントの候補。
+            namimaのブラウザ楽器とは別の、作成済み音声です。試聴ページだけでは元コードや編集素材の所在は分かりません。</p><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/idm-preview/">IDMの比較・6分版 →</a><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/namima-freq/">周波数アンビエント候補 →</a></article>
+        </div>
+      <div class="resume-panel" id="production-notebook">
+        <h3>自分の作品は「Music — 再開ノート」へ</h3>
+        <p>Googleドキュメント版で、<strong>作品年鑑・名前の索引・担当PC・素材の場所・試聴リンク・次の一手</strong>を読めます。
+          同じGoogleアカウントのDriveで「Music 再開ノート」を探してください。</p>
+        <a class="mini-link" href="https://drive.google.com/drive/u/0/search?q=Music%20%E5%86%8D%E9%96%8B%E3%83%8E%E3%83%BC%E3%83%88" rel="noreferrer">Driveで再開ノートを探す →</a>
+        <p>一度開いたら、Driveの「スター付き」に入れると次回すぐ戻れます。
+          見つからない場合は、Googleアカウントを切り替えて探してください。
+          非公開作品の名前や保存先は、再開ノート側で確認できます。</p>
       </div>
+      <div class="resume-panel" id="revive-ideas">
+        <h3>全部を思い出さなくていい。一区間から再開する。</h3>
+        <ol>
+          <li>再開ノートの<strong>試聴リール</strong>で、気になる音を一つ選ぶ。</li>
+          <li><strong>作品名と元曲の時刻</strong>を決めて、残したいものと一つ変えたいものを書く。</li>
+          <li><a class="mini-link" href="https://music-stack.pages.dev/lyric-lab.html#listen-notes">試聴メモ</a>か再開ノートに書いておく。素材を確かめ、元の音と比較できる別の版へつなぐ。</li>
+        </ol>
+        <blockquote class="note-example">「この曲の0:50〜1:20。低音は残して、パッドを少し減らしたい」</blockquote>
+        <p>スマホではまず試聴とメモ。パート別の素材がある曲はミックスから、完成音声がある曲は区間・フェード・効果から触り直せます。</p>
+      </div>
+        </section>
+      </details>
+      <details class="note">
+        <summary><h2 id="play-by-style-title">ジャンル・フォルダから使う</h2></summary>
+        <section id="play-by-style" aria-labelledby="play-by-style-title">
+        <p class="section-note">既存の道具と曲に直接入る。</p>
+        <div class="collection-links">
+          <article><h3>バンド / ロック — Music → ARCB / Tabasco Band Room</h3><p>7曲の原音stemsとAI演奏を切替。まずHuman Flyでドラムの原音と再現を比べる。「ドラムだけ聴く」で打点を拾い、「ドラムを抜いて叩く」で伴奏に合わせられる。</p><a class="mini-link" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=190&amp;cue=1&amp;mix=drums-only#br-stems">Human Flyのドラムを聴く →</a><a class="mini-link" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;loopFirst=prechorus-1&amp;loopLast=prechorus-1&amp;loopSpeed=80#br-drum-rehearsal">サビ前を80%で交代練習 →</a><a class="mini-link" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=synth">Human Fly AI再現 →</a><a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/BAND-ROOM-MANUAL.md">バンド練習の操作 →</a></article>
+          <article><h3>テクノ / アシッド — Music → Strudel試奏台</h3><p>ドラム・2役303・素材A/Bを同じテンポで演奏。LIVEは軸を守り、章ごとの小変奏・抜き差し・音色で流れを続ける。盛り上がり・間隔・展開キープを操作でき、聴く画面で長めに流せる。保存版とコード編集も同じ入口。</p><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?stage=techno">テクノ・自動LIVE →</a><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?work=acid-303-909">Acid 303 / 909 コード →</a></article>
+          <article><h3>IDM / 実験 — namima・Music</h3><p>namimaの録音比較と、aphex1の編集できるパターンを行き来する。</p><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/idm-preview/">namimaの録音 →</a><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?work=aphex1">aphex1試奏 →</a></article>
+          <article><h3>アンビエント / 静けさ — chill・Music</h3><p>Ambient Driftは同じ試奏台の76 BPM・長い和音がゆっくり移る自動LIVE。ピアノと余白はChill、ラジオはHazama FM。</p><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?stage=ambient">Ambient Drift →</a><a class="mini-link" href="https://quietbriony.github.io/chill/session.html">Chill Session →</a><a class="mini-link" href="fm.html?g=ambient">Hazama FM ambient →</a></article>
+          <article><h3>ビート / グルーヴ — drum-floor</h3><p>リズムの探索。バンド曲の原音・AI再現は上のBand Roomへ。</p><a class="mini-link" href="https://quietbriony.github.io/drum-floor/">Drum Floor →</a></article>
+          <article><h3>言葉 / 段取り — Music・openclaw</h3><p>曲の意図はLyric Lab、作業の順番はOpenClaw Desk。</p><a class="mini-link" href="lyric-lab.html">Lyric Lab →</a><a class="mini-link" href="https://quietbriony.github.io/openclaw/">OpenClaw Desk →</a></article>
+        </div>
+        </section>
+      </details>
+      <details class="note">
+        <summary><h2 id="start-title">楽器で遊ぶなら、ここから。</h2></summary>
+        <section id="start-here" aria-labelledby="start-title">
+        <p class="section-note">最初は一つだけ。機材なしで始められます。</p>
+      <div class="intent-grid">
+        <a class="card intent-card blue" href="index.html"><div><p class="intent-no">01 / PLAY</p><strong>アシッド・質感を触る</strong><span>Core RigでCULTのACIDへ。<br>密度・余白・低域を一つずつ。</span></div><div class="meta"><b>Music Core Rig →</b></div></a>
+        <a class="card intent-card green" href="https://quietbriony.github.io/chill/session.html"><div><p class="intent-no">02 / SPACE</p><strong>静けさ・溶け方を聴く</strong><span>ピアノと長い休符。<br>音を足す前に、余白を知る。</span></div><div class="meta"><b>Chill Session →</b></div></a>
+        <a class="card intent-card amber" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems"><div><p class="intent-no">03 / BAND</p><strong>ARCBのドラムから練習</strong><span>Human Flyの原音を基準に、<br>AI再現とパートを比較する。</span></div><div class="meta"><b>Tabasco Band Room →</b></div></a>
+        <a class="card intent-card amber" data-listen-target="hazama" href="band-room.html?band=hazama"><div><p class="intent-no">04 / COMPARE</p><strong>HAZAMAを聴き比べる</strong><span>原音とブラウザAI再現。<br>パートを消す・差し替える。</span></div><div class="meta"><b>HAZAMA Band Room →</b></div></a>
+        <a class="card intent-card rose" data-listen-target="lyric-lab" href="lyric-lab.html"><div><p class="intent-no">05 / WRITE</p><strong>言葉・曲の意図を残す</strong><span>作品棚と制作パケット。<br>ACE-Step等へは人が渡す。</span></div><div class="meta"><b>Lyric Lab →</b></div></a>
+      </div>
+      <p class="guide-note">iPhoneのボイスメモから生まれた <a class="mini-link" href="band-room.html?mode=ideas&amp;song=high-water">いいねのうた（満ち潮）</a> と、生ベースから組み立てた <a class="mini-link" href="band-room.html?mode=ideas&amp;song=koishi">生ベースに返す｜小石</a>。鼻歌やリフの新ネタも大歓迎です。<a class="mini-link" href="band-room.html?mode=karaoke">ARCB カラオケ・月下から5曲</a> では、自分のパートを抜いて練習し、録り直しの希望や英詞の修正案を送れます。流しっぱなしなら <a class="mini-link" href="fm.html">Hazama FM</a>。
+        どのアプリも音を出すのは手動STARTから。この入口自体は音・MIDI・モデルを起動しません。</p>
+        </section>
+      </details>
+      <details class="note">
+        <summary><h2 id="experiments-title">音の実験 — 何を比べる場所か</h2></summary>
+        <section id="sound-experiments" aria-labelledby="experiments-title">
+        <div class="collection-links">
+          <article><h3>Music / Listening Loop</h3><p>20秒の3案を比べ、好みを一つ選んで次の候補へ進む実験。過去の曲を自動読込する編集画面ではありません。</p><a class="mini-link" href="experiments/listening-loop/v1/">3つ聴いて、ひとつ育てる →</a></article>
+          <article><h3>Hazama / Sensory Response Lab</h3><p>小さな回路を使う音の変化と、通常の変調を比較する試作。</p><a class="mini-link" href="https://quietbriony.github.io/hazama/tools/sensory/sensory-audio-lab.html">回路と変調を比べる →</a></article>
+          <article><h3>Hazama / 世界が音で応える</h3><p>沈む地面・脈動・断片・混合のA〜Dを比較。ゲームの場面に音がどう応えるかを探る場所です。</p><a class="mini-link" href="https://quietbriony.github.io/hazama/tools/sensory/scene-response-lab.html">場面の反応音を比べる →</a></article>
+          <article><h3>Music / Live Workbench</h3><p>試作・A/Bミックス、4つのライブセット、元の303×2＋909をボタンで選ぶ。A/Bをライブセットへ持ち込み、MUTE解除で楽器を足す。自動展開は小バーで見え、音色・音量・BPMを鳴らしながら調整できます。音声再接続、名前付き保存・再開、PWAとPCローカルも同じ入口。</p><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?stage=techno">ライブセット →</a><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?deck=acid-303-909,techno-dub">Acid × Technoを重ねる →</a><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?module=acidbros">元の303×2＋909へ →</a><a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/experiments/workbench/v1/README.md#pcでローカル起動オフライン試奏">PCローカル起動の手順 →</a></article>
+          <p>HazamaはMusicと別のゲームrepoです。試聴候補と本体の採用状態は別に確認し、各実験の評価が自動で共有されるとは扱いません。</p>
+        </div>
+        </section>
+      </details>
+      <details class="note">
+        <summary><h2 id="visual-title">映像・公開へつながるもの</h2></summary>
+        <section id="visual-release" aria-labelledby="visual-title">
+        <div class="collection-links"><article><h3>hazamaの映像・音声プレビュー</h3><p>60秒の音、庭のビジュアル、キャラクター案などの参照。YouTubeの投稿一覧や現在の制作進捗を示すページではありません。</p><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/hazama-preview/">映像・音声候補 →</a><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/viz/composition.html">既存ビジュアライザー →</a></article></div>
+      <p class="guide-note">上の関連ページは2026-09-20にHTTP 200とページ内容を確認。実スマホの再生、全ローカル素材、YouTube公開履歴の照合は残っています。
+        道具の実装確認日は下の一覧に記載しています。</p>
+        </section>
+      </details>
+      <p class="notes-label">作り続ける</p>
+      <details class="note">
+        <summary><h2 id="return-title">続きは、ここから。</h2></summary>
+        <section id="return-here" aria-labelledby="return-title">
+        <p class="section-note">ホーム画面に追加しておくと、次もここへ戻れます。</p>
       <p class="guide-note arcb-launch"><strong>ARCB「Tabasco」</strong><br>
         <a class="mini-link" href="band-room.html">原曲アルバムを聴く · 全7曲 →</a><br>
         <a class="mini-link" href="band-room.html?mode=retakes">リテイク検討 →</a></p>
@@ -580,149 +675,31 @@
         <a class="card return-card amber" href="#recorded-works"><div><p class="intent-no">02 / REVISIT</p><strong>前に作った音を聴く</strong><span>既存のデモや比較を開く。<br>好きだった区間を思い出す。</span></div><div class="meta"><b>試聴の棚へ →</b></div></a>
         <a class="card return-card blue" href="#production-notebook"><div><p class="intent-no">03 / RESUME</p><strong>ひとつ選んで、続きを磨く</strong><span>再開ノートで素材と前回の変更を確認。<br>残す音と、直す点を一つずつ。</span></div><div class="meta"><b>制作ノートの入口へ →</b></div></a>
       </div>
-    </section>
-
-    <section id="collection-map" aria-labelledby="collection-title">
-      <div class="section-head"><h2 id="collection-title">いまあるものは、この4つ。</h2><p class="section-note">まず整理して、使って、磨く。</p></div>
-      <div class="collection-grid">
-        <a class="card" href="#recorded-works"><div><p class="intent-no">作品の棚</p><strong>作った音を、聴き直す</strong><span>固定音声・別テイク・比較リール。<br>公開デモと、自分の再開ノートへ。</span></div><div class="meta"><b>前の音を探す →</b></div></a>
-        <a class="card green" href="#tool-map"><div><p class="intent-no">触る道具</p><strong>鳴らす・編集する・段取りする</strong><span>Music / chill / drum-floor / namima / openclaw。<br>同じ制作に使う、役割の違う道具。</span></div><div class="meta"><b>用途と操作を見る →</b></div></a>
-        <a class="card blue" href="#sound-experiments"><div><p class="intent-no">音の実験</p><strong>聴き比べて、方向を決める</strong><span>Musicの3案比較、Hazamaの反応音、Strudel試奏。<br>気に入った点を拾う。</span></div><div class="meta"><b>4つの実験へ →</b></div></a>
-        <a class="card rose" href="#visual-release"><div><p class="intent-no">映像・公開</p><strong>音に景色を合わせる</strong><span>既存の映像プレビュー・ビジュアライザー。<br>制作候補と公開済み作品を分けて確認。</span></div><div class="meta"><b>映像の入口へ →</b></div></a>
-      </div>
-      <p class="guide-note">このページは入口の地図、再開ノートは個別作品の履歴と素材の案内です。
-        ファイルは元の場所にあります。<strong>全素材の集約・照合が完了した一覧ではありません。</strong>
-        同じ曲の試聴版・別テイク・再編集版は、作品のつながりとして辿ります。</p>
-    </section>
-
-    <section id="play-by-style" aria-labelledby="play-by-style-title">
-      <div class="section-head"><h2 id="play-by-style-title">ジャンル・フォルダから使う</h2><p class="section-note">既存の道具と曲に直接入る。</p></div>
-      <details class="tool-group" open>
-        <summary>音・目的から選ぶ <span>曲や演奏面へ直接入る</span></summary>
-        <div class="collection-links">
-          <article><h3>バンド / ロック — Music → ARCB / Tabasco Band Room</h3><p>7曲の原音stemsとAI演奏を切替。まずHuman Flyでドラムの原音と再現を比べる。「ドラムだけ聴く」で打点を拾い、「ドラムを抜いて叩く」で伴奏に合わせられる。</p><a class="mini-link" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;t=190&amp;cue=1&amp;mix=drums-only#br-stems">Human Flyのドラムを聴く →</a><a class="mini-link" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems&amp;loopFirst=prechorus-1&amp;loopLast=prechorus-1&amp;loopSpeed=80#br-drum-rehearsal">サビ前を80%で交代練習 →</a><a class="mini-link" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=synth">Human Fly AI再現 →</a><a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/BAND-ROOM-MANUAL.md">バンド練習の操作 →</a></article>
-          <article><h3>テクノ / アシッド — Music → Strudel試奏台</h3><p>ドラム・2役303・素材A/Bを同じテンポで演奏。LIVEは軸を守り、章ごとの小変奏・抜き差し・音色で流れを続ける。盛り上がり・間隔・展開キープを操作でき、聴く画面で長めに流せる。保存版とコード編集も同じ入口。</p><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?stage=techno">テクノ・自動LIVE →</a><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?work=acid-303-909">Acid 303 / 909 コード →</a></article>
-          <article><h3>IDM / 実験 — namima・Music</h3><p>namimaの録音比較と、aphex1の編集できるパターンを行き来する。</p><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/idm-preview/">namimaの録音 →</a><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?work=aphex1">aphex1試奏 →</a></article>
-          <article><h3>アンビエント / 静けさ — chill・Music</h3><p>Ambient Driftは同じ試奏台の76 BPM・長い和音がゆっくり移る自動LIVE。ピアノと余白はChill、ラジオはHazama FM。</p><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?stage=ambient">Ambient Drift →</a><a class="mini-link" href="https://quietbriony.github.io/chill/session.html">Chill Session →</a><a class="mini-link" href="fm.html?g=ambient">Hazama FM ambient →</a></article>
-          <article><h3>ビート / グルーヴ — drum-floor</h3><p>リズムの探索。バンド曲の原音・AI再現は上のBand Roomへ。</p><a class="mini-link" href="https://quietbriony.github.io/drum-floor/">Drum Floor →</a></article>
-          <article><h3>言葉 / 段取り — Music・openclaw</h3><p>曲の意図はLyric Lab、作業の順番はOpenClaw Desk。</p><a class="mini-link" href="lyric-lab.html">Lyric Lab →</a><a class="mini-link" href="https://quietbriony.github.io/openclaw/">OpenClaw Desk →</a></article>
+        </section>
+      </details>
+      <details class="note">
+        <summary><h2 id="first-session-title">最初の15分 — 開き直せるところまで</h2></summary>
+        <section id="first-session" aria-labelledby="first-session-title">
+      <div class="pass-grid">
+        <div class="pass-panel learning-panel">
+          <h3>ARCB / Human Flyのドラムから始める</h3>
+          <ol><li>パート別で「ドラムだけ聴く」→ START。30秒、キックとスネアの位置を聴く。</li><li>STOPしてAI再現に切替 → START。同じsectionのドラムを比べ、足りない打点を一つメモ。</li><li>パート別へ戻し、「ドラムを抜いて叩く」で自分のドラムを重ねる。</li><li>残す点と違和感をlistening noteに書き、曲名・区間つきでコピーする。</li></ol>
+          <p class="guide-note">原音stemsは比較の基準。AI再現は練習用に育てている途中です。</p>
         </div>
-      </details>
-    </section>
-
-    <section id="yearbook" aria-labelledby="yearbook-title">
-      <div class="section-head"><h2 id="yearbook-title">いつ作った？ 名前から探す。</h2><p class="section-note">記録を辿る年鑑 · 2026-09-28確認</p></div>
-      <p class="guide-note">道具の始まりと、その後の実験を時系列で。<strong>個別作品の制作日・版・担当PC・素材の保存先</strong>は、同じ再開ノートの年鑑にまとめています。</p>
-      <nav class="index-links" aria-label="名前から探す索引">
-        <a class="mini-link" href="#play-by-style">ARCB・ロック・テクノ・IDM・アンビエント</a>
-        <a class="mini-link" href="#tool-map">Music・chill・drum-floor・namima・openclaw</a>
-        <a class="mini-link" href="#recorded-works">Tabasco・IDM・周波数の録音</a>
-        <a class="mini-link" href="#sound-experiments">Listening Loop・Hazamaの音実験</a>
-        <a class="mini-link" href="#workbench-plan">Strudelのブラウザ制作台</a>
-        <a class="mini-link" href="#visual-release">映像・可視化</a>
-        <a class="mini-link" href="#production-notebook">自分の作品年鑑・PC・素材</a>
-      </nav>
-      <details class="tool-group">
-        <summary>2025 → 2026 の歩み <span>確認できる最初の記録</span></summary>
-        <ol class="yearbook">
-          <li><time datetime="2025-11">2025.11</time><h3>Musicとchillから始まる</h3><p>Musicのrepo作成は11月20日、最初のGit記録は11月21日。chillは11月22日。いまの総合入口と、静けさを探る道具の土台です。</p><p>根拠：<a href="https://github.com/QuietBriony/Music/commit/776c8a6">Musicの最初のcommit</a> · <a href="https://github.com/QuietBriony/chill/commit/e6f532d">chillの最初のcommit</a></p></li>
-          <li><time datetime="2025-12-01">2025.12.01</time><h3>namimaが加わる</h3><p>アンビエントやIDMの生成・試聴へつながるrepo。ブラウザ楽器と書き出した録音は、入口を分けて案内しています。</p><p>根拠：<a href="https://github.com/QuietBriony/namima/commit/7dee5e9">namimaの最初のcommit</a></p></li>
-          <li><time datetime="2026-02-23">2026.02.23</time><h3>drum-floor：リズムを探る</h3><p>リズム側の道具が加わる。Music / chill / namimaとは役割を分けて使います。</p><p>根拠：<a href="https://github.com/QuietBriony/drum-floor/commit/6ed92f1">drum-floorの最初のcommit</a></p></li>
-          <li><time datetime="2026-05-03">2026.05.03</time><h3>openclaw：制作の段取りを残す</h3><p>意図・比較・次の一手を整理するrepo。これで現在のactive 5 repoが揃います。</p><p>根拠：<a href="https://github.com/QuietBriony/openclaw/commit/7599749">openclawの最初のcommit</a></p></li>
-          <li><time datetime="2026-06-24">2026.06.24</time><h3>固定音声を聴き返すデモ棚</h3><p>tabasco-acestep-demosのrepo作成日。後からIDM・周波数アンビエント・映像のpreviewも置かれています。各曲の制作日とは区別します。</p><p><a href="https://github.com/QuietBriony/tabasco-acestep-demos">デモrepo</a> · <a href="#recorded-works">試聴の棚へ</a></p></li>
-          <li><time datetime="2026-09">2026.09</time><h3>音の反応を比較する実験へ</h3><p>14日にHazamaの回路と変調の比較、15日にMusicのListening LoopとHazamaの場面A〜DがGitへ追加。19日に場面の混合案が更新されました。</p><p>根拠：<a href="https://github.com/QuietBriony/hazama/commit/9099e5c">回路比較</a> · <a href="https://github.com/QuietBriony/Music/commit/e5126a6">Listening Loop</a> · <a href="https://github.com/QuietBriony/hazama/commit/1db4cdc">場面A〜D</a> · <a href="https://github.com/QuietBriony/hazama/commit/365e32e">混合案</a></p></li>
-          <li><time datetime="2026-09-28">2026.09.28</time><h3>スマホで触るStrudel試奏台</h3><p>Musicの既存repo内に、3本の音を使うブラウザ制作台を追加。元の4小節テスト、aphex1のドラム調整版と高速初稿を選べます。公開試作のコードを戻し、端末内の下書きも保存できます。</p><p><a href="https://music-private-live-workbench.pages.dev/">試奏台を開く</a> · <a href="https://github.com/QuietBriony/Music/tree/main/experiments/workbench/v1">実装と手順</a></p></li>
-          <li><time datetime="2026-09-29">2026.09.29</time><h3>テクノと自動変奏を追加</h3><p>既存のStrudel試奏台へ直進テクノ、余白のあるテクノ、自動変奏の3試作を追加。再生中は一覧から選ぶだけで演奏を切り替えられます。自動変奏はパターン内の確率処理で、チャットからの即時更新はまだありません。</p><p><a href="https://music-private-live-workbench.pages.dev/?work=techno-floor">直進テクノを開く</a> · <a href="https://music-private-live-workbench.pages.dev/?work=auto-groove">自動変奏を開く</a></p></li>
-          <li><time datetime="2026-09-29">2026.09.29</time><h3>303風ベースと909系ドラムを触る</h3><p>同じStrudel試奏台にアシッド・テクノを追加。Play後、コード冒頭の青いつまみで音の明るさ、共鳴、うねりを演奏中に変えられます。909の音はStrudel標準バンクから再生時に読み込みます。この初稿も比較用に残しました。</p><p><a href="https://music-private-live-workbench.pages.dev/?work=acid-303-909-v1">Acid初稿を開く</a> · <a href="https://github.com/QuietBriony/Music/tree/main/experiments/workbench/v1">使い方とコード</a></p></li>
-          <li><time datetime="2026-09-29">2026.09.29</time><h3>Acidを硬く、縦フェーダーで演奏</h3><p>共鳴・フィルターのうねり・歪みを強めた版を追加。Play後はコードの上の4本の縦フェーダーで明るさ、みょん感、歪み、長さを触れます。動かした値はコードにも残り、初稿も一覧から戻せます。</p><p><a href="https://music-private-live-workbench.pages.dev/?work=acid-303-909">ハード版を開く</a> · <a href="https://music-private-live-workbench.pages.dev/?work=acid-303-909-v1">初稿を聴き比べる</a></p></li>
-          <li><time datetime="2026-09-29">2026.09.29</time><h3>作品別音量と2デッキ</h3><p>8つの試作に音量調整を追加。AとBを一つのテンポで重ね、各音量とクロスフェーダーを演奏中に触れます。調整値と組み合わせコードは端末内に残せます。</p><p><a href="https://music-private-live-workbench.pages.dev/?deck=acid-303-909,techno-dub">Acid × Techno 02を開く</a></p></li>
-          <li><time datetime="2026-09-29">2026.09.29</time><h3>303×2・909のステップ演奏</h3><p>既存試奏台にacidBrosを独立モジュールとして追加。4本の小さな909用WAVも同梱し、FILEで端末内に保存できます。</p><p><a href="https://music-private-live-workbench.pages.dev/?module=acidbros">303＋909を開く</a></p></li>
-          <li><time datetime="2026-09-30">2026.09.30</time><h3>保存パッチとBPMを繋ぐ</h3><p>303＋909のFILE保存を試奏台から選び直せます。スマホではパッチを全画面で開き、StrudelとのBPMはボタン操作で一回ずつ転送。演奏位置や音はまだ同期しません。</p><p><a href="https://music-private-live-workbench.pages.dev/">試奏台のパッチ一覧へ</a> · <a href="https://github.com/QuietBriony/Music/tree/main/experiments/workbench/v1">使い方</a></p></li>
-        </ol>
-      </details>
-      <p class="guide-note">日付は日本時間。GitHubのrepo作成日時・辿れる最初のcommit・機能追加のcommitを根拠にしています。着想した日、録音した日、公開した日は同じとは限りません。作品ごとの日付が不明なものは、再開ノートで「資料の日付」として残します。</p>
-      <details class="tool-group">
-        <summary>PCごとの役回り <span>制作のどこを担当するか</span></summary>
-        <div class="collection-links">
-          <article><h3>企画・整理 → 生成・書き出し → 録音・聴き込み</h3><p>企画側ではコード・意図・版・公開手順を整える。生成側ではGPU処理、音源分離、長い音声や映像の書き出し。録音側ではDAW・MIDI・実機を使い、耳で確かめる。日常の再生環境では長時間聴いて使い心地を確かめます。</p></article>
-          <article><h3>どのPCへ戻るかは再開ノートで</h3><p>実際のPC名、現在確認できた構成、過去の接続記録、ローカル素材の場所を同じノートに整理。現在確認できた情報と、別PCの過去記録を分けています。</p><a class="mini-link" href="#production-notebook">PC・素材の案内へ →</a></article>
+        <div class="pass-panel">
+          <h3>この先の道筋</h3>
+          <p class="guide-note">Sonarは仕上げとMIDI編集に使う。いまは<strong>既存素材と比較版を開いて、一部分を磨く</strong>段階です。
+            年鑑と再開ノートに変更と次の一手を戻します。新しい演奏面の設計は保管し、必要な操作が具体化したときに見直します。</p>
+          <a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/VISUAL-COMPOSER-PLAN.md">和声マップ＋アシッドの設計</a>
+          <a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/MUSIC-STACK-SYSTEM-MANUAL.md#delivery">保存・iPhone・YouTubeへの受け渡し</a>
         </div>
-      </details>
-    </section>
-
-    <section id="recorded-works" aria-labelledby="recorded-title">
-      <div class="section-head"><h2 id="recorded-title">前に作った音を聴く</h2><p class="section-note">既存の公開試聴ページ。過去版を含みます。</p></div>
-      <details class="tool-group" open>
-        <summary>公開デモの棚 <span>曲・別テイク・比較</span></summary>
-        <div class="collection-links">
-          <article><h3>Tabasco / ACE-Step デモ</h3><p>7曲の固定音声を聴き直す参照棚。Band Roomの演奏・パート操作とは別の入口です。</p><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/">7曲のデモを開く →</a></article>
-          <article><h3>namimaの録音・比較</h3><p>IDMのA / B / CとCの6分版、周波数アンビエントの候補。
-            namimaのブラウザ楽器とは別の、作成済み音声です。試聴ページだけでは元コードや編集素材の所在は分かりません。</p><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/idm-preview/">IDMの比較・6分版 →</a><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/namima-freq/">周波数アンビエント候補 →</a></article>
-        </div>
-      </details>
-      <div class="resume-panel" id="production-notebook">
-        <h3>自分の作品は「Music — 再開ノート」へ</h3>
-        <p>Googleドキュメント版で、<strong>作品年鑑・名前の索引・担当PC・素材の場所・試聴リンク・次の一手</strong>を読めます。
-          同じGoogleアカウントのDriveで「Music 再開ノート」を探してください。</p>
-        <a class="mini-link" href="https://drive.google.com/drive/u/0/search?q=Music%20%E5%86%8D%E9%96%8B%E3%83%8E%E3%83%BC%E3%83%88" rel="noreferrer">Driveで再開ノートを探す →</a>
-        <p>一度開いたら、Driveの「スター付き」に入れると次回すぐ戻れます。
-          見つからない場合はアカウントを切り替えるか、この会話の直リンクから開いてください。
-          非公開作品の名前や保存先は、再開ノート側で確認できます。</p>
       </div>
-      <div class="resume-panel" id="revive-ideas">
-        <h3>全部を思い出さなくていい。一区間から再開する。</h3>
-        <ol>
-          <li>再開ノートの<strong>試聴リール</strong>で、気になる音を一つ選ぶ。</li>
-          <li><strong>作品名と元曲の時刻</strong>を決めて、残したいものと一つ変えたいものを書く。</li>
-          <li>このチャットへ渡す。素材を確かめ、元の音と比較できる別の版へつなぐ。</li>
-        </ol>
-        <blockquote class="note-example">「この曲の0:50〜1:20。低音は残して、パッドを少し減らしたい」</blockquote>
-        <p>スマホではまず試聴とメモ。パート別の素材がある曲はミックスから、完成音声がある曲は区間・フェード・効果から触り直せます。</p>
-      </div>
-    </section>
-
-    <section id="sound-experiments" aria-labelledby="experiments-title">
-      <div class="section-head"><h2 id="experiments-title">音の実験 — 何を比べる場所か</h2></div>
-      <details class="tool-group">
-        <summary>4つの実験を見る <span>それぞれ独立</span></summary>
-        <div class="collection-links">
-          <article><h3>Music / Listening Loop</h3><p>20秒の3案を比べ、好みを一つ選んで次の候補へ進む実験。過去の曲を自動読込する編集画面ではありません。</p><a class="mini-link" href="experiments/listening-loop/v1/">3つ聴いて、ひとつ育てる →</a></article>
-          <article><h3>Hazama / Sensory Response Lab</h3><p>小さな回路を使う音の変化と、通常の変調を比較する試作。</p><a class="mini-link" href="https://quietbriony.github.io/hazama/tools/sensory/sensory-audio-lab.html">回路と変調を比べる →</a></article>
-          <article><h3>Hazama / 世界が音で応える</h3><p>沈む地面・脈動・断片・混合のA〜Dを比較。ゲームの場面に音がどう応えるかを探る場所です。</p><a class="mini-link" href="https://quietbriony.github.io/hazama/tools/sensory/scene-response-lab.html">場面の反応音を比べる →</a></article>
-          <article><h3>Music / Live Workbench</h3><p>試作・A/Bミックス、4つのライブセット、元の303×2＋909をボタンで選ぶ。A/Bをライブセットへ持ち込み、MUTE解除で楽器を足す。自動展開は小バーで見え、音色・音量・BPMを鳴らしながら調整できます。音声再接続、名前付き保存・再開、PWAとPCローカルも同じ入口。</p><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?stage=techno">ライブセット →</a><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?deck=acid-303-909,techno-dub">Acid × Technoを重ねる →</a><a class="mini-link" href="https://music-private-live-workbench.pages.dev/?module=acidbros">元の303×2＋909へ →</a><a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/experiments/workbench/v1/README.md#pcでローカル起動オフライン試奏">PCローカル起動の手順 →</a></article>
-          <p>HazamaはMusicと別のゲームrepoです。試聴候補と本体の採用状態は別に確認し、各実験の評価が自動で共有されるとは扱いません。</p>
-        </div>
+        </section>
       </details>
-    </section>
-
-    <section id="visual-release" aria-labelledby="visual-title">
-      <div class="section-head"><h2 id="visual-title">映像・公開へつながるもの</h2></div>
-      <details class="tool-group">
-        <summary>既存の映像候補を見る <span>公開履歴は別に照合</span></summary>
-        <div class="collection-links"><article><h3>hazamaの映像・音声プレビュー</h3><p>60秒の音、庭のビジュアル、キャラクター案などの参照。YouTubeの投稿一覧や現在の制作進捗を示すページではありません。</p><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/hazama-preview/">映像・音声候補 →</a><a class="mini-link" href="https://quietbriony.github.io/tabasco-acestep-demos/viz/composition.html">既存ビジュアライザー →</a></article></div>
-      </details>
-      <p class="guide-note">上の関連ページは2026-09-20にHTTP 200とページ内容を確認。実スマホの再生、全ローカル素材、YouTube公開履歴の照合は残っています。
-        道具の実装確認日は下の一覧に記載しています。</p>
-    </section>
-
-    <section id="start-here" aria-labelledby="start-title">
-      <div class="section-head">
-        <h2 id="start-title">楽器で遊ぶなら、ここから。</h2>
-        <p class="section-note">最初は一つだけ。機材なしで始められます。</p>
-      </div>
-      <div class="intent-grid">
-        <a class="card intent-card blue" href="index.html"><div><p class="intent-no">01 / PLAY</p><strong>アシッド・質感を触る</strong><span>Core RigでCULTのACIDへ。<br>密度・余白・低域を一つずつ。</span></div><div class="meta"><b>Music Core Rig →</b></div></a>
-        <a class="card intent-card green" href="https://quietbriony.github.io/chill/session.html"><div><p class="intent-no">02 / SPACE</p><strong>静けさ・溶け方を聴く</strong><span>ピアノと長い休符。<br>音を足す前に、余白を知る。</span></div><div class="meta"><b>Chill Session →</b></div></a>
-        <a class="card intent-card amber" href="band-room.html?band=tabasco&amp;song=human-fly&amp;mode=stems"><div><p class="intent-no">03 / BAND</p><strong>ARCBのドラムから練習</strong><span>Human Flyの原音を基準に、<br>AI再現とパートを比較する。</span></div><div class="meta"><b>Tabasco Band Room →</b></div></a>
-        <a class="card intent-card amber" data-listen-target="hazama" href="band-room.html?band=hazama"><div><p class="intent-no">04 / COMPARE</p><strong>HAZAMAを聴き比べる</strong><span>原音とブラウザAI再現。<br>パートを消す・差し替える。</span></div><div class="meta"><b>HAZAMA Band Room →</b></div></a>
-        <a class="card intent-card rose" data-listen-target="lyric-lab" href="lyric-lab.html"><div><p class="intent-no">05 / WRITE</p><strong>言葉・曲の意図を残す</strong><span>作品棚と制作パケット。<br>ACE-Step等へは人が渡す。</span></div><div class="meta"><b>Lyric Lab →</b></div></a>
-      </div>
-      <p class="guide-note">iPhoneのボイスメモから生まれた <a class="mini-link" href="band-room.html?mode=ideas&amp;song=high-water">いいねのうた（満ち潮）</a> と、生ベースから組み立てた <a class="mini-link" href="band-room.html?mode=ideas&amp;song=koishi">生ベースに返す｜小石</a>。鼻歌やリフの新ネタも大歓迎です。<a class="mini-link" href="band-room.html?mode=karaoke">ARCB カラオケ・月下から5曲</a> では、自分のパートを抜いて練習し、録り直しの希望や英詞の修正案を送れます。流しっぱなしなら <a class="mini-link" href="fm.html">Hazama FM</a>。
-        どのアプリも音を出すのは手動STARTから。この入口自体は音・MIDI・モデルを起動しません。</p>
-    </section>
-
-    <section id="workbench-plan" aria-labelledby="workbench-title">
-      <div class="section-head"><h2 id="workbench-title">コードと303・909で音を触る</h2><p class="section-note">一つの試奏台に二つの演奏面。</p></div>
+      <details class="note">
+        <summary><h2 id="workbench-title">コードと303・909で音を触る</h2></summary>
+        <section id="workbench-plan" aria-labelledby="workbench-title">
+        <p class="section-note">一つの試奏台に二つの演奏面。</p>
       <p class="guide-note">コードや素材を試すなら「試作・A/Bミックス」、自動展開を鳴らすなら「ライブセット」。303と909を直接弾くなら「元の303×2＋909」を開きます。</p>
       <p class="guide-note">Strudelと303／909を同じテンポで重ねるには「一緒に鳴らす」。気に入ったら「組み合わせを保存」で名前を付け、同じブラウザで呼び戻せます。</p>
       <a class="mini-link" href="https://music-private-live-workbench.pages.dev/?work=afterimage-synth-v1">Afterimage Synth v1の単曲コードを開く →</a>
@@ -741,10 +718,11 @@
       <a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/BROWSER-WORKBENCH-DESIGN.md">制作台の詳しい設計</a>
       <a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/MUSIC-STACK-SYSTEM-MANUAL.md">全体の使い方</a>
       </div></details>
-    </section>
-
-    <section id="production-flow" aria-labelledby="flow-title">
-      <div class="section-head"><h2 id="flow-title">全体像 — 探索から、一つの作品へ</h2></div>
+        </section>
+      </details>
+      <details class="note">
+        <summary><h2 id="flow-title">全体像 — 探索から、一つの作品へ</h2></summary>
+        <section id="production-flow" aria-labelledby="flow-title">
       <ol class="journey" aria-label="制作の順序。自動接続ではなく手動受け渡し">
         <li><b>1. 意図を決める</b><span>reference / Lyric Lab<br>残すもの・削るもの</span></li>
         <li><b>2. 聴く・触る</b><span>ブラウザの楽器群<br>まず一つを鳴らす</span></li>
@@ -755,10 +733,12 @@
       <p class="guide-note"><strong>アプリ8つを同時に鳴らす図ではありません。</strong>
         SYNCは設定情報の受け渡しで、録音・別PC同期・DAW接続ではありません。
         <a class="mini-link" href="https://quietbriony.github.io/openclaw/">段取りを見る：OpenClaw Desk</a></p>
-    </section>
-
-    <section id="tool-map" aria-labelledby="tools-title">
-      <div class="section-head"><h2 id="tools-title">全道具の地図</h2><p class="section-note">用途・最初の一手・残るもの・まだできないこと。</p></div>
+        </section>
+      </details>
+      <details class="note">
+        <summary><h2 id="tools-title">全道具の地図</h2></summary>
+        <section id="tool-map" aria-labelledby="tools-title">
+        <p class="section-note">用途・最初の一手・残るもの・まだできないこと。</p>
       <p class="guide-note">実装あり ≠ 音質・実機・公開まで確認済み。<strong>候補／手動工程／未実装</strong>は分けてあります。</p>
 <!-- stack-tools:begin -->
 <p class="guide-note">ソース照合：2026-12-21。実装確認と、実音・実機の合格は別です。</p>
@@ -979,32 +959,70 @@
         <a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/MUSIC-STACK-SYSTEM-MANUAL.md">根拠・使い方・保存の総合ガイド</a>
         実機・現配線の正本は非公開music-ops。公開ページには複製しません。</p>
       <p class="guide-note">この一覧はページ内で読めます。詳しい文書はGitHubの読みやすい表示へ開くため、通信が必要です。</p>
-    </section>
-
-    <section id="first-session" aria-labelledby="first-session-title">
-      <div class="section-head"><h2 id="first-session-title">最初の15分 — 一つのネタを、開き直せるところまで</h2></div>
-      <div class="pass-grid">
-        <div class="pass-panel learning-panel">
-          <h3>今日はARCB / Human Flyのドラムから</h3>
-          <ol><li>パート別で「ドラムだけ聴く」→ START。30秒、キックとスネアの位置を聴く。</li><li>STOPしてAI再現に切替 → START。同じsectionのドラムを比べ、足りない打点を一つメモ。</li><li>パート別へ戻し、「ドラムを抜いて叩く」で自分のドラムを重ねる。</li><li>残す点と違和感をlistening noteに書き、曲名・区間つきでコピーする。</li></ol>
-          <p class="guide-note">原音stemsは比較の基準。AI再現は練習用に育てている途中です。</p>
-        </div>
-        <div class="pass-panel">
-          <h3>この先の道筋</h3>
-          <p class="guide-note">Sonarは仕上げとMIDI編集に使う。いまは<strong>既存素材と比較版を開いて、一部分を磨く</strong>段階です。
-            年鑑と再開ノートに変更と次の一手を戻します。新しい演奏面の設計は保管し、必要な操作が具体化したときに見直します。</p>
-          <a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/VISUAL-COMPOSER-PLAN.md">和声マップ＋アシッドの設計</a>
-          <a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/MUSIC-STACK-SYSTEM-MANUAL.md#delivery">保存・iPhone・YouTubeへの受け渡し</a>
-        </div>
+        </section>
+      </details>
+      <p class="notes-label">記録をたどる</p>
+      <details class="note">
+        <summary><h2 id="collection-title">いまあるものは、この4つ。</h2></summary>
+        <section id="collection-map" aria-labelledby="collection-title">
+        <p class="section-note">まず整理して、使って、磨く。</p>
+      <div class="collection-grid">
+        <a class="card" href="#recorded-works"><div><p class="intent-no">作品の棚</p><strong>作った音を、聴き直す</strong><span>固定音声・別テイク・比較リール。<br>公開デモと、自分の再開ノートへ。</span></div><div class="meta"><b>前の音を探す →</b></div></a>
+        <a class="card green" href="#tool-map"><div><p class="intent-no">触る道具</p><strong>鳴らす・編集する・段取りする</strong><span>Music / chill / drum-floor / namima / openclaw。<br>同じ制作に使う、役割の違う道具。</span></div><div class="meta"><b>用途と操作を見る →</b></div></a>
+        <a class="card blue" href="#sound-experiments"><div><p class="intent-no">音の実験</p><strong>聴き比べて、方向を決める</strong><span>Musicの3案比較、Hazamaの反応音、Strudel試奏。<br>気に入った点を拾う。</span></div><div class="meta"><b>4つの実験へ →</b></div></a>
+        <a class="card rose" href="#visual-release"><div><p class="intent-no">映像・公開</p><strong>音に景色を合わせる</strong><span>既存の映像プレビュー・ビジュアライザー。<br>制作候補と公開済み作品を分けて確認。</span></div><div class="meta"><b>映像の入口へ →</b></div></a>
       </div>
-    </section>
-
-    <section id="current-pass" aria-labelledby="today-pass-title" data-current-listen-pass="hazama-v401">
-      <div class="section-head">
-        <h2 id="today-pass-title">確認待ち — HAZAMAの試聴</h2>
+      <p class="guide-note">このページは入口の地図、再開ノートは個別作品の履歴と素材の案内です。
+        ファイルは元の場所にあります。<strong>全素材の集約・照合が完了した一覧ではありません。</strong>
+        同じ曲の試聴版・別テイク・再編集版は、作品のつながりとして辿ります。</p>
+        </section>
+      </details>
+      <details class="note">
+        <summary><h2 id="yearbook-title">いつ作った？ 名前から探す。</h2></summary>
+        <section id="yearbook" aria-labelledby="yearbook-title">
+        <p class="section-note">記録を辿る年鑑 · 2026-09-28確認</p>
+      <p class="guide-note">道具の始まりと、その後の実験を時系列で。<strong>個別作品の制作日・版・担当PC・素材の保存先</strong>は、同じ再開ノートの年鑑にまとめています。</p>
+      <nav class="index-links" aria-label="名前から探す索引">
+        <a class="mini-link" href="#play-by-style">ARCB・ロック・テクノ・IDM・アンビエント</a>
+        <a class="mini-link" href="#tool-map">Music・chill・drum-floor・namima・openclaw</a>
+        <a class="mini-link" href="#recorded-works">Tabasco・IDM・周波数の録音</a>
+        <a class="mini-link" href="#sound-experiments">Listening Loop・Hazamaの音実験</a>
+        <a class="mini-link" href="#workbench-plan">Strudelのブラウザ制作台</a>
+        <a class="mini-link" href="#visual-release">映像・可視化</a>
+        <a class="mini-link" href="#production-notebook">自分の作品年鑑・PC・素材</a>
+      </nav>
+      <details class="tool-group">
+        <summary>2025 → 2026 の歩み <span>確認できる最初の記録</span></summary>
+        <ol class="yearbook">
+          <li><time datetime="2025-11">2025.11</time><h3>Musicとchillから始まる</h3><p>Musicのrepo作成は11月20日、最初のGit記録は11月21日。chillは11月22日。いまの総合入口と、静けさを探る道具の土台です。</p><p>根拠：<a href="https://github.com/QuietBriony/Music/commit/776c8a6">Musicの最初のcommit</a> · <a href="https://github.com/QuietBriony/chill/commit/e6f532d">chillの最初のcommit</a></p></li>
+          <li><time datetime="2025-12-01">2025.12.01</time><h3>namimaが加わる</h3><p>アンビエントやIDMの生成・試聴へつながるrepo。ブラウザ楽器と書き出した録音は、入口を分けて案内しています。</p><p>根拠：<a href="https://github.com/QuietBriony/namima/commit/7dee5e9">namimaの最初のcommit</a></p></li>
+          <li><time datetime="2026-02-23">2026.02.23</time><h3>drum-floor：リズムを探る</h3><p>リズム側の道具が加わる。Music / chill / namimaとは役割を分けて使います。</p><p>根拠：<a href="https://github.com/QuietBriony/drum-floor/commit/6ed92f1">drum-floorの最初のcommit</a></p></li>
+          <li><time datetime="2026-05-03">2026.05.03</time><h3>openclaw：制作の段取りを残す</h3><p>意図・比較・次の一手を整理するrepo。これで現在のactive 5 repoが揃います。</p><p>根拠：<a href="https://github.com/QuietBriony/openclaw/commit/7599749">openclawの最初のcommit</a></p></li>
+          <li><time datetime="2026-06-24">2026.06.24</time><h3>固定音声を聴き返すデモ棚</h3><p>tabasco-acestep-demosのrepo作成日。後からIDM・周波数アンビエント・映像のpreviewも置かれています。各曲の制作日とは区別します。</p><p><a href="https://github.com/QuietBriony/tabasco-acestep-demos">デモrepo</a> · <a href="#recorded-works">試聴の棚へ</a></p></li>
+          <li><time datetime="2026-09">2026.09</time><h3>音の反応を比較する実験へ</h3><p>14日にHazamaの回路と変調の比較、15日にMusicのListening LoopとHazamaの場面A〜DがGitへ追加。19日に場面の混合案が更新されました。</p><p>根拠：<a href="https://github.com/QuietBriony/hazama/commit/9099e5c">回路比較</a> · <a href="https://github.com/QuietBriony/Music/commit/e5126a6">Listening Loop</a> · <a href="https://github.com/QuietBriony/hazama/commit/1db4cdc">場面A〜D</a> · <a href="https://github.com/QuietBriony/hazama/commit/365e32e">混合案</a></p></li>
+          <li><time datetime="2026-09-28">2026.09.28</time><h3>スマホで触るStrudel試奏台</h3><p>Musicの既存repo内に、3本の音を使うブラウザ制作台を追加。元の4小節テスト、aphex1のドラム調整版と高速初稿を選べます。公開試作のコードを戻し、端末内の下書きも保存できます。</p><p><a href="https://music-private-live-workbench.pages.dev/">試奏台を開く</a> · <a href="https://github.com/QuietBriony/Music/tree/main/experiments/workbench/v1">実装と手順</a></p></li>
+          <li><time datetime="2026-09-29">2026.09.29</time><h3>テクノと自動変奏を追加</h3><p>既存のStrudel試奏台へ直進テクノ、余白のあるテクノ、自動変奏の3試作を追加。再生中は一覧から選ぶだけで演奏を切り替えられます。自動変奏はパターン内の確率処理で、チャットからの即時更新はまだありません。</p><p><a href="https://music-private-live-workbench.pages.dev/?work=techno-floor">直進テクノを開く</a> · <a href="https://music-private-live-workbench.pages.dev/?work=auto-groove">自動変奏を開く</a></p></li>
+          <li><time datetime="2026-09-29">2026.09.29</time><h3>303風ベースと909系ドラムを触る</h3><p>同じStrudel試奏台にアシッド・テクノを追加。Play後、コード冒頭の青いつまみで音の明るさ、共鳴、うねりを演奏中に変えられます。909の音はStrudel標準バンクから再生時に読み込みます。この初稿も比較用に残しました。</p><p><a href="https://music-private-live-workbench.pages.dev/?work=acid-303-909-v1">Acid初稿を開く</a> · <a href="https://github.com/QuietBriony/Music/tree/main/experiments/workbench/v1">使い方とコード</a></p></li>
+          <li><time datetime="2026-09-29">2026.09.29</time><h3>Acidを硬く、縦フェーダーで演奏</h3><p>共鳴・フィルターのうねり・歪みを強めた版を追加。Play後はコードの上の4本の縦フェーダーで明るさ、みょん感、歪み、長さを触れます。動かした値はコードにも残り、初稿も一覧から戻せます。</p><p><a href="https://music-private-live-workbench.pages.dev/?work=acid-303-909">ハード版を開く</a> · <a href="https://music-private-live-workbench.pages.dev/?work=acid-303-909-v1">初稿を聴き比べる</a></p></li>
+          <li><time datetime="2026-09-29">2026.09.29</time><h3>作品別音量と2デッキ</h3><p>8つの試作に音量調整を追加。AとBを一つのテンポで重ね、各音量とクロスフェーダーを演奏中に触れます。調整値と組み合わせコードは端末内に残せます。</p><p><a href="https://music-private-live-workbench.pages.dev/?deck=acid-303-909,techno-dub">Acid × Techno 02を開く</a></p></li>
+          <li><time datetime="2026-09-29">2026.09.29</time><h3>303×2・909のステップ演奏</h3><p>既存試奏台にacidBrosを独立モジュールとして追加。4本の小さな909用WAVも同梱し、FILEで端末内に保存できます。</p><p><a href="https://music-private-live-workbench.pages.dev/?module=acidbros">303＋909を開く</a></p></li>
+          <li><time datetime="2026-09-30">2026.09.30</time><h3>保存パッチとBPMを繋ぐ</h3><p>303＋909のFILE保存を試奏台から選び直せます。スマホではパッチを全画面で開き、StrudelとのBPMはボタン操作で一回ずつ転送。演奏位置や音はまだ同期しません。</p><p><a href="https://music-private-live-workbench.pages.dev/">試奏台のパッチ一覧へ</a> · <a href="https://github.com/QuietBriony/Music/tree/main/experiments/workbench/v1">使い方</a></p></li>
+        </ol>
+      </details>
+      <p class="guide-note">日付は日本時間。GitHubのrepo作成日時・辿れる最初のcommit・機能追加のcommitを根拠にしています。着想した日、録音した日、公開した日は同じとは限りません。作品ごとの日付が不明なものは、再開ノートで「資料の日付」として残します。</p>
+      <details class="tool-group">
+        <summary>PCごとの役回り <span>制作のどこを担当するか</span></summary>
+        <div class="collection-links">
+          <article><h3>企画・整理 → 生成・書き出し → 録音・聴き込み</h3><p>企画側ではコード・意図・版・公開手順を整える。生成側ではGPU処理、音源分離、長い音声や映像の書き出し。録音側ではDAW・MIDI・実機を使い、耳で確かめる。日常の再生環境では長時間聴いて使い心地を確かめます。</p></article>
+          <article><h3>どのPCへ戻るかは再開ノートで</h3><p>実際のPC名、現在確認できた構成、過去の接続記録、ローカル素材の場所を同じノートに整理。現在確認できた情報と、別PCの過去記録を分けています。</p><a class="mini-link" href="#production-notebook">PC・素材の案内へ →</a></article>
+        </div>
+      </details>
+        </section>
+      </details>
+      <details class="note">
+        <summary><h2 id="today-pass-title">判定待ち — HAZAMAの試聴</h2></summary>
+        <section id="current-pass" aria-labelledby="today-pass-title" data-current-listen-pass="hazama-v401">
         <p class="section-note">HAZAMA 01/02 × 原音/AIを短く比較してから6分arcへ。</p>
-      </div>
-      <details class="review-fold"><summary>HAZAMA v401：原音／AIの4ケースと実機確認を開く</summary>
       <div class="pass-grid">
         <div class="pass-panel">
           <h3>HAZAMA 4ケース quick pass（各15–30秒）</h3>
@@ -1032,22 +1050,24 @@
           </ul>
         </div>
       </div>
+          <p class="guide-note"><a class="mini-link" href="docs/music-stack-human-review-queue.html">人が聴いて決める項目の一覧 →</a></p>
+        </section>
       </details>
-    </section>
-
-    <details class="review-fold" id="listening-library"><summary>詳しい試聴ライブラリー・過去の比較・feedback</summary>
+      <details class="note">
+        <summary><h2 id="library-title">過去の試聴と比較</h2></summary>
+        <div id="listening-library">
     <section id="historical-passes" aria-labelledby="fm-audition-title">
       <div class="section-head">
-        <h2 id="fm-audition-title">FM quick audition</h2>
-        <p class="section-note">Open, press START, then listen before switching.</p>
+        <h2 id="fm-audition-title">FMをジャンルごとに聴く</h2>
+        <p class="section-note">開いて START。少し聴いてから次へ。</p>
       </div>
       <div class="grid">
         <a class="card green" href="fm.html?g=any">
           <div>
             <strong>Any arc</strong>
             <span>Long-form radio balance and automatic identity shifts.</span>
-            <span class="listen-cue"><b>Listen for:</b> 90秒で場面が動くか。同じ旋律断片に張り付かないか。</span>
-            <span class="known-issue"><b>Past note:</b> 長く聴くと単調、転調の入り方が気持ち悪い時がある。</span>
+            <span class="listen-cue"><b>聴く所:</b> 90秒で場面が動くか。同じ旋律断片に張り付かないか。</span>
+            <span class="known-issue"><b>前の感想:</b> 長く聴くと単調、転調の入り方が気持ち悪い時がある。</span>
           </div>
           <div class="meta"><b>FM</b><span>90 sec</span></div>
         </a>
@@ -1055,8 +1075,8 @@
           <div>
             <strong>Lofi memory</strong>
             <span>Tape pocket, restrained dust, and late snare feel.</span>
-            <span class="listen-cue"><b>Listen for:</b> pocket は自然か。dust/crackle が前に出すぎないか。</span>
-            <span class="known-issue"><b>Past note:</b> rhythm は改善済みでも、展開と休符が弱いと飽きる。</span>
+            <span class="listen-cue"><b>聴く所:</b> pocket は自然か。dust/crackle が前に出すぎないか。</span>
+            <span class="known-issue"><b>前の感想:</b> rhythm は改善済みでも、展開と休符が弱いと飽きる。</span>
           </div>
           <div class="meta"><b>FM</b><span>60 sec</span></div>
         </a>
@@ -1064,8 +1084,8 @@
           <div>
             <strong>Jazz pocket</strong>
             <span>Brush motion, walking bass, and phrase space.</span>
-            <span class="listen-cue"><b>Listen for:</b> brush と walking bass が会話しているか。</span>
-            <span class="known-issue"><b>Past note:</b> human pocket は残しつつ、同じ backing loop 感を減らしたい。</span>
+            <span class="listen-cue"><b>聴く所:</b> brush と walking bass が会話しているか。</span>
+            <span class="known-issue"><b>前の感想:</b> human pocket は残しつつ、同じ backing loop 感を減らしたい。</span>
           </div>
           <div class="meta"><b>FM</b><span>60 sec</span></div>
         </a>
@@ -1074,8 +1094,8 @@
             <strong>Funk pocket</strong>
             <span>Clavi/EP color and rubber syncopation after the v293 timing pass.</span>
             <span class="known-issue"><b>Historical pass (v299):</b> reduced funk layer level, kick/snare weight, sub bass, and tape saturation after the "crushed/packed" phone note.</span>
-            <span class="listen-cue"><b>Listen for:</b> clavi/EP が返答しているか。body pocket は硬すぎないか。</span>
-            <span class="known-issue"><b>Past note:</b> timing drift は解消。次はフレーズの面白さを確認。</span>
+            <span class="listen-cue"><b>聴く所:</b> clavi/EP が返答しているか。body pocket は硬すぎないか。</span>
+            <span class="known-issue"><b>前の感想:</b> timing drift は解消。次はフレーズの面白さを確認。</span>
           </div>
           <div class="meta"><b>FM</b><span>60 sec</span></div>
         </a>
@@ -1083,8 +1103,8 @@
           <div>
             <strong>Techno pressure</strong>
             <span>Grid kick, sparse hats, and acid cue without fatigue.</span>
-            <span class="listen-cue"><b>Listen for:</b> acid cue が分かるか。hat と low が疲れないか。</span>
-            <span class="known-issue"><b>Past note:</b> generic noise hats や bright EDM 化は避けたい。</span>
+            <span class="listen-cue"><b>聴く所:</b> acid cue が分かるか。hat と low が疲れないか。</span>
+            <span class="known-issue"><b>前の感想:</b> generic noise hats や bright EDM 化は避けたい。</span>
           </div>
           <div class="meta"><b>FM</b><span>90 sec</span></div>
         </a>
@@ -1092,8 +1112,8 @@
           <div>
             <strong>Ambient air</strong>
             <span>Safe room tone, long release, and namima boundary.</span>
-            <span class="listen-cue"><b>Listen for:</b> safe air か、暗いだけの pad になっていないか。</span>
-            <span class="known-issue"><b>Past note:</b> namima に寄せる成分と Music に残す成分を分けたい。</span>
+            <span class="listen-cue"><b>聴く所:</b> safe air か、暗いだけの pad になっていないか。</span>
+            <span class="known-issue"><b>前の感想:</b> namima に寄せる成分と Music に残す成分を分けたい。</span>
           </div>
           <div class="meta"><b>FM</b><span>90 sec</span></div>
         </a>
@@ -1101,13 +1121,13 @@
           <div>
             <strong>Piano foreground</strong>
             <span>Felt piano focus and chill handoff judgement.</span>
-            <span class="listen-cue"><b>Listen for:</b> piano が前景にいるか。薄い metadata だけに聞こえないか。</span>
-            <span class="known-issue"><b>Past note:</b> chill に渡す quiet trio 成分と Music 側の音色を分けたい。</span>
+            <span class="listen-cue"><b>聴く所:</b> piano が前景にいるか。薄い metadata だけに聞こえないか。</span>
+            <span class="known-issue"><b>前の感想:</b> chill に渡す quiet trio 成分と Music 側の音色を分けたい。</span>
           </div>
           <div class="meta"><b>FM</b><span>60 sec</span></div>
         </a>
-        <a class="card wide" href="docs/runtime-browser-listening-checklist.md">
-          <div><strong>Runtime checklist</strong><span>Detailed listening gates for browser, PWA, route, and handoff checks.</span></div>
+        <a class="card wide" href="https://github.com/QuietBriony/Music/blob/main/docs/runtime-browser-listening-checklist.md">
+          <div><strong>実機で確かめる項目</strong><span>ブラウザ・ホーム画面のアプリ・音の出口ごとの確認表。</span></div>
           <div class="meta"><b>Doc</b><span>review</span></div>
         </a>
       </div>
@@ -1115,7 +1135,7 @@
 
     <section aria-labelledby="core-title">
       <div class="section-head">
-        <h2 id="core-title">Current play surfaces</h2>
+        <h2 id="core-title">演奏する画面</h2>
         <p class="section-note">いまはARCB / Tabascoのドラムを優先。HAZAMAの試聴ゲートも残す。</p>
       </div>
       <div class="grid">
@@ -1150,8 +1170,8 @@
           <div>
             <strong>Music Core Rig</strong>
             <span>Full fader rig for density, output, recorder, and long-form radio-brain checks.</span>
-            <span class="listen-cue"><b>Listen for:</b> AUTO MIX が密度を上げすぎないか。低域と bright が荒れないか。</span>
-            <span class="known-issue"><b>Past note:</b> reference 感が docs だけでなく音として出るかを再確認。</span>
+            <span class="listen-cue"><b>聴く所:</b> AUTO MIX が密度を上げすぎないか。低域と bright が荒れないか。</span>
+            <span class="known-issue"><b>前の感想:</b> reference 感が docs だけでなく音として出るかを再確認。</span>
           </div>
           <div class="meta"><b>Music</b><span>2 min</span></div>
         </a>
@@ -1160,21 +1180,21 @@
             <strong>Human Fly comparison</strong>
             <span>原音stemsとAI再現を比較する、以前のBand Room基準点。</span>
             <span class="known-issue"><b>Previous measurement (v301):</b> centroid 3045Hz、DR 11.79dB、bass/guitar/chordsを前進。</span>
-            <span class="listen-cue"><b>Listen for:</b> Human Fly AI のドラムだけ感が減ったか。bass/other の芯、明るさ、60-90秒の安定。</span>
+            <span class="listen-cue"><b>聴く所:</b> Human Fly AI のドラムだけ感が減ったか。bass/other の芯、明るさ、60-90秒の安定。</span>
             <span class="known-issue"><b>Historical note:</b> HAZAMA current passを終えた後の比較用。現在の最初の一手ではない。</span>
           </div>
           <div class="meta"><b>Band Room</b><span>historical</span></div>
         </a>
       </div>
       <div class="visual-row">
-        <p>Keep this page open as the working PC or phone launcher. It is intentionally metadata-light: each target keeps its own sound engine and manual start.</p>
+        <p>それぞれのアプリが自分の音を持っています。このページから勝手に鳴ることはありません。</p>
         <img src="assets/layer_04.svg" alt="" />
       </div>
     </section>
 
     <section aria-labelledby="feedback-title">
       <div class="section-head">
-        <h2 id="feedback-title">Feedback loop</h2>
+        <h2 id="feedback-title">聴いた感想を、次の直しへ</h2>
         <p class="section-note">短文で十分。ここから実装修正へ分解する。</p>
       </div>
       <div class="review-grid">
@@ -1211,8 +1231,8 @@
 
     <section aria-labelledby="stack-title">
       <div class="section-head">
-        <h2 id="stack-title">Stack handoff</h2>
-        <p class="section-note">Sister apps stay silent until manually started.</p>
+        <h2 id="stack-title">ほかの道具へ</h2>
+        <p class="section-note">どれも、自分で押すまで鳴りません。</p>
       </div>
       <div class="grid">
         <a class="card rose" href="https://quietbriony.github.io/drum-floor/" target="_blank" rel="noopener">
@@ -1233,13 +1253,23 @@
         </a>
       </div>
     </section>
-
+        </div>
+      </details>
+      <details class="note">
+        <summary><h2 id="elsewhere-title">別の入口・過去のアプリ</h2></summary>
+        <section id="elsewhere" aria-labelledby="elsewhere-title">
+          <p class="guide-note">MusicのGitHub Pages版も同じ道具の別入口です。作品棚の端末間同期を使う時は、いつものMusicへ戻ってください。</p>
+          <a class="mini-link" href="https://quietbriony.github.io/Music/listen.html">Musicの別入口 →</a>
+          <p class="guide-note">test／namima-labは回収済みのアイデアと履歴を保管しています。残したエッセンスは、今の道具と試奏へつないでいます。</p>
+          <a class="mini-link" href="https://github.com/QuietBriony/Music/blob/main/docs/archive-repo-harvest-audit.md">アーカイブの記録 →</a>
+        </section>
+      </details>
+      </div>
     </details>
     </main>
 
     <footer>
       <span>Music Stack · 道具を知る → 音を作る → 残す</span>
-      <span><a class="mini-link" href="docs/music-stack-human-review-queue.html">Human review queue</a></span>
     </footer>
   </div>
 </body>
