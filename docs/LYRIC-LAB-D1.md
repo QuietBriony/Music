@@ -134,7 +134,8 @@ No schema or authentication migration is required. `result_json` now also holds
 `notes`, `original`, `revisions`, `soundNote` and `audioUrl`. Unknown settings and
 result fields survive editing; production notes are never regenerated on read.
 The atomic local bundle is `music-stack.lyric-lab.notebook.v2`; v1 library/token
-keys are read for migration. Backups include the unsaved workspace, never the token.
+keys are read for migration. Backups include every unsaved draft in `workspaces` (and the latest one in
+`workspace` for older readers), never the token.
 
 For an update, send each draft with `baseUpdatedAt` equal to its last cloud
 `updatedAt`. New records use `baseUpdatedAt: null`. SQLite conditionally updates

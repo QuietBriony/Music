@@ -82,9 +82,10 @@ Claude と Codex が同時に回す前提。item の取り合いと shared file 
 - scope    : non-engine-code / runtime / verify
 - agent    : claude
 - human-gate: no（2027-01-02 本人「Music系のアプリ　全面改訂　今のopusでできる磨き回して」「OK、公開まで任せる」。検査に全部通った物は既存の本番へ出してよい）
-- status   : wip — claude 2027-01-02。この間、Codexは5 repoの公開アプリのruntimeを変えない。BL-050／051／053のCodexのclaimは残し、そこへ入る変更はこのitemで記録する
+- status   : wip — claude 2027-01-02
 - source   : 2027-01-02 本人の依頼
-- detail   : 全アプリを390px幅のWebKitと1280px幅で点検し、効き目の大きい順に直す。アプリの役割、手動開始、metadata-onlyの境界は維持。曲・歌詞・音源・新しい公開先は足さない。
+- detail   : この間、Codexは5 repoの公開アプリのruntimeを変えない。BL-050／051／053のCodexのclaimは残し、そこへ入る変更はこのitemで記録する
+  全アプリを390px幅のWebKitと1280px幅で点検し、効き目の大きい順に直す。アプリの役割、手動開始、metadata-onlyの境界は維持。曲・歌詞・音源・新しい公開先は足さない。
   完了条件: 5 repo一括検査が0 BAD、公開版の反映確認、各repoの変更と戻し方をSESSION-LEDGERへ記録。実iPhoneの聴感は本人の試聴で判断。
 
 ### BL-053 — 練習PWA（ギター・三線）の実機確認と販売準備

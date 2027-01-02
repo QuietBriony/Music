@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_at": "2026-12-21",
+  "reviewed_at": "2027-01-02",
   "evidence_scope": "Repository source inspection, not an audible, device, account, or publication certification. source_revisions are the audit starting commits; newly authored Music guide files belong to this change, not those base commits.",
   "source_revisions": {
     "Music": "24c7ae7",
@@ -297,7 +297,7 @@
       "listen_line": "つまみで音の質感を探る",
       "public_summary": "つまみを動かし、アシッドやIDMの音を探る。",
       "purpose": "密度と質感をつまみで演奏する中心の音源。アシッドやIDM探索の入口。",
-      "first_step": "START → AUTO MIXを手動に → CULTのACIDを試し、まず一つのfaderだけ動かす。",
+      "first_step": "ENERGYを決める → START → パッドを1枚押す。変わった所を聴いてから、つまみを一つだけ動かす。ACIDなどは「音色と場面」の中。",
       "outputs": "RECの音声ファイル／SYNCの設定JSON。",
       "boundary": "Hazama FMと同じengine。汎用ピアノロールや303専用16-stepエディタではない。",
       "sources": [
@@ -328,7 +328,7 @@
       "public_summary": "ジャンルを選んで、ラジオのように流す。",
       "purpose": "ジャンルとenergyを選んで流す、少ない操作のラジオ。",
       "first_step": "START → techno / ambient / pianoなどを一つ選び、60–90秒聴く。",
-      "outputs": "RECの音声ファイル／SYNCの設定・聴感文脈。",
+      "outputs": "SYNCの設定・聴感文脈。録音ボタンはない。",
       "boundary": "軽量設定で追加音色の残響・歪み負荷を抑える。YouTubeのhazamaチャンネルとは別のアプリ。新曲をAIモデルで生成・投稿するボタンではない。",
       "sources": [
         {
@@ -417,9 +417,9 @@
       "action": "開く",
       "listen_name": "Lyric Lab",
       "listen_line": "詩を書いて、歌で確かめる",
-      "public_summary": "問い、景色、しぐさから詩を書く。仮歌・伴奏・自分の歌を聴き比べ、試聴メモから同じ曲や景色を開き直せます。",
-      "purpose": "詩や断片、推敲の履歴、声と音のメモを残す歌詞棚。童謡・ロック・ラップを選んで、歌ったときの言葉と音源のリンクに戻れます。",
-      "first_step": "「＋ 言葉を置く」から「基本の型」を開きます。一行だけならそのまま本文へ。練習するときは一覧から詩を開き「歌う」へ。",
+      "public_summary": "自分の詩や歌詞を、書く・直す・歌うノート。一行打てば自動で残り、手持ちの曲を流しながら歌えます。",
+      "purpose": "詩や歌詞を書き、直した跡を残し、手持ちの曲や伴奏に合わせて歌って確かめるノート。童謡・ロック・ラップの形も選べます。",
+      "first_step": "最初の画面の欄に、思いついた一行を打つ。「できた」で自分の詩に入り、詩を開いて「歌う」へ。",
       "outputs": "詩・追記・推敲履歴／歌詞と録音リンク／歌詞TXT／二行の譜割り・交代練習MIDI・歌声スタジオ用ファイル／AI相談文・制作メモ。",
       "boundary": "端末で選んだ音声は曲を開いている間だけ使い、録音・送信しません。歌詞と保存したリンクはこのブラウザに残り、Cloudflare版では同期キーで非公開の棚に同期できます。GitHub Pagesは端末保存のみです。",
       "sources": [
@@ -546,9 +546,9 @@
       "action": "開く",
       "listen_name": "Chill Session",
       "listen_line": "静かなピアノトリオ",
-      "public_summary": "静かなピアノに、ベースとドラムを一つずつ。音を抜いたあとの余韻も聴けます。",
+      "public_summary": "静かなピアノに、低音とドラムを一つずつ。音を抜いたあとの余韻も聴けます。",
       "purpose": "ピアノと余白を中心に、ゆっくり変化する静かな演奏。",
-      "first_step": "STARTでピアノを聴き、BASSで低音を重ねる。DRUMSは押したときだけオンラインで準備。もう一度押すとそのパートが抜ける。RadioとTrioの試聴メモは別々に開ける。",
+      "first_step": "まん中の丸を押すとピアノが始まる。「低音」「ドラム」で重ね、もう一度押すとそのパートが抜ける。曲の選択は下、ほかは「くわしく」の中。",
       "outputs": "ブラウザ演奏／quiet-piano recipeとsession文脈。",
       "boundary": "独立したactiveアプリ。汎用アンビエントに統一せず、長い休符とピアノの役割を残す。実音の好みの判定は別。",
       "sources": [
@@ -578,7 +578,7 @@
       "listen_line": "ドラムのノリと休符を試す",
       "public_summary": "ドラムのノリ・休符・強弱を試す。",
       "purpose": "ノリ・休符・強弱を作るドラム専門の演奏面と候補生成器。",
-      "first_step": "最初はマイクもMIDIも使わず、再生（SYNC/手動）でgrooveを試す。",
+      "first_step": "マイクもMIDIも使わず、再生を押す。16マスを触って音を足し引きし、速さとスタイルを変えて聴く。",
       "outputs": "ブラウザ演奏／CLIのMIDI候補／明示有効化した時だけMIDI note出力。",
       "boundary": "SYNC受信だけでは再生・MIDI送信しない。MusicやDAWとのサンプル精度の同時演奏を保証するものではない。",
       "sources": [
@@ -613,10 +613,10 @@
       "action": "開く",
       "listen_name": "Namima",
       "listen_line": "指でなぞる、水と庭の音",
-      "public_summary": "指で音をつなぐと、朝の庭では葉がひらき、夕景ではゆっくり音が下がる。5つの景色を巡り、好きな景色をメモに残せます。",
+      "public_summary": "水面に触れると、音が始まります。指で音をつなぎ、朝の庭や夕景など5つの景色を巡れます。好きな景色はメモに残せます。",
       "purpose": "水・庭・穏やかな空気のための、映像付きアンビエント。",
-      "first_step": "景色を選ぶ／次の景色 → Tap to start → なぞって音をつなぐ。おまかせは押すとすぐ景色が変わり、約30〜40秒で巡る。ほかのプレイヤーは止めて比較する。",
-      "outputs": "ブラウザの音・映像／安全なmoodの翻訳。",
+      "first_step": "景色を選び、水面に触れる。触れた所から音が始まる → なぞって音をつなぐ。おまかせは押すとすぐ景色が変わり、約30〜40秒で巡る。ほかのプレイヤーは止めて比較する。",
+      "outputs": "ブラウザの音・映像／SYNCで受け取った景色と雰囲気。",
       "boundary": "同じrepoのオフライン周波数レンダーとは別物。暗いアシッドや強い低域を既定音へ混ぜない。",
       "sources": [
         {
@@ -643,9 +643,9 @@
       "action": "開く",
       "listen_name": "OpenClaw Desk",
       "listen_line": "今日やることを決める",
-      "public_summary": "今日の目的と次の一手を決める。音は出さず、演奏する道具へ渡す。",
+      "public_summary": "SYNCを受けて、次に開く場所を1つ出す。音は出しません。",
       "purpose": "SYNCを読み、次の行き先・確認待ち・候補の段取りを見る制作卓。",
-      "first_step": "Core RigかFMでSYNC → 同じブラウザのDeskでlatest packetを確認。",
+      "first_step": "Core RigかFMでSYNC →「Deskでくわしく」を押す。次に開く場所と理由が1つ出るので、「開く」へ。",
       "outputs": "review・routing案・人間が実行するコマンドの提示。",
       "boundary": "このrepoのDeskは音を出さず、機材操作・REC・upload・mergeを自動実行しない。汎用OpenClaw製品の説明ではない。",
       "sources": [

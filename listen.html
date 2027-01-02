@@ -741,7 +741,7 @@
         <p class="section-note">用途・最初の一手・残るもの・まだできないこと。</p>
       <p class="guide-note">実装あり ≠ 音質・実機・公開まで確認済み。<strong>候補／手動工程／未実装</strong>は分けてあります。</p>
 <!-- stack-tools:begin -->
-<p class="guide-note">ソース照合：2026-12-21。実装確認と、実音・実機の合格は別です。</p>
+<p class="guide-note">ソース照合：2027-01-02。実装確認と、実音・実機の合格は別です。</p>
 <details class="tool-group" data-tool-group="browser">
   <summary>演奏する・練習する <span>6項目</span></summary>
   <div class="tool-grid">
@@ -761,7 +761,7 @@
       <h3>Music Core Rig</h3>
       <p>密度と質感をつまみで演奏する中心の音源。アシッドやIDM探索の入口。</p>
       <dl>
-        <dt>最初の一手</dt><dd>START → AUTO MIXを手動に → CULTのACIDを試し、まず一つのfaderだけ動かす。</dd>
+        <dt>最初の一手</dt><dd>ENERGYを決める → START → パッドを1枚押す。変わった所を聴いてから、つまみを一つだけ動かす。ACIDなどは「音色と場面」の中。</dd>
         <dt>残るもの</dt><dd>RECの音声ファイル／SYNCの設定JSON。</dd>
         <dt>できることの境界</dt><dd>Hazama FMと同じengine。汎用ピアノロールや303専用16-stepエディタではない。</dd>
       </dl>
@@ -773,7 +773,7 @@
       <p>ジャンルとenergyを選んで流す、少ない操作のラジオ。</p>
       <dl>
         <dt>最初の一手</dt><dd>START → techno / ambient / pianoなどを一つ選び、60–90秒聴く。</dd>
-        <dt>残るもの</dt><dd>RECの音声ファイル／SYNCの設定・聴感文脈。</dd>
+        <dt>残るもの</dt><dd>SYNCの設定・聴感文脈。録音ボタンはない。</dd>
         <dt>できることの境界</dt><dd>軽量設定で追加音色の残響・歪み負荷を抑える。YouTubeのhazamaチャンネルとは別のアプリ。新曲をAIモデルで生成・投稿するボタンではない。</dd>
       </dl>
       <a class="mini-link" data-tool-entry="hazama-fm" href="fm.html">Hazama FM — 開く</a>
@@ -805,7 +805,7 @@
       <h3>Drum Floor</h3>
       <p>ノリ・休符・強弱を作るドラム専門の演奏面と候補生成器。</p>
       <dl>
-        <dt>最初の一手</dt><dd>最初はマイクもMIDIも使わず、再生（SYNC/手動）でgrooveを試す。</dd>
+        <dt>最初の一手</dt><dd>マイクもMIDIも使わず、再生を押す。16マスを触って音を足し引きし、速さとスタイルを変えて聴く。</dd>
         <dt>残るもの</dt><dd>ブラウザ演奏／CLIのMIDI候補／明示有効化した時だけMIDI note出力。</dd>
         <dt>できることの境界</dt><dd>SYNC受信だけでは再生・MIDI送信しない。MusicやDAWとのサンプル精度の同時演奏を保証するものではない。</dd>
       </dl>
@@ -821,7 +821,7 @@
       <h3>Chill Session</h3>
       <p>ピアノと余白を中心に、ゆっくり変化する静かな演奏。</p>
       <dl>
-        <dt>最初の一手</dt><dd>STARTでピアノを聴き、BASSで低音を重ねる。DRUMSは押したときだけオンラインで準備。もう一度押すとそのパートが抜ける。RadioとTrioの試聴メモは別々に開ける。</dd>
+        <dt>最初の一手</dt><dd>まん中の丸を押すとピアノが始まる。「低音」「ドラム」で重ね、もう一度押すとそのパートが抜ける。曲の選択は下、ほかは「くわしく」の中。</dd>
         <dt>残るもの</dt><dd>ブラウザ演奏／quiet-piano recipeとsession文脈。</dd>
         <dt>できることの境界</dt><dd>独立したactiveアプリ。汎用アンビエントに統一せず、長い休符とピアノの役割を残す。実音の好みの判定は別。</dd>
       </dl>
@@ -832,8 +832,8 @@
       <h3>Namima</h3>
       <p>水・庭・穏やかな空気のための、映像付きアンビエント。</p>
       <dl>
-        <dt>最初の一手</dt><dd>景色を選ぶ／次の景色 → Tap to start → なぞって音をつなぐ。おまかせは押すとすぐ景色が変わり、約30〜40秒で巡る。ほかのプレイヤーは止めて比較する。</dd>
-        <dt>残るもの</dt><dd>ブラウザの音・映像／安全なmoodの翻訳。</dd>
+        <dt>最初の一手</dt><dd>景色を選び、水面に触れる。触れた所から音が始まる → なぞって音をつなぐ。おまかせは押すとすぐ景色が変わり、約30〜40秒で巡る。ほかのプレイヤーは止めて比較する。</dd>
+        <dt>残るもの</dt><dd>ブラウザの音・映像／SYNCで受け取った景色と雰囲気。</dd>
         <dt>できることの境界</dt><dd>同じrepoのオフライン周波数レンダーとは別物。暗いアシッドや強い低域を既定音へ混ぜない。</dd>
       </dl>
       <a class="mini-link" data-tool-entry="namima" href="https://quietbriony.github.io/namima/">Namima — 開く</a>
@@ -846,9 +846,9 @@
     <article class="tool-item" id="tool-lyric-lab" data-tool-status="implemented">
       <p class="tool-status">Music · 実装あり・実音評価は別</p>
       <h3>Lyric Lab</h3>
-      <p>詩や断片、推敲の履歴、声と音のメモを残す歌詞棚。童謡・ロック・ラップを選んで、歌ったときの言葉と音源のリンクに戻れます。</p>
+      <p>詩や歌詞を書き、直した跡を残し、手持ちの曲や伴奏に合わせて歌って確かめるノート。童謡・ロック・ラップの形も選べます。</p>
       <dl>
-        <dt>最初の一手</dt><dd>「＋ 言葉を置く」から「基本の型」を開きます。一行だけならそのまま本文へ。練習するときは一覧から詩を開き「歌う」へ。</dd>
+        <dt>最初の一手</dt><dd>最初の画面の欄に、思いついた一行を打つ。「できた」で自分の詩に入り、詩を開いて「歌う」へ。</dd>
         <dt>残るもの</dt><dd>詩・追記・推敲履歴／歌詞と録音リンク／歌詞TXT／二行の譜割り・交代練習MIDI・歌声スタジオ用ファイル／AI相談文・制作メモ。</dd>
         <dt>できることの境界</dt><dd>端末で選んだ音声は曲を開いている間だけ使い、録音・送信しません。歌詞と保存したリンクはこのブラウザに残り、Cloudflare版では同期キーで非公開の棚に同期できます。GitHub Pagesは端末保存のみです。</dd>
       </dl>
@@ -859,7 +859,7 @@
       <h3>OpenClaw Desk</h3>
       <p>SYNCを読み、次の行き先・確認待ち・候補の段取りを見る制作卓。</p>
       <dl>
-        <dt>最初の一手</dt><dd>Core RigかFMでSYNC → 同じブラウザのDeskでlatest packetを確認。</dd>
+        <dt>最初の一手</dt><dd>Core RigかFMでSYNC →「Deskでくわしく」を押す。次に開く場所と理由が1つ出るので、「開く」へ。</dd>
         <dt>残るもの</dt><dd>review・routing案・人間が実行するコマンドの提示。</dd>
         <dt>できることの境界</dt><dd>このrepoのDeskは音を出さず、機材操作・REC・upload・mergeを自動実行しない。汎用OpenClaw製品の説明ではない。</dd>
       </dl>
