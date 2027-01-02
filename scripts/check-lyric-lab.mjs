@@ -956,7 +956,7 @@ assert.match(html, /音が出ないときは、iPhoneの消音スイッチを確
   t.context.navigator.wakeLock = { request: async () => { held += 1; return { addEventListener() {}, release: async () => { held -= 1; } }; } };
   t.context.requestAnimationFrame = fn => { draw = fn; return 1; };
   t.open("a"); await on(t, "ll-open-singing");
-  // 場所は 仮歌・伴奏・自分の歌 の順。最初の1曲は伴奏に入る。
+  // 場所は お手本の歌・伴奏・自分の録音 の順。最初の1曲は伴奏に入る。
   const [, , , picker] = t.elements["ll-local-slots"].children;
   picker.files = [{ name: "dummy.wav", type: "audio/wav", size: 9 }];
   picker.onchange(); await settle();
@@ -995,7 +995,7 @@ assert.match(html, /音が出ないときは、iPhoneの消音スイッチを確
   assert.deepEqual([t.elements["ll-local-slots"].children[0].textContent, voice.textContent], ["お手本の歌を足す", "自分の録音を足す"]);
   assert.ok(own);
   input.files = [{ name: "voice.wav", type: "audio/wav", size: 9 }]; input.onchange(); await settle();
-  assert.equal(name(), "自分の歌　voice.wav");
+  assert.equal(name(), "自分の録音　voice.wav");
   made[2].onerror();
   assert.equal(name(), "other.wav", "A song that cannot be read leaves the other one in place");
 }

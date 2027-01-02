@@ -256,7 +256,7 @@ const Singing = (() => {
 
   // Only blob URLs chosen here reach a media element. Reference links never autoplay.
   const files = new Map(), players = new Map(), buttons = new Map(), names = new Map();
-  const adding = { guide: "お手本の歌を足す", backing: "伴奏を足す", me: "自分の録音を足す" };
+  const voices = { guide: "お手本の歌", backing: "伴奏", me: "自分の録音" };
   let owner = "", selected = "", mark = null, end = null, frame = null;
   const current = () => players.get(selected);
   const playing = () => { const p = current(); return Boolean(p && !p.paused && !p.ended); };
@@ -267,7 +267,7 @@ const Singing = (() => {
     const some = players.size > 0;
     $("ll-listening").hidden = !some;
     $("ll-pick-song").hidden = $("ll-pick-help").hidden = some;
-    $("ll-song-name").textContent = selected ? (players.size > 1 ? roles[selected] + "　" : "") + names.get(selected) : "";
+    $("ll-song-name").textContent = selected ? (players.size > 1 ? voices[selected] + "　" : "") + names.get(selected) : "";
   }
   function pause() {
     for (const p of players.values()) if (!p.paused) p.pause();
@@ -353,7 +353,7 @@ const Singing = (() => {
       const short = Number.isFinite(next.duration) && time >= next.duration;
       if (Number.isFinite(next.duration) && mark !== null && (mark >= next.duration || end > next.duration)) clearLoop();
       next.currentTime = short ? 0 : time;
-      if (short) localStatus(roles[role] + "は短いので、最初に戻りました。");
+      if (short) localStatus(voices[role] + "は短いので、最初に戻りました。");
       refresh();
     };
     if (next.readyState) seek();
@@ -394,7 +394,7 @@ const Singing = (() => {
       if (players.get(role) !== p) return;
       release(role);
       const b = buttons.get(role);
-      b.textContent = adding[role]; pressed(b, false);
+      b.textContent = voices[role] + "を足す"; pressed(b, false);
       const rest = [...players.keys()][0];
       if (selected === role) { selected = ""; clearLoop(); if (rest) select(rest); }
       showPlayer();
@@ -404,12 +404,12 @@ const Singing = (() => {
     files.set(role, URL.createObjectURL(file));
     p.src = files.get(role);
     $("ll-local-audio").append(p);
-    buttons.get(role).textContent = roles[role];
+    buttons.get(role).textContent = voices[role];
     names.set(role, file.name.slice(0, 60));
     localStatus("");
     select(role);
   }
-  // 最初の1曲は伴奏の場所に入る。仮歌や自分の録音を足すと、同じ位置のまま切り替えられる。
+  // 最初の1曲は伴奏の場所に入る。お手本の歌や自分の録音を足すと、同じ位置のまま切り替えられる。
   function setupFiles() {
     const box = $("ll-local-slots");
     box.replaceChildren();
@@ -418,7 +418,7 @@ const Singing = (() => {
       const input = node("input"); input.type = "file"; input.hidden = true;
       input.accept = "audio/*,.mp3,.wav,.m4a";
       input.onchange = () => { openFile(role, input.files?.[0]); input.value = ""; };
-      const b = makeButton(adding[role], () => players.has(role) ? select(role) : input.click());
+      const b = makeButton(voices[role] + "を足す", () => players.has(role) ? select(role) : input.click());
       pressed(b, false);
       box.append(b, input); buttons.set(role, b); pickers.set(role, input);
     }
