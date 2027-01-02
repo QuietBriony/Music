@@ -1,5 +1,4 @@
 import { pluckDuration, preparePluck, schedulePluck } from './instrument-voice.mjs?v=62';
-import { holdAudio } from './device-session.mjs?v=62';
 
 // Every sound the app makes leaves through one output, so loudness is set and
 // stops are softened in a single place. One string goes straight through;
@@ -19,9 +18,7 @@ const INTERRUPTED = '音声を再開できませんでした。もう一度押�
 
 export class PracticeOutput {
   constructor(createContext, { onInterrupt = () => {} } = {}) {
-    holdAudio(this, 'playback');
-    try { this.context = createContext(); } catch (error) { holdAudio(this, null); throw error; }
-    const ctx = this.context;
+    const ctx = this.context = createContext();
     this.voices = new Set(); this.waiting = 0;
     this.ended = this.closed = this.ringing = this.ran = false;
     this.master = ctx.createGain();
@@ -126,7 +123,6 @@ export class PracticeOutput {
   close() {
     if (this.closed) return;
     this.ended = this.closed = true; this.voices.clear();
-    holdAudio(this, null);
     if (this.context.state !== 'closed') Promise.resolve(this.context.close()).catch(() => {});
   }
 }

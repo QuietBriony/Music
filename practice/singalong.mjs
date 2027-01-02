@@ -3,7 +3,7 @@ import { mountVideoLyrics } from './video-lyrics.mjs?v=62';
 import { scoreLyricAnnotations,setScoreLyric } from './score-lyrics.mjs?v=62';
 import { songSupport } from './song-support.mjs?v=62';
 import { MicInputBoost } from './mic-input.mjs?v=62';
-import { holdAudio,holdScreen } from './device-session.mjs?v=62';
+import { holdScreen } from './device-session.mjs?v=62';
 import { cueAt } from './video-cues.mjs?v=62';
 import { PREPARED_COURSES,courseState } from './singalong-courses.mjs?v=62';
 import { MATERIAL_COURSES,materialChoice,materialLyricKey,materialUpgradeState } from './material-courses.mjs?v=62';
@@ -119,7 +119,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
  function stopInput(){
   inputTicket++;clearInterval(meter);meter=null;stream?.getTracks().forEach(t=>t.stop());stream=null;
   for(const node of [source,analyser,silent])try{node?.disconnect();}catch{}source=analyser=silent=null;
-  const old=ctx;ctx=null;if(old&&old.state!=='closed')old.close().catch(()=>{});holdAudio('sing-mic',null);
+  const old=ctx;ctx=null;if(old&&old.state!=='closed')old.close().catch(()=>{});
   inputBoost?.disconnect();inputBoost=null;gate.reset();$('sing-mic').disabled=!steps.length||state.index>=steps.length||finishedVideo()||waitingToStart()||!!steps[state.index]?.silent;$('sing-mic-stop').disabled=true;text('sing-heard','—');syncPlaying();
  }
  function pause(){waiting=false;$('sing-continue').hidden=true;if(ready){const time=player?.getCurrentTime?.();if(Number.isFinite(time)){state.videoTime=time;store();}}try{player?.pauseVideo?.();}catch{}stopInput();}
@@ -207,7 +207,7 @@ export function mountSingalong({onTakeOver,onChange,onHandGuide,onWarmup}){
   if(following()&&!ready){state.follow=false;store();}
   if(!steps.length||state.index>=steps.length||finishedVideo()||waitingToStart()||steps[state.index]?.silent)return;$('sing-position-details').open=true;onTakeOver();stopInput();render();const ticket=inputTicket;$('sing-mic').disabled=true;$('sing-mic-stop').disabled=false;status('マイクの許可を待っています。動画の音はイヤホンで聴いてください。');let acquired;
   try{
-   if(!navigator.mediaDevices?.getUserMedia)throw new Error('マイクはHTTPSかlocalhostで使えます。');const Audio=window.AudioContext||window.webkitAudioContext;holdAudio('sing-mic','play-and-record');ctx=new Audio({latencyHint:'interactive'});const audio=ctx;syncPlaying();await audio.resume();if(ticket!==inputTicket)return;
+   if(!navigator.mediaDevices?.getUserMedia)throw new Error('マイクはHTTPSかlocalhostで使えます。');const Audio=window.AudioContext||window.webkitAudioContext;ctx=new Audio({latencyHint:'interactive'});const audio=ctx;syncPlaying();await audio.resume();if(ticket!==inputTicket)return;
    acquired=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});if(ticket!==inputTicket){acquired.getTracks().forEach(t=>t.stop());return;}
    if(audio.state!=='running'){
     let resumeTimer;try{await Promise.race([audio.resume(),new Promise((_,reject)=>{resumeTimer=setTimeout(()=>reject(new Error('音声が一時停止しています。マイクをもう一度始めてください。')),2000);})]);}finally{clearTimeout(resumeTimer);}

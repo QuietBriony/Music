@@ -14,7 +14,7 @@ globalThis.document = page;
 // The same versioned module instances the page shares.
 const shell = readFileSync('practice/sw.js', 'utf8'), version = /const VERSION = '(\d+)'/.exec(shell)[1];
 const { PracticeOutput, LEVELS } = await import(`../practice/practice-output.mjs?v=${version}`);
-const { holdAudio, holdScreen } = await import(`../practice/device-session.mjs?v=${version}`);
+const { holdScreen } = await import(`../practice/device-session.mjs?v=${version}`);
 
 const param = value => ({ value, moves: [], setValueAtTime(v, t) { this.moves.push(['set', v, t]); }, linearRampToValueAtTime(v, t) { this.moves.push(['ramp', v, t]); }, exponentialRampToValueAtTime() {}, cancelScheduledValues(t) { this.moves.push(['cancel', t]); } });
 // Every node remembers where it goes; synthesis can be made to cost time.
@@ -94,14 +94,12 @@ mock.timers.enable({ apis: ['setTimeout'] });
   const failed = assert.rejects(out.resume(), /もう一度/); mock.timers.tick(3000); await failed;
   out.close(); ctx.enter('closed'); assert.equal(heard.length, 1);
 }
-// The silent switch: playback only while sounding, and never over a microphone.
+// The silent switch belongs to the player: sounding never claims the phone's
+// audio session, so a silenced phone stays silent.
 {
-  session.log.length = 0; assert.equal(session.type, 'auto');
-  const ctx = fakeContext(), out = opened(ctx); assert.equal(session.type, 'playback');
-  holdAudio('microphone', 'play-and-record'); assert.equal(session.type, 'play-and-record');
-  const second = opened(fakeContext()); assert.equal(session.type, 'play-and-record', 'A reference note must not mute the microphone');
-  second.close(); out.close(); assert.equal(session.type, 'play-and-record');
-  holdAudio('microphone', null); assert.equal(session.type, 'auto');
+  const out = opened(fakeContext()); await out.resume(); out.pluck(60, { instrument: 'sanshin', volume: .4 }); out.fade(); out.close();
+  assert.deepEqual([session.type, session.log], ['auto', []], 'Sound must obey the silent switch');
+  for (const file of readdirSync('practice').filter(name => name.endsWith('.mjs'))) assert.ok(!readFileSync(`practice/${file}`, 'utf8').includes('audioSession'), `${file} must leave the silent switch alone`);
 }
 mock.timers.reset();
 // Screen: kept only while practising, returned even when the phone answers late.

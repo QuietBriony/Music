@@ -28,7 +28,7 @@ import { PracticeProgress,progressKey } from './progress.mjs?v=62';
 import { mountSingalong } from './singalong.mjs?v=62';
 import { pluckDuration, preparePluck } from './instrument-voice.mjs?v=62';
 import { PracticeOutput, LEVELS } from './practice-output.mjs?v=62';
-import { holdAudio, holdScreen } from './device-session.mjs?v=62';
+import { holdScreen } from './device-session.mjs?v=62';
 
 import { renderSanshinTarget } from './sanshin-view.mjs?v=62';
 import { mountSanshinGuide } from './sanshin-guide.mjs?v=62';
@@ -167,7 +167,7 @@ function stopAll({now = false, ring = false} = {}) {
   if (now) tail?.close(); else tail?.fade();
   tail = ring ? last : null;
   if (ring) last?.ringOut(); else if (now) last?.close(); else last?.fade();
-  holdAudio('microphone', null); holdScreen('practice', false);
+  holdScreen('practice', false);
   mode = 'idle'; demoIndex = -1; $('stop').disabled = true;
   document.body.dataset.mode=mode;if(mode!=='mic')$('practice-input-status').textContent='小さな音は「音を拾う強さ」で補正できます。周りの音も拾う場合は「通常」へ。';
   $('mic-start').disabled = $('touch-start').disabled = loading;
@@ -540,7 +540,7 @@ async function startMic() {
   if (follower.done) { matchedCount = rounds = 0; newFollower(); }
   follower.candidateAt = null; follower.lastRms = 0; follower.armed = true;
   const ticket = epoch;
-  holdAudio('microphone', 'play-and-record'); holdScreen('practice', true);
+  holdScreen('practice', true);
   mode = 'pending'; $('stop').disabled = false; $('mic-start').disabled = $('touch-start').disabled = true;
   $('input-label').textContent = 'マイクを準備しています'; feedback('端末の許可画面が出た場合は「許可」を選んでください。'); render();
   // The tuner already fits beside its button; move only if the verdict is hidden.

@@ -1,21 +1,7 @@
-// Two things a phone decides for us while hands are on the instrument: whether
-// the silent switch mutes the page, and whether the screen goes dark. Each
-// owner holds only while it needs to; the last one out puts the phone back.
-// Unsupported devices keep their ordinary behaviour, and failures stay quiet.
-
-const audioHolds = new Map();
-// A microphone always wins: a "playback" session would mute its capture.
-const wanted = () => {
-  const types = new Set(audioHolds.values());
-  return types.has('play-and-record') ? 'play-and-record' : types.has('playback') ? 'playback' : 'auto';
-};
-export function holdAudio(owner, type) {
-  if (type) audioHolds.set(owner, type); else if (!audioHolds.delete(owner)) return;
-  try {
-    const session = navigator.audioSession, next = wanted();
-    if (session && session.type !== next) session.type = next;
-  } catch { /* Read-only or unsupported session: ordinary Web Audio. */ }
-}
+// Keep the screen lit while hands are on the instrument. Each owner holds only
+// while it needs to; the last one out gives the screen back. Unsupported
+// devices keep their ordinary behaviour, and failures stay quiet.
+// The silent switch is the player's own choice, so sound keeps obeying it.
 
 const screenHolds = new Set();
 let lock = null, asking = false, watching = false;
