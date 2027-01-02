@@ -476,7 +476,7 @@ function setup() {
   $('input-label').textContent = '準備できたら始めましょう';
   if(view==='practice'){
     sessionId ||= `exercise:${instrument}:${lessonId}`;
-    const title=sessionTitle||selectedSong?.title||midiTitle||LESSONS[instrument].find(l=>l.id===lessonId)?.title||'練習';
+    const title=sessionTitle||selectedSong?.title||(midiModel&&midiTitle)||LESSONS[instrument].find(l=>l.id===lessonId)?.title||'練習';
     $('session-title').textContent=title;lyricEditor.use(instrument==='sanshin'?verseChoice.choice(sessionId)?.key||sessionId:sessionId,title);lyricEditor.hint(midiModel?.easy?{primary:'1・2・3・4と数え、1で下へ1回。切り替えは止まって大丈夫。',secondary:sessionId==='beginner:guitar'?'指を置いたら一本ずつ。鳴る位置を確かめて、次の形へ。':'カポなし。原曲より低い練習用のキーです。'}:null);restorePosition();
     $('session-help').textContent=lessonId==='chord'?'コードを確かめ、譜面と歌詞を一緒に進めます。':'マイクは正解まで待ち、ガイドは曲の速さで進みます。';
   }else{$('session-title').textContent='一本ずつ調弦する';renderResume();}
