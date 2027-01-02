@@ -167,7 +167,7 @@ export function mountSanshinGuide({onTakeOver}) {
       $('title').textContent=course?`${course.title} · 工工四と弾き語り`:'工工四から、指の位置を調べる';
       if(course){$('source').href=course.source;$('source').textContent=`先生の掲載ページ（${course.credit}） ↗`;$('outside').href=`https://www.youtube.com/watch?v=${course.video}`;}
       lyrics.use(song?sanshinLyricKey(song,variant):'video:sanshin:lookup',course?.title||'工工四の指の確認',{inVideo:!!course});$('lyrics-host').hidden=!course;showSymbol(symbol);controls();status('「動画を読み込む」を押した時だけYouTubeへ接続します。');
-      if(!dialog.open)dialog.showModal();$('dialog-body').scrollTop=0;
+      if(!dialog.open){dialog.showModal();$('title').focus({preventScroll:true});}$('dialog-body').scrollTop=0;
   }
   $('material').onchange=()=>open(song,shown,$('material').value);
   return {open,

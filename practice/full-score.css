@@ -261,3 +261,82 @@ body.focused #tuning-label select{min-height:36px;font-size:.72rem;padding:6px 2
  #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-buttons button{font-size:.7rem;padding-inline:4px}
  #full-score-dialog[data-instrument=sanshin][data-focus=true] .sheet-buttons{gap:3px}
 }
+
+/* The guitar sheet shares the full screen of the sanshin sheet: music above,
+   the shape and one row of controls under the thumb, everything else in 設定. */
+#full-score-dialog[data-instrument=guitar]{inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:0 0 var(--practice-safe-bottom,0px)}
+#full-score-dialog[data-instrument=guitar] header{padding:max(6px,var(--practice-safe-top,0px)) max(10px,var(--practice-safe-right,0px)) 6px max(10px,var(--practice-safe-left,0px))}
+#full-score-dialog[data-instrument=guitar] #full-score-sheet{padding:8px max(12px,var(--practice-safe-right,0px)) 16px max(12px,var(--practice-safe-left,0px))}
+#full-score-dialog[data-instrument=guitar] .sheet-block>p{text-align:left;font-size:.75rem}
+#full-score-dialog[data-instrument=guitar] .sheet-column-grid{grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+#full-score-dialog[data-instrument=guitar] .sheet-cell{min-height:84px;padding:5px 3px}
+#full-score-dialog[data-instrument=guitar] .sheet-cell small{font-size:.75rem}
+#full-score-dialog[data-instrument=guitar] .sheet-cell .score-note-lyric{font-size:.8rem;line-height:1.4}
+#full-score-dialog[data-instrument=guitar] .sheet-options{max-height:35dvh;overflow:auto;flex-shrink:0}
+#full-score-dialog[data-instrument=guitar] .sheet-controls{grid-template-columns:96px minmax(0,1fr);gap:4px 12px;padding:8px max(12px,var(--practice-safe-right,0px)) 8px max(12px,var(--practice-safe-left,0px))}
+#full-score-dialog[data-instrument=guitar] #full-score-finger{grid-row:1/3}
+#full-score-dialog[data-instrument=guitar] #full-score-finger svg{max-height:104px}
+#full-score-dialog[data-instrument=guitar] #full-score-position{font-size:.95rem;align-self:end}
+#full-score-dialog[data-instrument=guitar] #full-score-instruction{align-self:start;font-size:.78rem}
+#full-score-dialog[data-instrument=guitar] :is(.sheet-buttons,.sheet-input){grid-column:1/-1}
+#full-score-dialog[data-instrument=guitar] .sheet-input{grid-template-columns:80px minmax(0,1fr)}
+#full-score-dialog[data-instrument=guitar] :is(#full-score-heard,#full-score-live){font-size:.78rem}
+#full-score-dialog[data-instrument=guitar] .sheet-buttons button{font-size:.8rem;min-width:44px;white-space:nowrap}
+#full-score-dialog[data-instrument=guitar] #full-score-mic{background:#285d47;color:#fff;border-color:#285d47}
+#full-score-dialog[data-instrument=guitar][data-mode=demo] #full-score-guide{background:#f8e8d9;border-color:#b86d46;color:#78371b}
+/* Every chord is strummed once: say so below the sheet, not sixteen times on it. */
+#full-score-dialog[data-instrument=guitar][data-strum=true] .sheet-cell small{display:none}
+#full-score-dialog[data-instrument=guitar][data-strum=true] .sheet-cell{grid-template-rows:auto 1fr;min-height:72px}
+#full-score-dialog[data-instrument=guitar][data-strum=true] .sheet-cell:not(.has-lyric){grid-template-rows:1fr}
+#full-score-dialog[data-instrument=guitar] .sheet-cell .score-note-lyric{max-height:4.2em}
+/* A single TAB number needs no finger chart beside it. */
+#full-score-dialog[data-instrument=guitar]:not([data-chords=true]) #full-score-finger{display:none}
+#full-score-dialog[data-instrument=guitar]:not([data-chords=true]) .sheet-controls{grid-template-columns:minmax(0,1fr)}
+#full-score-dialog[data-instrument=guitar][data-focus=true] :is(#full-score-previous,#full-score-all,#full-score-stop:disabled){display:none}
+#full-score-dialog[data-instrument=guitar][data-focus=true] .sheet-buttons{flex-wrap:nowrap;gap:6px}
+#full-score-dialog[data-instrument=guitar][data-focus=true] #full-score-mic{flex:1;max-width:340px}
+@media(min-height:760px){#full-score-dialog[data-instrument=guitar][data-focus=true] #full-score-lyric-next:not([hidden]){display:block;font-size:.85rem;color:#4b6253}}
+@media(max-width:650px){
+ #full-score-dialog[data-instrument=guitar] .sheet-column-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+}
+@media(min-width:740px) and (min-height:600px){
+ #full-score-dialog[data-instrument=guitar] #full-score-sheet{padding-block:16px 24px;gap:18px}
+ #full-score-dialog[data-instrument=guitar] .sheet-block{max-width:1120px}
+ #full-score-dialog[data-instrument=guitar] .sheet-column-grid{gap:8px}
+ #full-score-dialog[data-instrument=guitar] .sheet-cell{min-height:108px;padding:8px 6px}
+ #full-score-dialog[data-instrument=guitar] .sheet-cell strong{font-size:2rem}
+ #full-score-dialog[data-instrument=guitar] .sheet-cell .score-note-lyric{font-size:.9rem}
+ #full-score-dialog[data-instrument=guitar] .sheet-controls{grid-template-columns:140px minmax(330px,1.15fr) minmax(0,1fr);gap:6px 20px;padding-inline:max(16px,calc((100vw - 1120px)/2))}
+ #full-score-dialog[data-instrument=guitar] #full-score-finger{grid-row:1/4}
+ #full-score-dialog[data-instrument=guitar] #full-score-finger svg{max-height:150px}
+ #full-score-dialog[data-instrument=guitar] .sheet-target-note{grid-column:2}
+ #full-score-dialog[data-instrument=guitar] #full-score-instruction{grid-column:3;grid-row:1/3;align-self:end}
+ #full-score-dialog[data-instrument=guitar] .sheet-buttons{grid-column:2;grid-row:2/4}
+ #full-score-dialog[data-instrument=guitar] .sheet-input{grid-column:3;grid-template-columns:56px minmax(0,1fr)}
+ #full-score-dialog[data-instrument=guitar] #full-score-position{font-size:1.1rem}
+ #full-score-dialog[data-instrument=guitar] .sheet-buttons button{font-size:.9rem;min-height:48px;padding-inline:14px}
+ #full-score-dialog[data-instrument=guitar]:not([data-chords=true]) .sheet-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #full-score-dialog[data-instrument=guitar]:not([data-chords=true]) :is(.sheet-target-note,.sheet-buttons){grid-column:1}
+ #full-score-dialog[data-instrument=guitar]:not([data-chords=true]) .sheet-input{grid-column:2;grid-row:1/3}
+ #full-score-dialog[data-instrument=guitar] #full-score-lyric-current{font-size:1.25rem}
+ #full-score-dialog[data-instrument=guitar] #full-score-lyrics{padding:10px max(16px,calc((100vw - 1120px)/2))}
+}
+@media(max-height:720px) and (orientation:portrait){
+ #full-score-dialog[data-instrument=guitar][data-focus=true] #full-score-instruction{display:none}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #full-score-dialog[data-instrument=guitar] .sheet-controls{grid-template-columns:84px minmax(0,1fr) minmax(0,1fr);gap:2px 12px;padding-block:4px}
+ #full-score-dialog[data-instrument=guitar] #full-score-finger svg{max-height:84px}
+ #full-score-dialog[data-instrument=guitar] .sheet-target-note{grid-column:2/-1}
+ #full-score-dialog[data-instrument=guitar] .sheet-buttons{grid-column:2}
+ #full-score-dialog[data-instrument=guitar] .sheet-input{grid-column:3}
+ #full-score-dialog[data-instrument=guitar] #full-score-instruction{display:none}
+ #full-score-dialog[data-instrument=guitar]:not([data-chords=true]) .sheet-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #full-score-dialog[data-instrument=guitar]:not([data-chords=true]) .sheet-target-note{grid-column:1/-1}
+ #full-score-dialog[data-instrument=guitar]:not([data-chords=true]) .sheet-buttons{grid-column:1}
+ #full-score-dialog[data-instrument=guitar]:not([data-chords=true]) .sheet-input{grid-column:2}
+ #full-score-dialog[data-instrument=guitar] #full-score-sheet{padding-block:4px 8px}
+ #full-score-dialog[data-instrument=guitar] .sheet-cell{min-height:70px;padding-block:3px}
+ #full-score-dialog[data-instrument=guitar] .sheet-cell strong{font-size:1.35rem}
+ #full-score-dialog[data-instrument=guitar] .sheet-cell .score-note-lyric{font-size:.75rem;max-height:2.8em}
+}
